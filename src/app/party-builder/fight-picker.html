@@ -1,0 +1,152 @@
+<h2 class="party-title" id="fight-title">The fight</h2>
+
+@if (errors().length) {
+  <ul class="errors" role="alert">
+    @for (error of errors(); track $index) {
+      <li>{{ error }}</li>
+    }
+  </ul>
+}
+
+<fieldset class="seg">
+  <legend class="visually-hidden">How to choose the fight</legend>
+  <label>
+    <input
+      type="radio"
+      name="fight-mode"
+      [checked]="settings().mode === 'difficulty'"
+      (change)="set({ mode: 'difficulty' })"
+    />
+    <span>By difficulty</span>
+  </label>
+  <label>
+    <input
+      type="radio"
+      name="fight-mode"
+      [checked]="settings().mode === 'monsters'"
+      (change)="set({ mode: 'monsters' })"
+    />
+    <span>Pick monsters</span>
+  </label>
+</fieldset>
+
+@if (settings().mode === 'difficulty') {
+  <fieldset class="seg">
+    <legend>Difficulty by the book</legend>
+    @for (d of difficulties; track d.value) {
+      <label>
+        <input
+          type="radio"
+          name="difficulty"
+          [value]="d.value"
+          [checked]="settings().difficulty === d.value"
+          (change)="set({ difficulty: d.value })"
+        />
+        <span>{{ d.label }}</span>
+      </label>
+    }
+  </fieldset>
+
+  <label class="field-label">
+    More or less experience budget
+    <select #percent class="field" (change)="set({ percent: +percent.value })">
+      @for (p of percents; track p.value) {
+        <option [value]="p.value" [selected]="p.value === settings().percent">{{ p.label }}</option>
+      }
+    </select>
+  </label>
+
+  <fieldset class="seg">
+    <legend>Kind of group</legend>
+    @for (s of shapes; track s.value) {
+      <label>
+        <input
+          type="radio"
+          name="shape"
+          [value]="s.value"
+          [checked]="settings().shape === s.value"
+          (change)="set({ shape: s.value })"
+        />
+        <span>{{ s.label }}</span>
+      </label>
+    }
+  </fieldset>
+  <p class="hint">
+    The kind of group often matters more than the percentage. Six weak monsters can be deadlier than
+    one strong one.
+  </p>
+} @else {
+  <div class="search">
+    <app-search-box label="Find a monster by name" [(value)]="query" />
+  </div>
+
+  @if (!searching()) {
+    <p class="hint">Type two letters or more of a monster’s name.</p>
+  } @else if (waiting()) {
+    <app-skeleton height="2.75rem" />
+    <p class="visually-hidden" role="status">Looking for monsters.</p>
+  } @else if (search.error()) {
+    <app-load-error
+      heading="The monster list did not load"
+      message="The simulator did not answer. Your party and your picks stay."
+      (retry)="search.reload()"
+    />
+  } @else {
+    <p class="visually-hidden" role="status">{{ found().length }} monsters found.</p>
+    <ul class="rows">
+      @for (monster of found(); track monster.slug) {
+        <li class="row">
+          <span class="row__name">
+            {{ monster.name }}
+            <span class="hint">CR {{ crText(monster.cr) }}</span>
+            @if (!monster.hasAttack) {
+              <span class="hint">No attack the simulator can play.</span>
+            }
+          </span>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="!monster.hasAttack || total() >= maxMonsters"
+            (click)="add(monster)"
+          >
+            <app-icon name="plus" [size]="18" /> Add
+            <span class="visually-hidden">{{ monster.name }}</span>
+          </button>
+        </li>
+      } @empty {
+        <li class="hint">No monster matches.</li>
+      }
+    </ul>
+    @if (more()) {
+      <p class="hint">More monsters match. Type more of the name.</p>
+    }
+  }
+
+  @if (settings().picks.length) {
+    <h3 class="picked-title">In this fight: {{ total() }} of {{ maxMonsters }}</h3>
+    <ul class="rows">
+      @for (pick of settings().picks; track pick.slug) {
+        <li class="row">
+          <span class="row__name">
+            {{ pick.name }} <span class="hint">CR {{ crText(pick.cr) }}</span>
+          </span>
+          <input
+            #count
+            class="field row__count"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            [max]="maxMonsters"
+            [attr.aria-label]="'How many: ' + pick.name"
+            [value]="pick.count"
+            (input)="typeCount(pick, count.value)"
+            (change)="leaveCount(pick, count)"
+          />
+          <button type="button" class="btn btn--ghost btn--icon" (click)="remove(pick.slug)">
+            <app-icon name="x" [size]="18" [label]="'Remove ' + pick.name" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+}

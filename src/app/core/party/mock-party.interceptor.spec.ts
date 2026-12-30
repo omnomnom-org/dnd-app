@@ -1,0 +1,61 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { firstValueFrom } from 'rxjs';
+import { MONSTERS, simulate } from '../../../dev/party.fixture';
+import { partyPage as production } from '../../../environments/environment.prod';
+import { mockPartyInterceptor } from './mock-party.interceptor';
+import { buildRequest } from './party-request';
+import { readAnswer } from './party-result';
+import { Hero, SHAPES } from './party.model';
+
+describe('mockPartyInterceptor', () => {
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([mockPartyInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('serves monsters by name without a network call', async () => {
+    const list = await firstValueFrom(
+      http.get<{ items: { name: string }[] }>('/api/party/monsters', { params: { q: 'wol' } }),
+    );
+    expect(list.items.map((m) => m.name)).toEqual(['Dire Wolf', 'Wolf']);
+  });
+
+  it('passes other requests through to the network', () => {
+    http.get('/api/party/simulate').subscribe();
+    httpMock.expectOne('/api/party/simulate').flush({});
+  });
+
+  const heroes: Hero[] = [{ id: 1, name: 'R', classSlug: 'ranger', role: 'tank', level: 3 }];
+
+  it.each(SHAPES.map((s) => s.value))('answers a %s challenge the page can read', (shape) => {
+    const body = buildRequest(
+      heroes,
+      { kind: 'difficulty', difficulty: 'high', percent: 100, shape },
+      { runs: 50, seed: 1 },
+    );
+    const result = readAnswer(simulate(body))!;
+    expect(result.members).toHaveLength(1);
+    expect(result.fight.enemies.length).toBeGreaterThan(0);
+    expect(MONSTERS.map((m) => m.slug)).toContain(result.fight.enemies[0].slug);
+  });
+});
+
+describe('the partyPage switch', () => {
+  it('is off in production', () => {
+    expect(production).toBeNull();
+  });
+});

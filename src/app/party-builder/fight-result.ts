@@ -1,0 +1,144 @@
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  MemberResult,
+  chanceOf,
+  filledLine,
+  memberLine,
+  reachedPercent,
+} from '../core/party/party-result';
+import { STEPS } from '../core/party/party-steps';
+import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
+import { PlayState } from '../core/party/party.service';
+import { LoadError } from '../shared/browse/load-error';
+import { Skeleton } from '../shared/skeleton/skeleton';
+
+/** What was played, kept beside its result: the form may have changed since. */
+export interface Played {
+  heroes: readonly Hero[];
+  fight: Fight;
+}
+
+const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
+/** Classes whose spells above level 3 the simulator does not play yet. */
+const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
+const count = (value: number) => value.toLocaleString('en-US');
+
+@Component({
+  selector: 'app-fight-result',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [LoadError, Skeleton],
+  templateUrl: './fight-result.html',
+  styleUrl: './fight-result.scss',
+})
+export class FightResult {
+  readonly state = input<PlayState | null>(null);
+  readonly played = input<Played | null>(null);
+  readonly cancelled = output();
+  readonly retry = output();
+
+  protected readonly allRuns = ALL_RUNS;
+  protected readonly filledLine = filledLine;
+
+  protected readonly result = computed(() => this.state()?.result ?? null);
+
+  protected readonly chance = computed(() => {
+    const result = this.result();
+    return result ? chanceOf(result.wins, result.runs) : null;
+  });
+
+  protected readonly opponents = computed(() => {
+    const fight = this.played()?.fight;
+    const found = this.result()?.fight.enemies ?? [];
+    const enemies = found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
+    return enemies.map((e) => `${e.count} × ${e.name} (CR ${crText(e.cr)})`).join(', ');
+  });
+
+  /** Sentences about the size of the fight, as far as the answer says it. */
+  protected readonly size = computed(() => {
+    const facts = this.result()?.fight;
+    const fight = this.played()?.fight;
+    const lines: string[] = [];
+    if (!facts) return lines;
+    const { xp, budget } = facts;
+    if (xp !== null) lines.push(`${count(xp)} XP.`);
+    if (budget) {
+      lines.push(
+        `By the book a Low fight for this party is worth ${count(budget.low)} XP, a Moderate one ${count(budget.moderate)} and a High one ${count(budget.high)}.`,
+      );
+    }
+    if (xp !== null && budget && fight?.kind === 'difficulty') {
+      const difficulty = DIFFICULTIES.find((d) => d.value === fight.difficulty)!.label;
+      const asked = fight.percent;
+      const reached = reachedPercent(xp, budget[fight.difficulty]);
+      const askedText = asked ? `, ${Math.abs(asked)}% ${asked > 0 ? 'more' : 'less'}` : '';
+      const reachedText = reached
+        ? `come to ${Math.abs(reached)}% ${reached > 0 ? 'more' : 'less'}`
+        : 'come to exactly that';
+      lines.push(`You asked for ${difficulty}${askedText}; these monsters ${reachedText}.`);
+    }
+    if (facts.sameAsUnchanged && fight?.kind === 'difficulty' && fight.percent !== 0) {
+      lines.push('No group fits the change. This is the same fight.');
+    }
+    return lines;
+  });
+
+  protected readonly members = computed(() => {
+    const result = this.result();
+    const heroes = this.played()?.heroes ?? [];
+    return (result?.members ?? []).map((member, i) => ({
+      id: heroes[i]?.id ?? i,
+      name: heroes[i]?.name.trim() ?? '',
+      line: memberLine(member),
+      sheet: sheetLine(member),
+      member,
+      notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
+      limits: limitsOf(heroes[i], member),
+    }));
+  });
+
+  /** Said once for the party, not on every character. */
+  protected readonly roleNote = computed(
+    () =>
+      this.result()
+        ?.members.flatMap((member) => member.notes)
+        .find((note) => note.code === 'role-incomplete')?.text ?? null,
+  );
+
+  /** For screen readers: one short line when something changes. */
+  protected readonly announcement = computed(() => {
+    const state = this.state();
+    if (!state) return '';
+    if (state.wait) return `${state.wait.message} Trying again shortly.`;
+    if (state.waking) return 'The simulator is waking up. This can take up to two minutes.';
+    const chance = this.chance();
+    if (chance) {
+      const more = state.playing ? ' Still playing.' : '';
+      return `${chance.headline}. ${chance.sentence}${more}`;
+    }
+    return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
+  });
+}
+
+function sheetLine({ maxHp, ac }: MemberResult): string {
+  const parts = [
+    maxHp === null ? '' : `${maxHp} Hit Points`,
+    ac === null ? '' : `Armor Class ${ac}`,
+  ].filter(Boolean);
+  return parts.length
+    ? `${parts.join(', ')}. Compare with your sheet; they cannot be typed in yet.`
+    : '';
+}
+
+// What the page knows is missing. The simulator's own word on the ranger wins.
+function limitsOf(hero: Hero | undefined, member: MemberResult): string[] {
+  if (!hero) return [];
+  if (hero.level > 5 && FULL_CASTERS.includes(hero.classSlug)) {
+    return [
+      'Spells above level 3 are not played yet, so this character is weaker here than at your table.',
+    ];
+  }
+  const said = member.notPlayed.length || member.notes.some((note) => note.code === 'not-played');
+  return hero.classSlug === 'ranger' && !said
+    ? ['The simulator does not play the ranger’s spell slots yet.']
+    : [];
+}

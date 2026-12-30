@@ -29,6 +29,10 @@ sample catalog in `src/dev/items.fixture.ts`, so the app is fully browsable with
 Cloudflare backend. The mock is gated by `environment.useMockApi` and never ships to
 production.
 
+The Party Builder (`/party`) sits behind the `partyPage` switch in `src/environments/`:
+on in development, where `src/dev/party.fixture.ts` answers for the simulator with made-up
+numbers, and off in production, which then has neither the route nor the menu entry.
+
 ## Building
 
 ```bash

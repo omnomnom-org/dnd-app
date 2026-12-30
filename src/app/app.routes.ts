@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { partyPage } from '../environments/environment';
 
 export interface NavData {
   name: string;
@@ -51,6 +52,8 @@ export const routes: Routes = [
     title: 'Loot Splitter · Adventurer’s Ledger',
     data: { name: 'Loot Splitter', icon: 'coins' } satisfies NavData,
   },
+  // Only there while the `partyPage` switch is on.
+  ...(partyPage ? [partyPage.route] : []),
   {
     // Reached from the footer only, so it has no `data` and stays out of the nav menu.
     path: 'legal',

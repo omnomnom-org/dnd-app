@@ -168,3 +168,22 @@ main {
     font-size: var(--text-base);
   }
 }
+
+// With the Party Builder there are eight entries. Brand and labels then need about
+// 1370px, more than --container: the top bar gets wider, and the drawer stays longer.
+.topbar__inner:has(.nav-link:nth-child(8)) {
+  max-width: 1400px;
+}
+@media (max-width: 1399px) {
+  .topbar__inner:has(.nav-link:nth-child(8)) {
+    .nav-desktop {
+      display: none;
+    }
+    .menu-toggle {
+      display: inline-flex;
+    }
+    .brand__name {
+      font-size: var(--text-base);
+    }
+  }
+}

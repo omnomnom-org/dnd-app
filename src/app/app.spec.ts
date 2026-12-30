@@ -21,13 +21,14 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const links = fixture.nativeElement.querySelectorAll('.nav-desktop .nav-link');
-    expect(links).toHaveLength(7);
+    expect(links).toHaveLength(8);
     expect(fixture.nativeElement.textContent).toContain('Market');
     expect(fixture.nativeElement.textContent).toContain('Spells');
     expect(fixture.nativeElement.textContent).toContain('Monsters');
     expect(fixture.nativeElement.textContent).toContain('Equipment');
     expect(fixture.nativeElement.textContent).toContain('Loot Generator');
     expect(fixture.nativeElement.textContent).toContain('Loot Splitter');
+    expect(fixture.nativeElement.textContent).toContain('Party Builder');
   });
 
   it('renders the site footer after the main content', () => {

@@ -1,0 +1,105 @@
+<h2 class="party-title">How it went</h2>
+<p class="visually-hidden" role="status">{{ announcement() }}</p>
+
+@if (state(); as s) {
+  @if (s.waking) {
+    <p class="flavor">The simulator is waking up. This can take up to two minutes.</p>
+  }
+  @if (s.wait; as wait) {
+    <p>{{ wait.message }} Trying again in {{ wait.seconds }} s.</p>
+  }
+  @if (s.playing) {
+    <div class="progress">
+      <p class="hint">
+        @if (result(); as r) {
+          {{ r.runs }} of {{ allRuns }} fights played…
+        } @else {
+          Playing the fight…
+        }
+      </p>
+      <button type="button" class="btn btn--ghost" (click)="cancelled.emit()">Cancel</button>
+    </div>
+    @if (!result()) {
+      <app-skeleton height="5rem" />
+    }
+  }
+
+  @if (s.failure; as failure) {
+    @if (result()) {
+      <p class="note">Stopped early. {{ failure.message }}</p>
+    } @else if (failure.kind === 'unreachable') {
+      <app-load-error heading="No result" [message]="failure.message" (retry)="retry.emit()" />
+    } @else {
+      <p>The fight was not played. The reason stands above.</p>
+    }
+  }
+
+  @if (chance(); as c) {
+    <p class="chance">{{ c.headline }}</p>
+    <p>{{ c.sentence }}</p>
+    <div
+      class="range"
+      role="img"
+      [attr.aria-label]="c.point + ' percent, range ' + c.lo + ' to ' + c.hi"
+    >
+      <span class="range__fill" [style.left.%]="c.lo" [style.width.%]="c.hi - c.lo"></span>
+      <span class="range__mark" [style.left.%]="c.point"></span>
+    </div>
+    @if (!s.playing && result()!.runs < allRuns) {
+      <p class="hint">Based on {{ result()!.runs }} fights.</p>
+    }
+    <p class="hint">A fight still undecided after 50 rounds counts as not won.</p>
+
+    @if (opponents()) {
+      <h3>Against {{ opponents() }}</h3>
+    }
+    @if (size().length) {
+      <p class="hint">{{ size().join(' ') }}</p>
+    }
+    @if (result()!.fight.warnings.length) {
+      <ul class="warnings">
+        @for (warning of result()!.fight.warnings; track $index) {
+          <li>{{ warning }}</li>
+        }
+      </ul>
+    }
+
+    <h3>What each one did, per fight</h3>
+    <ul class="members">
+      @for (row of members(); track row.id) {
+        <li>
+          <strong class="members__name">{{ row.name }}</strong>
+          <p>{{ row.line }}</p>
+          @if (row.sheet) {
+            <p class="hint">{{ row.sheet }}</p>
+          }
+          @for (group of row.member.filled; track group.from) {
+            <p class="hint">{{ filledLine(group) }}</p>
+          }
+          @for (note of row.notes; track $index) {
+            <p class="hint">{{ note.text }}</p>
+          }
+          @if (row.member.notPlayed.length) {
+            <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
+          }
+          @for (limit of row.limits; track $index) {
+            <p class="hint">{{ limit }}</p>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="note">
+      <h3>Before you trust this number</h3>
+      <ul>
+        <li>The book’s experience budget does not know about magic items.</li>
+        <li>Feats, species, background and magic items are not played yet.</li>
+        @if (roleNote()) {
+          <li>{{ roleNote() }}</li>
+        }
+      </ul>
+    </div>
+  }
+} @else {
+  <p class="hint">Play a fight to see how it goes.</p>
+}
