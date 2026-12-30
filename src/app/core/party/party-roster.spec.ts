@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { addHero, copyHero, fillParty, nextName, withClass } from './party-roster';
+import {
+  CLASSES,
+  clampWhole,
+  classOf,
+  crText,
+  fightOf,
+  wholeIn,
+  DEFAULT_FIGHT,
+} from './party.model';
+
+describe('the classes', () => {
+  it('are twelve with 24 roles', () => {
+    expect(CLASSES).toHaveLength(12);
+    expect(CLASSES.reduce((sum, c) => sum + c.roles.length, 0)).toBe(24);
+    expect(classOf('ranger').roles[0]).toBe('sustained-dps');
+  });
+});
+
+describe('the party', () => {
+  it('numbers new characters and takes the first role of the class', () => {
+    const party = addHero(addHero([], 'rogue', 5), 'rogue', 3);
+    expect(party.map((h) => [h.name, h.role, h.level])).toEqual([
+      ['Rogue 1', 'burst', 5],
+      ['Rogue 2', 'burst', 3],
+    ]);
+    expect(new Set(party.map((h) => h.id)).size).toBe(2);
+  });
+
+  it('copies under the next free number', () => {
+    const [first] = addHero([], 'fighter', 5);
+    const party = copyHero([{ ...first, name: 'Ash' }], { ...first, name: 'Ash' });
+    expect(party.map((h) => h.name)).toEqual(['Ash', 'Ash 1']);
+    expect(nextName(party, 'Ash')).toBe('Ash 2');
+  });
+
+  it('keeps a copied name short enough', () => {
+    expect(nextName([], 'x'.repeat(40))).toHaveLength(40);
+  });
+
+  it('fills up to six and no further', () => {
+    const one = addHero([], 'rogue', 5);
+    const six = fillParty(one, one[0]);
+    expect(six.map((h) => h.name)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Rogue ${n}`));
+    expect(addHero(six, 'wizard', 5)).toHaveLength(6);
+    expect(copyHero(six, six[0])).toHaveLength(6);
+  });
+
+  it('renames with the class only a name the page made up', () => {
+    const [hero] = addHero([], 'rogue', 5);
+    expect(withClass([hero], hero, 'bard')).toMatchObject({ name: 'Bard 1', role: 'buffer' });
+    expect(withClass([hero], { ...hero, name: 'Vex 2' }, 'bard').name).toBe('Vex 2');
+  });
+});
+
+describe('number fields', () => {
+  it('take a typed number only while it is a whole one in range', () => {
+    expect(wholeIn('12', 1, 20)).toBe(12);
+    for (const raw of ['', ' ', '0', '21', '2.5', 'x']) expect(wholeIn(raw, 1, 20)).toBeNull();
+  });
+
+  it('are put into range when they are left, or back when empty', () => {
+    expect(clampWhole('99', 1, 20, 5)).toBe(20);
+    expect(clampWhole('0', 1, 20, 5)).toBe(1);
+    expect(clampWhole('', 1, 20, 5)).toBe(5);
+  });
+});
+
+describe('words of the fight', () => {
+  it('writes small challenge ratings as fractions', () => {
+    expect([crText(0.125), crText(0.25), crText(5), crText(0), crText(null)]).toEqual([
+      '1/8',
+      '1/4',
+      '5',
+      '0',
+      '—',
+    ]);
+  });
+
+  it('takes only what the chosen way needs', () => {
+    expect(fightOf(DEFAULT_FIGHT)).toEqual({
+      kind: 'difficulty',
+      difficulty: 'moderate',
+      percent: 0,
+      shape: 'mixed',
+    });
+    expect(fightOf({ ...DEFAULT_FIGHT, mode: 'monsters' })).toEqual({
+      kind: 'monsters',
+      picks: [],
+    });
+  });
+});

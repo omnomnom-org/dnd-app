@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { PartyResult, readAnswer } from './party-result';
+import { STEPS, hasNextStep, laterEnemies, mergeResults } from './party-steps';
+
+function part(runs: number, wins: number, damage: number): PartyResult {
+  return readAnswer({
+    runs,
+    winRate: { point: wins / runs },
+    members: [{ side: 'party', avgDamageDealt: damage, survivalRate: wins / runs }],
+  })!;
+}
+
+describe('mergeResults', () => {
+  it('gives for two halves what one whole gives', () => {
+    // 100 fights: 70 won, 30.5 damage in the mean.
+    const merged = mergeResults(part(40, 34, 38), part(60, 36, 25.5));
+    const whole = part(100, 70, 30.5);
+    expect(merged.runs).toBe(100);
+    expect(merged.wins).toBe(whole.wins);
+    expect(merged.members[0].damage).toBeCloseTo(whole.members[0].damage);
+    expect(merged.members[0].alive).toBeCloseTo(whole.members[0].alive);
+  });
+
+  it('holds for all won and for none won', () => {
+    expect(mergeResults(part(50, 50, 1), part(150, 150, 1)).wins).toBe(200);
+    expect(mergeResults(part(50, 0, 1), part(150, 0, 1)).wins).toBe(0);
+  });
+
+  it('keeps what the first answer said about the fight and the heroes', () => {
+    const first = part(50, 25, 1);
+    first.fight.sameAsUnchanged = true;
+    first.members[0].maxHp = 52;
+    const merged = mergeResults(first, part(150, 75, 1));
+    expect(merged.fight.sameAsUnchanged).toBe(true);
+    expect(merged.members[0].maxHp).toBe(52);
+  });
+});
+
+describe('the steps', () => {
+  it('are 50, 150 and 300 fights, each with its own seed', () => {
+    expect(STEPS).toEqual([
+      { runs: 50, seed: 1 },
+      { runs: 150, seed: 2 },
+      { runs: 300, seed: 3 },
+    ]);
+  });
+
+  it('end after the third, or 45 seconds after the first answer', () => {
+    expect(hasNextStep(0, 0)).toBe(true);
+    expect(hasNextStep(1, 44_999)).toBe(true);
+    expect(hasNextStep(1, 45_000)).toBe(false);
+    expect(hasNextStep(2, 0)).toBe(false);
+  });
+
+  it('send on the monsters the first answer found, or those picked', () => {
+    const first = part(50, 25, 1);
+    const challenge = {
+      kind: 'difficulty',
+      difficulty: 'low',
+      percent: 0,
+      shape: 'mixed',
+    } as const;
+    expect(laterEnemies(challenge, first)).toBeNull();
+    first.fight.enemies = [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 2 }];
+    expect(laterEnemies(challenge, first)).toEqual([{ monsterSlug: 'ogre', count: 2 }]);
+    expect(
+      laterEnemies(
+        { kind: 'monsters', picks: [{ slug: 'wolf', name: 'Wolf', cr: 0.25, count: 4 }] },
+        first,
+      ),
+    ).toEqual([{ monsterSlug: 'wolf', count: 4 }]);
+  });
+});
