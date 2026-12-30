@@ -1,0 +1,211 @@
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import { Injectable, Signal, inject } from '@angular/core';
+import {
+  Observable,
+  catchError,
+  combineLatest,
+  concat,
+  concatMap,
+  map,
+  of,
+  startWith,
+  takeWhile,
+  timer,
+} from 'rxjs';
+import { buildRequest } from './party-request';
+import { PartyResult, readAnswer } from './party-result';
+import { STEPS, hasNextStep, laterEnemies, mergeResults } from './party-steps';
+import { DEFAULT_LEVEL, Enemy, Fight, Hero, MonsterInfo, SimulateRequest } from './party.model';
+
+export const SIMULATE_URL = '/api/party/simulate';
+export const WAKING_AFTER_MS = 3000;
+
+export interface Failure {
+  message: string;
+  /** `refused`: the simulator will not play this. `unreachable`: trying again may help. */
+  kind: 'refused' | 'unreachable';
+  errors: { field: string; message: string }[];
+}
+
+export interface PlayState {
+  playing: boolean;
+  waking: boolean;
+  /** Set while the page waits to ask once more. */
+  wait: { seconds: number; message: string } | null;
+  result: PartyResult | null;
+  failure: Failure | null;
+}
+
+interface Refusal extends Failure {
+  /** Seconds to wait before asking once more, or `null` to give up at once. */
+  retryAfter: number | null;
+}
+
+interface Progress {
+  result: PartyResult;
+  enemies: Enemy[];
+  firstAnswerAt: number;
+}
+
+const idle: PlayState = {
+  playing: true,
+  waking: false,
+  wait: null,
+  result: null,
+  failure: null,
+};
+
+const SENTENCES: Record<string, string> = {
+  'rate-limited':
+    'Too many fights from your connection. Everybody on the same Wi-Fi counts together.',
+  busy: 'The simulator is busy with other people’s fights. Try again in a moment.',
+  closed: 'The party builder is switched off for now. Nothing is lost.',
+  restarting: 'The simulator is restarting. Try again in a minute.',
+};
+
+const NO_ANSWER = 'The simulator did not answer. Nothing is lost.';
+
+export function readProblem(error: unknown): Refusal {
+  const response = error instanceof HttpErrorResponse ? error : null;
+  const status = response?.status ?? 0;
+  const body = (response?.error ?? {}) as { code?: unknown; detail?: unknown; errors?: unknown };
+  const code = typeof body.code === 'string' ? body.code : '';
+  const refused = status === 400 || status === 413 || status === 422;
+  const errors =
+    refused && Array.isArray(body.errors)
+      ? body.errors
+          .map((e: { field?: unknown; message?: unknown } | null) => ({
+            field: typeof e?.field === 'string' ? e.field : '',
+            message: typeof e?.message === 'string' ? e.message : '',
+          }))
+          .filter((e) => e.message)
+      : [];
+
+  let message = SENTENCES[code];
+  if (!message && refused) {
+    message =
+      typeof body.detail === 'string' && body.detail
+        ? body.detail
+        : 'The simulator cannot play this fight.';
+  }
+  if (!message && status === 429) message = 'Too many fights at once. Try again in a moment.';
+
+  let retryAfter: number | null = null;
+  if (code !== 'closed' && [429, 502, 503].includes(status)) {
+    const header = Number.parseInt(response?.headers.get('Retry-After') ?? '', 10);
+    retryAfter = header > 0 ? header : status === 429 ? 60 : 5;
+  }
+  return {
+    message: message ?? NO_ANSWER,
+    kind: refused ? 'refused' : 'unreachable',
+    errors,
+    retryAfter,
+  };
+}
+
+@Injectable({ providedIn: 'root' })
+export class PartyService {
+  private readonly http = inject(HttpClient);
+  private warm = false;
+
+  /**
+   * Wakes the simulator's container while the person fills in the party. The
+   * answers are not used yet, and a failure does not matter.
+   */
+  warmUp(): void {
+    if (this.warm) return;
+    this.warm = true;
+    for (const list of ['weapons', 'armors']) {
+      this.http
+        .get(`/api/party/${list}`, { params: { level: DEFAULT_LEVEL } })
+        .pipe(catchError(() => of(null)))
+        .subscribe();
+    }
+  }
+
+  /** Monsters by name; idle below two letters. Call in an injection context. */
+  monsters(query: Signal<string>) {
+    return httpResource<{ items: MonsterInfo[]; nextCursor: string | null }>(() => {
+      const q = query().trim();
+      return q.length < 2 ? undefined : { url: '/api/party/monsters', params: { q, limit: 20 } };
+    });
+  }
+
+  /**
+   * Plays the fight in steps and emits where it stands. Unsubscribing cancels
+   * the request that is under way, so a late answer cannot arrive.
+   */
+  play(heroes: readonly Hero[], fight: Fight): Observable<PlayState> {
+    const waking$ = timer(WAKING_AFTER_MS).pipe(
+      map(() => true),
+      startWith(false),
+    );
+    return combineLatest([this.step(heroes, fight, 0, null).pipe(startWith(idle)), waking$]).pipe(
+      map(([state, late]) => ({
+        ...state,
+        waking: late && !state.result && !state.failure && !state.wait,
+      })),
+      takeWhile((state) => state.playing, true),
+    );
+  }
+
+  private step(
+    heroes: readonly Hero[],
+    fight: Fight,
+    index: number,
+    before: Progress | null,
+  ): Observable<PlayState> {
+    const body = buildRequest(heroes, fight, STEPS[index], before?.enemies);
+    const soFar = before?.result ?? null;
+    return this.ask(body, soFar).pipe(
+      concatMap((reply) => {
+        if (!('body' in reply)) return of(reply);
+        const answer = readAnswer(reply.body);
+        if (!answer) {
+          const failure: Failure = {
+            message: 'The simulator sent an answer this page cannot read.',
+            kind: 'unreachable',
+            errors: [],
+          };
+          return of({ ...idle, playing: false, result: soFar, failure });
+        }
+        const result = before ? mergeResults(before.result, answer) : answer;
+        const firstAnswerAt = before?.firstAnswerAt ?? Date.now();
+        const enemies = before?.enemies ?? laterEnemies(fight, answer);
+        if (!enemies || !hasNextStep(index, Date.now() - firstAnswerAt)) {
+          return of({ ...idle, playing: false, result });
+        }
+        return concat(
+          of({ ...idle, result }),
+          this.step(heroes, fight, index + 1, { result, enemies, firstAnswerAt }),
+        );
+      }),
+    );
+  }
+
+  // One request, asked a second time when the answer says that waiting helps.
+  private ask(
+    body: SimulateRequest,
+    soFar: PartyResult | null,
+    again = false,
+  ): Observable<{ body: unknown } | PlayState> {
+    return this.http.post<unknown>(SIMULATE_URL, body).pipe(
+      map((answer) => ({ body: answer })),
+      catchError((error: unknown) => {
+        const { retryAfter, ...failure } = readProblem(error);
+        if (again || retryAfter === null) {
+          return of({ ...idle, playing: false, result: soFar, failure });
+        }
+        const countdown = timer(0, 1000).pipe(
+          takeWhile((tick) => tick < retryAfter),
+          map((tick) => ({
+            ...idle,
+            result: soFar,
+            wait: { seconds: retryAfter - tick, message: failure.message },
+          })),
+        );
+        return concat(countdown, this.ask(body, soFar, true));
+      }),
+    );
+  }
+}
