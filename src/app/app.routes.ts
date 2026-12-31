@@ -4,6 +4,8 @@ import { partyPage } from '../environments/environment';
 export interface NavData {
   name: string;
   icon: string;
+  /** Moving between its sub-pages shows no view transition. */
+  oneView?: boolean;
 }
 
 export const routes: Routes = [
