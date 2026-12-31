@@ -9,9 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { FieldError, aboutFight, memberErrorText, memberIndex } from '../core/party/party-errors';
+import {
+  FieldError,
+  aboutFight,
+  memberErrorText,
+  memberIndex,
+  spellAt,
+} from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
+import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
   DEFAULT_FIGHT,
@@ -26,6 +33,7 @@ import {
   wholeIn,
 } from '../core/party/party.model';
 import { PartyService, PlayState } from '../core/party/party.service';
+import { SpellLists } from '../core/party/spell-lists';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { FightPicker } from './fight-picker';
@@ -48,6 +56,7 @@ interface Asked {
 })
 export class PartyBuilder {
   private readonly service = inject(PartyService);
+  private readonly spells = inject(SpellLists);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private run: Subscription | null = null;
@@ -87,11 +96,13 @@ export class PartyBuilder {
       if (aboutFight(field)) return sameFight ? [error] : [];
       const index = memberIndex(field);
       // The simulator numbers the party it was sent, which "Try again" keeps.
-      const sent = index === null ? undefined : this.played()?.heroes[index];
+      // The page's own reasons number the party as it was asked.
+      const numbered = problem ? asked.heroes : this.played()?.heroes;
+      const sent = index === null ? undefined : numbered?.[index];
       if (!sent) return sameParty && (field !== '' || sameFight) ? [error] : [];
       const before = asked.heroes.find((hero) => hero.id === sent.id);
       return before && heroes.includes(before)
-        ? [{ field, message: memberErrorText({ field, message }, sent.name.trim()) }]
+        ? [{ field, message: this.errorText({ field, message }, sent) }]
         : [];
     });
   });
@@ -172,17 +183,24 @@ export class PartyBuilder {
     if (level !== this.level()) this.setLevel(level);
   }
 
+  private errorText(error: FieldError, sent: Hero): string {
+    const slug = spellAt(error.field, sent.spells);
+    const spell = slug && (this.spells.spell(slug)?.name ?? slug);
+    return memberErrorText(error, sent.name.trim(), spell);
+  }
+
   protected play(): void {
     const heroes = this.heroes();
     const fight = fightOf(this.fight());
-    const problem = findProblem(heroes, fight);
+    const problem =
+      findProblem(heroes, fight) ?? spellProblem(heroes, this.spells.listOf, this.spells.spell);
     if (problem) {
       this.problem.set(problem);
       this.asked.set({ heroes, fight: this.fight() });
       this.showErrors();
       return;
     }
-    this.start({ heroes, fight });
+    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight });
   }
 
   /** The same fight again, as it was asked. */

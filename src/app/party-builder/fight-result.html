@@ -90,6 +90,24 @@
           @for (note of row.notes; track $index) {
             <p class="hint">{{ note.text }}</p>
           }
+          @if (row.spells; as spells) {
+            @if (spells.whole) {
+              <p class="hint">{{ spells.whole }}</p>
+            }
+            @if (spells.partly.length) {
+              <details class="hint">
+                <summary>
+                  {{ spells.partly.length }}
+                  {{ spells.partly.length === 1 ? 'spell' : 'spells' }} not played, or only in part
+                </summary>
+                <ul>
+                  @for (spell of spells.partly; track spell.slug) {
+                    <li>{{ spell.name }}: {{ spell.note }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          }
           @if (row.member.notPlayed.length) {
             <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
           }
@@ -104,9 +122,11 @@
       <h3>Before you trust this number</h3>
       <ul>
         <li>The book’s experience budget does not know about magic items.</li>
-        <li>Feats, species, background and magic items are not played yet.</li>
         @if (roleNote()) {
+          <li>Background and magic items are not played yet.</li>
           <li>{{ roleNote() }}</li>
+        } @else {
+          <li>Feats, species, background and magic items are not played yet.</li>
         }
       </ul>
     </div>

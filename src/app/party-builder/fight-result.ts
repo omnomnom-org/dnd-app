@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   MemberResult,
+  SpellReport,
   chanceOf,
   filledLine,
   memberLine,
@@ -9,6 +10,7 @@ import {
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
 
@@ -31,6 +33,8 @@ const count = (value: number) => value.toLocaleString('en-US');
   styleUrl: './fight-result.scss',
 })
 export class FightResult {
+  private readonly lists = inject(SpellLists);
+
   readonly state = input<PlayState | null>(null);
   readonly played = input<Played | null>(null);
   readonly cancelled = output();
@@ -105,6 +109,7 @@ export class FightResult {
       gear: member.filled.map(filledLine).join(' '),
       member,
       notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
+      spells: member.spells && this.named(member.spells),
       limits: limitsOf(heroes[i], member),
     }));
   });
@@ -118,6 +123,17 @@ export class FightResult {
         ?.members.flatMap((member) => member.notes)
         .find((note) => note.code === 'role-incomplete')?.text ?? null,
   );
+
+  private named({ whole, partly }: SpellReport) {
+    return {
+      whole,
+      partly: partly.map(({ slug, note }) => ({
+        slug,
+        note,
+        name: this.lists.spell(slug)?.name ?? slug,
+      })),
+    };
+  }
 
   /** For screen readers: one short line when something changes. */
   protected readonly announcement = computed(() => {
@@ -144,15 +160,19 @@ function sheetLine({ maxHp, ac }: MemberResult): string {
   return parts.length ? `${parts.join(', ')}.` : '';
 }
 
-// What the page knows is missing. The simulator's own word on the ranger wins.
+// What the page knows is missing. The simulator's own word wins: on the ranger,
+// and on the spells somebody picked, which it names one by one.
 function limitsOf(hero: Hero | undefined, member: MemberResult): string[] {
-  if (!hero) return [];
+  if (!hero || (hero.spells && member.spells)) return [];
   if (hero.level > 5 && FULL_CASTERS.includes(hero.classSlug)) {
     return [
       'Spells above level 3 are not played yet, so this character is weaker here than at your table.',
     ];
   }
-  const said = member.notPlayed.length || member.notes.some((note) => note.code === 'not-played');
+  const said =
+    member.notPlayed.length ||
+    member.spells?.partly.length ||
+    member.notes.some((note) => note.code === 'not-played');
   return hero.classSlug === 'ranger' && !said
     ? ['The simulator does not play the ranger’s spell slots yet.']
     : [];

@@ -1,0 +1,413 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { simulate, spellList } from '../../dev/party.fixture';
+import { SimulateRequest } from '../core/party/party.model';
+import { SIMULATE_URL } from '../core/party/party.service';
+import { SPELLS_URL } from '../core/party/spell-lists';
+import { PartyBuilder } from './party-builder';
+import { LEVEL_DELAY_MS } from './spell-choice';
+
+describe('picking spells on the Party Builder', () => {
+  let fixture: ComponentFixture<PartyBuilder>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const text = () => clean(page);
+  const card = (index = 0) => page.querySelectorAll<HTMLElement>('app-hero-card')[index];
+  const button = (name: string, within: Element = page) => {
+    const found = [...within.querySelectorAll('button')].find((b) => clean(b) === name);
+    expect(found, `button "${name}"`).toBeTruthy();
+    return found!;
+  };
+  const tap = (name: string, within?: Element) => {
+    button(name, within).click();
+    fixture.detectChanges();
+  };
+  const type = (field: HTMLInputElement | HTMLSelectElement, value: string, event = 'input') => {
+    field.value = value;
+    field.dispatchEvent(new Event(event));
+    fixture.detectChanges();
+  };
+  const add = (className: string) => {
+    tap('Add a character');
+    http.match((r) => r.url === '/api/party/monsters');
+    tap(className);
+  };
+  const addWizard = (level = 5) => {
+    add('Wizard');
+    if (level !== 5) setLevel(level);
+  };
+  const levelField = (index = 0) =>
+    card(index).querySelector<HTMLInputElement>('input[type="number"]')!;
+  const setLevel = (level: number | string, index = 0) => type(levelField(index), String(level));
+  const asked = () =>
+    http
+      .match((r) => r.url === SPELLS_URL)
+      .map((request) => {
+        const { params } = request.request;
+        return { request, key: `${params.get('class')} ${params.get('level')}` };
+      });
+  /** Answers every list that is asked for, and says which. */
+  const serve = () => {
+    const requests = asked();
+    for (const { request } of requests) {
+      const { params } = request.request;
+      request.flush(spellList(params.get('class')!, Number(params.get('level'))));
+    }
+    fixture.detectChanges();
+    return requests.map((r) => r.key);
+  };
+  const open = (name = 'Wizard 1', index = 0) => {
+    tap(`Pick spells of ${name}`, card(index));
+    return serve();
+  };
+  const box = (slug: string, within: Element = card()) =>
+    within.querySelector<HTMLInputElement>(`input[type="checkbox"][value="${slug}"]`)!;
+  const tick = (slug: string, within?: Element) => {
+    box(slug, within).click();
+    fixture.detectChanges();
+  };
+  const count = (section: string, within: Element = card()) =>
+    clean(within.querySelector(`[data-section="${section}"] .count`)!);
+  const notices = (index = 0) => clean(card(index).querySelector('.spells__notices')!);
+  const alert = () => clean(page.querySelector('.party [role="alert"]')!);
+  const play = () => tap('Play the fight');
+  const answer = () => {
+    const request = http.expectOne(SIMULATE_URL);
+    request.flush(simulate(request.request.body as SimulateRequest));
+    fixture.detectChanges();
+    return request.request.body as SimulateRequest;
+  };
+  const answerAll = () => {
+    const body = answer();
+    answer();
+    answer();
+    return body;
+  };
+  const wait = () => {
+    vi.advanceTimersByTime(LEVEL_DELAY_MS);
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PartyBuilder],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(PartyBuilder);
+    http = TestBed.inject(HttpTestingController);
+    page = fixture.nativeElement;
+    document.body.append(page);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    fixture.destroy();
+    page.remove();
+    http.verify();
+  });
+
+  it('asks for no list until somebody opens the choice', () => {
+    addWizard();
+    expect(text()).toContain('Spells: the class’s standard list');
+    expect(asked()).toEqual([]);
+    expect(open()).toEqual(['wizard 5']);
+  });
+
+  it('shows nothing for a class without spells', () => {
+    add('Fighter');
+    expect(text()).not.toContain('Spells:');
+    expect(card().querySelector('.spells')).toBeNull();
+  });
+
+  it('starts with the standard list and says how many places are left', () => {
+    addWizard();
+    open();
+    expect(count('cantrips')).toBe('Cantrips: 2 of 4 chosen');
+    expect(count('prepared')).toBe('Prepared spells: 7 of 9 chosen');
+    expect(box('fire-bolt').checked).toBe(true);
+    expect(text()).toContain('A list you pick is the whole list; nothing is added to it.');
+    expect(text()).toContain('Spells: the class’s standard list');
+  });
+
+  it('closes again, and keeps the list for the visit', () => {
+    addWizard();
+    open();
+    tap('Close spells of Wizard 1');
+    expect(card().querySelector('app-spell-picker')).toBeNull();
+    expect(open()).toEqual([]);
+    expect(card().querySelector('app-spell-picker')).not.toBeNull();
+  });
+
+  it('shows the spells it does not play only when asked', () => {
+    addWizard();
+    open();
+    const unplayed = spellList('wizard', 5)!.spells.filter(
+      (s) => s.level === 0 && s.grade === 'not-played',
+    );
+    expect(box(unplayed[0].slug)).toBeNull();
+    const show = card().querySelector<HTMLButtonElement>('[data-section="cantrips"] .behind')!;
+    expect(clean(show)).toBe(`Show the ${unplayed.length} spells it does not play yet`);
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    show.click();
+    fixture.detectChanges();
+
+    expect(show.getAttribute('aria-expanded')).toBe('true');
+    const added = box(unplayed[0].slug);
+    expect(clean(added.closest('label')!)).toBe(`${unplayed[0].name}, not played yet`);
+    tick(unplayed[0].slug);
+    show.click();
+    fixture.detectChanges();
+    expect(box(unplayed[0].slug).checked).toBe(true);
+    expect(box(unplayed[1].slug)).toBeNull();
+  });
+
+  it('keeps the focus on the spell that was ticked', () => {
+    addWizard();
+    open();
+    const fireball = box('fireball');
+    fireball.focus();
+    tick('fireball');
+    expect(document.activeElement).toBe(box('fireball'));
+    expect(box('fireball')).toBe(fireball);
+  });
+
+  it('finds a spell by its name', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    // The made-up list is short; the simulator's are long enough for the search.
+    const list = spellList('wizard', 5)!;
+    const more = Array.from({ length: 31 }, (_, i) => ({
+      ...list.spells[0],
+      slug: `more-${i}`,
+      name: `More ${i}`,
+    }));
+    asked()[0].request.flush({ ...list, spells: [...list.spells, ...more] });
+    fixture.detectChanges();
+    type(card().querySelector<HTMLInputElement>('app-search-box input')!, 'fireb');
+    expect(card().querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+    type(card().querySelector<HTMLInputElement>('app-search-box input')!, 'zzz');
+    expect(text()).toContain('No spell of that name.');
+  });
+
+  it('sends the whole of every list once something is picked', () => {
+    addWizard();
+    open();
+    tick('fireball');
+    expect(text()).toContain('Spells: your own list');
+    play();
+    const body = answerAll();
+
+    const { standard } = spellList('wizard', 5)!;
+    const before = standard['prepared'].includes('fireball');
+    expect(body.party[0].spells).toEqual([
+      {
+        cantrips: standard['cantrips'],
+        prepared: before
+          ? standard['prepared'].filter((s) => s !== 'fireball')
+          : [...standard['prepared'], 'fireball'],
+      },
+    ]);
+  });
+
+  it('sends no list for a character that only looked', () => {
+    addWizard();
+    open();
+    play();
+    expect(answerAll().party[0]).not.toHaveProperty('spells');
+  });
+
+  it('goes back to the standard list, with the focus on the button that stays', () => {
+    addWizard();
+    open();
+    tick('fireball');
+    tap('Back to the standard list for Wizard 1');
+    TestBed.tick();
+    expect(text()).toContain('Spells: the class’s standard list');
+    expect(document.activeElement).toBe(card().querySelector('.spells__toggle'));
+    play();
+    expect(answerAll().party[0]).not.toHaveProperty('spells');
+  });
+
+  it('says at once that there are too many, and only the fight refuses them', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    // Two places for cantrips, both taken by the standard list.
+    const list = spellList('wizard', 5)!;
+    asked()[0].request.flush({ ...list, allowed: { ...list.allowed, cantrips: 2 } });
+    fixture.detectChanges();
+    card().querySelector<HTMLButtonElement>('[data-section="cantrips"] .behind')!.click();
+    fixture.detectChanges();
+    expect(count('cantrips')).toBe('Cantrips: 2 of 2 chosen');
+
+    const free = [...card().querySelectorAll<HTMLInputElement>('[data-section="cantrips"] input')];
+    tick(free.find((input) => !input.checked)!.value);
+    expect(count('cantrips')).toBe('Cantrips: 3 of 2 chosen, 1 too many');
+    expect(notices()).toBe('');
+
+    play();
+    expect(alert()).toContain('Wizard 1: 3 cantrips chosen, there are 2 places');
+    http.expectNone(SIMULATE_URL);
+
+    tap('Close spells of Wizard 1');
+    expect(notices()).toContain('3 cantrips chosen, there are 2 places');
+  });
+
+  it('shows a refusal of the simulator at its character, with the spell’s name', () => {
+    add('Fighter');
+    add('Wizard');
+    open('Wizard 1', 1);
+    tick('fireball', card(1));
+    play();
+    const request = http.expectOne(SIMULATE_URL);
+    const sentSpells = (request.request.body as SimulateRequest).party[1].spells![0];
+    request.flush(
+      {
+        code: 'spell-level-too-high',
+        errors: [
+          {
+            field: `party[1].spells[0].cantrips[1]`,
+            message: 'is not for this wizard',
+            code: 'spell-not-on-list',
+          },
+        ],
+      },
+      { status: 422, statusText: 'No' },
+    );
+    fixture.detectChanges();
+
+    const slug = sentSpells.cantrips![1];
+    const name = spellList('wizard', 5)!.spells.find((s) => s.slug === slug)!.name;
+    expect(alert()).toContain(`Wizard 1, ${name}: is not for this wizard`);
+  });
+
+  it('asks for a level only once it stands', () => {
+    addWizard();
+    open();
+    vi.useFakeTimers();
+    setLevel('1');
+    vi.advanceTimersByTime(LEVEL_DELAY_MS - 100);
+    setLevel('12');
+    vi.advanceTimersByTime(LEVEL_DELAY_MS - 100);
+    fixture.detectChanges();
+    expect(asked()).toEqual([]);
+    wait();
+    expect(serve()).toEqual(['wizard 12']);
+  });
+
+  it('keeps the picks over another level and names what no longer fits', () => {
+    addWizard();
+    open();
+    tick('fire-bolt');
+    vi.useFakeTimers();
+    setLevel(1);
+    wait();
+    const requests = asked();
+    expect(requests.map((r) => r.key)).toEqual(['wizard 1']);
+    // Level 1 as the simulator has it: nothing above its first slot.
+    const full = spellList('wizard', 1)!;
+    requests[0].request.flush({
+      ...full,
+      highestSlot: 1,
+      spells: full.spells.filter((s) => s.level <= 1),
+    });
+    fixture.detectChanges();
+
+    expect(notices()).toContain(
+      'Fireball is a level 3 spell; a wizard of level 1 has slots up to level 1',
+    );
+    play();
+    expect(alert()).toContain('Wizard 1: ');
+    expect(alert()).toContain('slots up to level 1');
+    http.expectNone(SIMULATE_URL);
+
+    const before = card().querySelectorAll('.spells__notices li').length;
+    card().querySelector<HTMLButtonElement>('.spells__notices button')!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(card().querySelectorAll('.spells__notices li')).toHaveLength(before - 1);
+    expect(document.activeElement).toBe(card().querySelector('.spells__toggle'));
+  });
+
+  it('never lets the answer for an old level take the place of the newer one', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    const [old] = asked();
+    vi.useFakeTimers();
+    setLevel(7);
+    wait();
+    const [newer] = asked();
+    newer.request.flush(spellList('wizard', 7));
+    fixture.detectChanges();
+    old.request.flush({ ...spellList('wizard', 5), allowed: { prepared: 1 } });
+    fixture.detectChanges();
+
+    expect(count('prepared')).toBe('Prepared spells: 7 of 9 chosen');
+  });
+
+  it('forgets the picks with another class, and says so', () => {
+    addWizard();
+    open();
+    tick('fireball');
+    const select = card().querySelector('select')!;
+    type(select, 'cleric', 'change');
+
+    expect(text()).toContain('The picked spells were for another class and are forgotten.');
+    expect(text()).toContain('Spells: the class’s standard list');
+    expect(card().querySelector('app-spell-picker')).toBeNull();
+    expect(asked()).toEqual([]);
+    play();
+    expect(answerAll().party[0]).not.toHaveProperty('spells');
+  });
+
+  it('gives copies the picks, and reads their list once', () => {
+    addWizard();
+    open();
+    tick('fireball');
+    tap('Copy Wizard 1');
+    expect(clean(card(1))).toContain('Spells: your own list');
+    expect(asked()).toEqual([]);
+    play();
+    const [first, copy] = answerAll().party;
+    expect(first.spells![0].prepared).not.toContain('fireball');
+    expect(copy.spells).toEqual(first.spells);
+  });
+
+  it('says that the list did not load and asks again on the button', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    expect(text()).toContain('Looking for spells.');
+    asked()[0].request.flush('', { status: 503, statusText: 'No' });
+    fixture.detectChanges();
+    expect(text()).toContain('The spell list did not load');
+
+    tap('Try again', card());
+    expect(serve()).toEqual(['wizard 5']);
+    expect(card().querySelector('app-spell-picker')).not.toBeNull();
+  });
+
+  it('says what happened with the picked spells, and keeps the unplayed ones folded', () => {
+    addWizard();
+    open();
+    card().querySelector<HTMLButtonElement>('[data-section="cantrips"] .behind')!.click();
+    fixture.detectChanges();
+    const unplayed = spellList('wizard', 5)!.spells.find(
+      (s) => s.level === 0 && s.grade === 'not-played',
+    )!;
+    tick(unplayed.slug);
+    play();
+    answerAll();
+
+    const row = page.querySelector('app-fight-result .members > li')!;
+    expect(clean(row)).toMatch(/\d+ of these \d+ are played\./);
+    const details = row.querySelector('details')!;
+    expect(details.open).toBe(false);
+    expect(clean(details)).toContain(`${unplayed.name}: not played yet`);
+    expect(clean(row)).not.toContain('Spells above level 3');
+  });
+});
