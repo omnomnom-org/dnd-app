@@ -1,10 +1,11 @@
 // For specs: the Encounter Simulator as the site mounts it, with its own routes.
-import { PendingTasks } from '@angular/core';
+import { PendingTasks, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Event, NavigationEnd, Router, Routes, Scroll } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
+import { GameDataService } from '../app/core/game-data/game-data.service';
 import { EncounterSimulator } from '../app/party-builder/encounter-simulator';
 import { encounterSimulatorRoutes } from '../app/party-builder/encounter-simulator.route';
 import { simRoutes } from '../app/party-builder/encounter-simulator.routes';
@@ -33,13 +34,23 @@ function scrollAfterNavigating(): void {
 }
 
 /**
- * The site's routes, new for each test: the router keeps what it loads for a route, and the
- * services of the route, on the route object itself.
+ * The site's list of monsters, not there: the Encounter Builder asks for it, and a test that
+ * is not about it would wait for an answer that nobody gives.
  */
-export const simulatorRoutes = (): Routes =>
+const noMonsterList: Provider = {
+  provide: GameDataService,
+  useValue: { monsters: { hasValue: () => false } },
+};
+
+/**
+ * The site's routes, new for each test: the router keeps what it loads for a route, and the
+ * services of the route, on the route object itself. Without `providers` of its own a test has
+ * no monster list; with `[]` it has the site's own, and answers for it.
+ */
+export const simulatorRoutes = (providers: Provider[] = [noMonsterList]): Routes =>
   encounterSimulatorRoutes.map((route) =>
     route.loadChildren
-      ? { ...route, loadChildren: () => simRoutes.map((child) => ({ ...child })) }
+      ? { ...route, providers, loadChildren: () => simRoutes.map((child) => ({ ...child })) }
       : { ...route },
   );
 
