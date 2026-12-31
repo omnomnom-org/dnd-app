@@ -12,13 +12,16 @@ import {
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs';
 import {
+  CHALLENGE_RATINGS,
   DIFFICULTIES,
   FightSettings,
   MAX_MONSTERS,
+  MODES,
   MonsterInfo,
   MonsterPick,
   PERCENTS,
   SHAPES,
+  Shape,
   clampWhole,
   crText,
   wholeIn,
@@ -46,6 +49,8 @@ export class FightPicker {
   readonly settings = model.required<FightSettings>();
   readonly errors = input<readonly string[]>([]);
 
+  protected readonly modes = MODES;
+  protected readonly ratings = CHALLENGE_RATINGS;
   protected readonly difficulties = DIFFICULTIES;
   protected readonly percents = PERCENTS;
   protected readonly shapes = SHAPES;
@@ -72,9 +77,18 @@ export class FightPicker {
   protected readonly total = computed(() =>
     this.settings().picks.reduce((sum, pick) => sum + pick.count, 0),
   );
+  /** The kind of group of the way that is open. */
+  protected readonly group = computed(() => {
+    const { mode, shape, crShape } = this.settings();
+    return mode === 'cr' ? crShape : shape;
+  });
 
   protected set(change: Partial<FightSettings>): void {
     this.settings.update((settings) => ({ ...settings, ...change }));
+  }
+
+  protected setGroup(shape: Shape): void {
+    this.set(this.settings().mode === 'cr' ? { crShape: shape } : { shape });
   }
 
   protected add(monster: MonsterInfo): void {

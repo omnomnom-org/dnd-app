@@ -8,7 +8,7 @@ import { partyPage as production } from '../../../environments/environment.prod'
 import { mockPartyInterceptor } from './mock-party.interceptor';
 import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
-import { Hero, SHAPES } from './party.model';
+import { CHALLENGE_RATINGS, Hero, SHAPES, Shape } from './party.model';
 
 describe('mockPartyInterceptor', () => {
   let http: HttpClient;
@@ -88,6 +88,26 @@ describe('the made-up answers', () => {
   it('say when the percentage changed no monster', () => {
     // 900 XP buys two ogres, and so does 1125.
     expect(challenged(party(1, 1, 1, 1, 1, 1), 25).challenge!.sameAsUnchanged).toBe(true);
+  });
+
+  const rated = (cr: number, shape: Shape) =>
+    simulate(buildRequest(party(5, 5, 5, 5), { kind: 'cr', cr, shape }, { runs: 50, seed: 1 }))
+      .challenge!;
+
+  it.each(CHALLENGE_RATINGS)('give one monster of exactly rating %s', (cr) => {
+    const challenge = rated(cr, 'single');
+    expect(challenge.enemies).toEqual([expect.objectContaining({ cr, count: 1 })]);
+    expect(challenge).toMatchObject({ percent: 0, reachedPercent: 0, xp: challenge.budget });
+  });
+
+  it('measure a group against the XP of one monster of the rating', () => {
+    // CR 3 is 700 XP, and only one ogre of 450 fits.
+    expect(rated(3, 'mixed')).toMatchObject({
+      budget: 700,
+      xp: 450,
+      shape: 'mixed',
+      reachedPercent: -36,
+    });
   });
 
   it('warn about a monster above the lowest level and about too many', () => {
