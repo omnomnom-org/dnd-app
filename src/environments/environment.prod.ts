@@ -1,4 +1,5 @@
 import { PartyPageSwitch } from '../app/core/party/party-switch';
+import { partyRoute } from '../app/party-builder/party-builder.route';
 
 export const environment = {
   production: true,
@@ -8,8 +9,7 @@ export const environment = {
 };
 
 /**
- * The Party Builder: off until the way to the simulator is live. No route, no menu
- * entry. To switch it on: `{ route: partyRoute, fixture: null }`, with `partyRoute`
- * imported as in environment.ts.
+ * The Party Builder. To take it out of the site, route and menu entry, set `null`;
+ * that alone does not close the way to the simulator, see README.md.
  */
-export const partyPage: PartyPageSwitch | null = null;
+export const partyPage: PartyPageSwitch | null = { route: partyRoute, fixture: null };
