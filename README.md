@@ -81,3 +81,24 @@ project, so nothing else deploys.
 The `functions/api/items.ts` Pages Function proxies `GET /api/items` to the
 `dnd-db-rest` Worker over a service binding, attaching the bearer token server-side so
 the secret never reaches the browser.
+
+### The Party Builder's way to the simulator
+
+Two Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
+`PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in
+`wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
+
+- `POST /api/party/simulate` plays a fight: JSON of at most 64 KB, from this site only, with
+  no field but `party`, `enemies`, `challenge`, `runs` (1 to 300) and `seed`.
+- `GET /api/party/monsters` searches the monster list (`q`, and `limit` up to 20). Adding the
+  first character asks it for one monster, which wakes the simulator.
+
+Of the visitor only `X-Visitor-Key` goes on, a SHA-256 of the address (for IPv6, of its first
+four groups): no cookie, address or user agent. The Functions log a label and a status,
+nothing else. Without the binding they answer that the page is closed.
+
+**To shut it off**, first set `PARTY_PAGE` in `dnd-app-sim` to anything but `on` (see its
+README). Do that first: every earlier deployment of this site keeps its own `*.pages.dev`
+address, with its Functions and the binding, whatever this repository says afterwards. Then,
+to take the page out of the site, set `partyPage` to `null` in
+`src/environments/environment.prod.ts`.
