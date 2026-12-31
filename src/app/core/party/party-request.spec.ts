@@ -48,17 +48,23 @@ describe('buildRequest', () => {
 
   // The Function refuses everything else at the top, a `level` too.
   it.each([
-    ['a challenge', byDifficulty, null, ['challenge', 'party', 'runs', 'seed']],
-    ['a Challenge Rating', byRating, null, ['challenge', 'party', 'runs', 'seed']],
-    ['picked monsters', byName, null, ['enemies', 'party', 'runs', 'seed']],
+    ['a challenge', byDifficulty, null, ['challenge', 'party', 'runs', 'seed', 'story']],
+    ['a Challenge Rating', byRating, null, ['challenge', 'party', 'runs', 'seed', 'story']],
+    ['picked monsters', byName, null, ['enemies', 'party', 'runs', 'seed', 'story']],
     [
       'the monsters of an earlier step',
       byDifficulty,
       [{ monsterSlug: 'ogre', count: 1 }],
-      ['enemies', 'party', 'runs', 'seed'],
+      ['enemies', 'party', 'runs', 'seed', 'story'],
     ],
   ])('has only the allowed fields at the top with %s', (_, fight, enemies, keys) => {
     expect(Object.keys(buildRequest([hero], fight, step, enemies)).sort()).toEqual(keys);
+  });
+
+  it('asks for the story, with every step', () => {
+    for (const given of [step, { runs: 300, seed: 3 }]) {
+      expect(buildRequest([hero], byDifficulty, given).story).toBe(true);
+    }
   });
 
   it('sends spell lists only for a character that picked some', () => {

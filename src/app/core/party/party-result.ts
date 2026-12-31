@@ -4,6 +4,7 @@
 
 import { abilityKeys } from './party-feats';
 import { gradeNote } from './party-spells';
+import { Story, readStory } from './party-story';
 import { ABILITIES, AbilityKey, ScoreChoice } from './party.model';
 
 export interface Note {
@@ -108,6 +109,8 @@ export interface PartyResult {
   wins: number;
   members: MemberResult[];
   fight: FightFacts;
+  /** How the fights went; `null` where the simulator does not tell. */
+  story: Story | null;
 }
 
 type Json = Record<string, unknown>;
@@ -337,6 +340,7 @@ export function readAnswer(body: unknown): PartyResult | null {
     wins: Math.round(point * runs),
     members: members.map(memberOf),
     fight: fightOf(answer),
+    story: readStory(answer['story'], runs),
   };
 }
 

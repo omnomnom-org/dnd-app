@@ -406,6 +406,8 @@ export type SimulateRequest = {
   party: Member[];
   runs: number;
   seed: number;
+  /** Asks for the counts behind the story of the fight. */
+  story: boolean;
 } & ({ enemies: Enemy[]; challenge?: never } | { challenge: Challenge; enemies?: never });
 
 export function fightOf(settings: FightSettings): Fight {

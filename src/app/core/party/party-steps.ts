@@ -2,6 +2,7 @@
 // The whole scheme stands in this file.
 
 import { MemberResult, PartyResult } from './party-result';
+import { mergeStories } from './party-story';
 import { Enemy, Fight } from './party.model';
 
 // Fixed sizes and seeds: the same party gives the same numbers for the same
@@ -43,6 +44,7 @@ export function mergeResults(first: PartyResult, next: PartyResult): PartyResult
     runs,
     wins: first.wins + next.wins,
     fight: first.fight,
+    story: mergeStories(first.story, next.story),
     members: first.members.map((member, i): MemberResult => {
       const other = next.members[i] ?? member;
       return {
