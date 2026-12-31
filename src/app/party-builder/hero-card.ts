@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { FeatLists } from '../core/party/feat-lists';
 import { ItemLists } from '../core/party/item-lists';
+import { SpeciesLists } from '../core/party/species-lists';
 import { sameReason } from '../core/party/party-errors';
 import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
@@ -53,6 +54,7 @@ export class HeroCard {
   private readonly lists = inject(SpellLists);
   private readonly featLists = inject(FeatLists);
   private readonly itemLists = inject(ItemLists);
+  private readonly speciesLists = inject(SpeciesLists);
   private readonly know = injectKnow();
   private readonly parts = inject(HERO_PARTS);
 
@@ -124,6 +126,9 @@ export class HeroCard {
   // Magic items too: their list says which of them a fight can use.
   private readonly equipped = computed(() => !!this.hero().items);
 
+  // A species is named by its list, which also says whether a choice is missing.
+  private readonly born = computed(() => !!this.hero().species);
+
   constructor() {
     effect((onCleanup) => {
       const level = this.level();
@@ -142,6 +147,9 @@ export class HeroCard {
     });
     effect(() => {
       if (this.equipped()) this.itemLists.want(this.classSlug(), this.settled() ?? this.level());
+    });
+    effect(() => {
+      if (this.born()) this.speciesLists.want(this.classSlug(), this.settled() ?? this.level());
     });
   }
 }

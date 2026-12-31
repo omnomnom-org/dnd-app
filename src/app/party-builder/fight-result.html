@@ -142,6 +142,19 @@
           } @else if (row.member.notPlayed.length) {
             <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
           }
+          @if (row.member.traits.length; as count) {
+            <details class="hint member__traits">
+              <summary>
+                {{ count === 1 ? 'Their species trait' : 'Their ' + count + ' species traits' }}, as
+                the simulator plays {{ count === 1 ? 'it' : 'them' }}
+              </summary>
+              <ul>
+                @for (line of row.member.traits; track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </details>
+          }
           @if (row.member.items.length; as count) {
             <details class="hint member__items">
               <summary>
@@ -179,7 +192,9 @@
       <h3>Before you trust this number</h3>
       <ul>
         <li>The book’s experience budget does not know about magic items.</li>
-        <li>{{ missing() }}</li>
+        @if (missing(); as line) {
+          <li>{{ line }}</li>
+        }
       </ul>
     </div>
   }

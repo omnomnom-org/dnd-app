@@ -43,6 +43,13 @@
                 (classChanged)="classChanged.emit($event)"
               />
             }
+            @case ('species') {
+              <app-species-choice
+                [hero]="who"
+                [reported]="reported()"
+                (changed)="changed.emit($event)"
+              />
+            }
             @case ('feats') {
               <app-feat-choice
                 [hero]="who"

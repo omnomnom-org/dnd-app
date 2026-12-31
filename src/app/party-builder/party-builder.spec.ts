@@ -216,10 +216,8 @@ describe('PartyBuilder', () => {
     request.flush(simulate(request.request.body as SimulateRequest));
     answer();
     answer();
-    // Joined to the page's own sentence, so without its capital.
-    const said = note.text.charAt(0).toLowerCase() + note.text.slice(1);
-    expect(text()).toContain(`Species are not played yet, and ${said}`);
-    expect(text().split(note.text.slice(1))).toHaveLength(2);
+    expect(text().split(note.text)).toHaveLength(2);
+    expect(text()).not.toContain('Species are not played');
   });
 
   it('keeps a result it has when cancelled, and lets no late answer in', () => {

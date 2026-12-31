@@ -2,9 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { featList, itemList } from '../../dev/party.fixture';
+import { featList, itemList, speciesList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
 import { ITEMS_URL } from '../core/party/item-lists';
+import { SPECIES_URL } from '../core/party/species-lists';
 import { Hero } from '../core/party/party.model';
 import { HeroCard } from './hero-card';
 
@@ -69,6 +70,19 @@ describe('HeroCard', () => {
     request.flush(itemList('fighter', 5));
   });
 
+  it('asks for the species list for a character who has one, and only then', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const asked = () => http.match((r) => r.url === SPECIES_URL);
+    expect(asked()).toHaveLength(0);
+    const species = { species: 'elf', option: 'elven-lineage-wood-elf' };
+    show('hero', { ...hero, species });
+    TestBed.tick();
+    const [request] = asked();
+    request.flush(speciesList('fighter', 5));
+    show('open', true);
+    expect(value('species')).toBe('Elf, Wood Elf');
+  });
+
   it('has "Choose" on the items of somebody who has none, and "Change" on the others', () => {
     show('open', true);
     const word = (part: string) => clean(row(part).querySelector('.row__word')!);
@@ -120,12 +134,12 @@ describe('HeroCard', () => {
   it('has a row for each part of the class, with its value', () => {
     show('open', true);
     const parts = () => rows().map((r) => r.dataset['part']);
-    expect(parts()).toEqual(['basics', 'feats', 'scores', 'weapon', 'items']);
+    expect(parts()).toEqual(['basics', 'species', 'feats', 'scores', 'weapon', 'items']);
     expect(value('basics')).toBe('Fighter, level 5, tank');
     expect(value('scores')).toBe('By the role');
     expect(value('weapon')).toBe('By the role');
     show('hero', { ...hero, classSlug: 'wizard', role: 'controller' });
-    expect(parts()).toEqual(['basics', 'feats', 'scores', 'spells', 'items']);
+    expect(parts()).toEqual(['basics', 'species', 'feats', 'scores', 'spells', 'items']);
     row('spells').click();
     expect(said).toEqual(['edit spells']);
   });

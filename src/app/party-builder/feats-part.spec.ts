@@ -11,6 +11,7 @@ const others = {
   listOf: () => null,
   spell: () => undefined,
   items: { listOf: () => null, item: () => undefined },
+  species: { listOf: () => null, species: () => undefined },
 };
 const loaded: Know = {
   ...others,

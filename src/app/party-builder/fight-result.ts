@@ -159,16 +159,14 @@ export class FightResult {
     };
   }
 
-  /** Said once for the party, not on every character, in one sentence. */
+  /** The simulator's own sentence on what the roles do not choose yet, once for the party. */
   protected readonly missing = computed(() => {
     const notes = (this.result()?.members ?? [])
       .flatMap((member) => member.notes)
       .filter((note) => note.code === 'role-incomplete')
-      .map(({ text }) => text.charAt(0).toLowerCase() + text.slice(1));
-    // The role's sentence with the feats in it speaks for whoever named none.
-    const note = notes.find((text) => text.startsWith('feats')) ?? notes[0];
-    const always = 'Species are not played yet';
-    return note ? `${always}, and ${note}` : `${always}.`;
+      .map(({ text }) => text);
+    // The sentence with the feats in it speaks for whoever named none.
+    return notes.find((text) => text.startsWith('Feats')) ?? notes[0] ?? '';
   });
 
   /** For screen readers: one short line when something changes. */
