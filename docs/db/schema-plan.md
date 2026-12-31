@@ -222,7 +222,8 @@ The repo's code is MIT-licensed and the content is the SRD under CC-BY-4.0.
 `scripts/srd/build-srd-seed.mjs` turns a checkout pinned to `05c109e` into seven
 seed files in [`seed/`](./seed). `scripts/srd/check-srd-seed.mjs` loads the
 schema and the seeds into SQLite with foreign keys on, runs the seeds twice, and
-fails on any error, foreign-key violation or row-count change.
+fails on any error, foreign-key violation or row-count change, or if a class table
+column that the script corrects differs from the SRD.
 
 The dataset lacks the SRD's Octopus. The script adds it from
 `scripts/srd/extra-monsters.json`, which holds stat blocks copied by hand from the
@@ -293,7 +294,11 @@ Spot checks matched:
 - Class tables: Barbarian and Monk class columns, Rogue Sneak Attack, all spell-slot tables at level 5
 - Monsters: the Assassin's attacks and damage, the Lich's spell frequencies
 
-Five differences from the SRD text are handled in the script:
+The cantrip, prepared-spell and spell-slot columns of all eight casting classes were
+compared with the SRD's Features tables at every level. Only the Druid and Wizard
+cells below differed.
+
+Seven differences from the SRD text are handled in the script:
 
 - **Human size.** The dataset says Medium. The SRD says "Medium … or Small",
   so an override seeds both.
@@ -302,6 +307,11 @@ Five differences from the SRD text are handled in the script:
   so it is listed as a known quirk.
 - **Monk Martial Arts die.** The dataset stores a bare `6`, which is seeded as
   `d6`.
+- **Druid cantrips.** The dataset has 4 at level 7 and 5 at level 16. The Druid
+  Features table (p. 41) has 3 and 4.
+- **Wizard prepared spells.** From level 14 on the dataset has the numbers of the
+  other full casters (17 to 22). The Wizard Features table (p. 77) has 18, 19, 21,
+  22, 23, 24 and 25.
 - **Fighter and Paladin armor.** The dataset says "All armor". The SRD grants a
   multiclass character only "Light and Medium armor and Shields", so the script
   seeds light, medium and heavy armor as separate rows, and only heavy armor is
