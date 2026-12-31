@@ -334,6 +334,7 @@ const SOURCES: Record<string, string> = {
 // How the scores that came back are introduced: only those of the sheet are unchanged.
 const GIVEN_SCORES: Partial<Record<ScoreWay, string>> = {
   array: 'Your order of the standard array, with what the rules add',
+  rolled: 'Your own numbers, with what the rules add',
   sheet: 'As you gave them',
 };
 

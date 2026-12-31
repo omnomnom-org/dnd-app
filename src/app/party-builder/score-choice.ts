@@ -11,9 +11,12 @@ import {
   signal,
 } from '@angular/core';
 import {
-  arrayOrder,
   choiceOf,
+  handOrder,
   modifierText,
+  numbersOf,
+  orderChange,
+  orderOf,
   roleOrder,
   scoresLine,
   sheetFault,
@@ -25,16 +28,17 @@ import {
   MAX_SHEET_SCORE,
   MIN_SHEET_SCORE,
   SCORE_WAYS,
-  STANDARD_ARRAY,
   ScoreChoice as Choice,
   ScoreWay,
 } from '../core/party/party.model';
 import { focusAfterRender } from './focus-after-render';
+import { RolledScores } from './rolled-scores';
 
 /** The ability scores of one character, in its card. */
 @Component({
   selector: 'app-score-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RolledScores],
   templateUrl: './score-choice.html',
   styleUrl: './score-choice.scss',
 })
@@ -75,9 +79,11 @@ export class ScoreChoice {
       : [],
   );
 
+  /** The six choices of an arrangement; null while there are not six numbers. */
   protected readonly arranged = computed(() => {
-    const numbers = STANDARD_ARRAY.map((value, place) => ({ value, place }));
-    const order = arrayOrder(this.hero());
+    const numbers = numbersOf(this.hero())?.map((value, place) => ({ value, place }));
+    if (!numbers) return null;
+    const order = orderOf(this.hero());
     return ABILITIES.map((ability, i) => ({ ...ability, place: order[i], numbers }));
   });
 
@@ -85,13 +91,13 @@ export class ScoreChoice {
   protected readonly kept = linkedSignal<Hero, boolean>({
     source: () => this.hero(),
     computation: (hero, previous) => {
-      const { way, order } = choiceOf(hero);
-      if (!previous || way !== 'array' || !order) return false;
+      const order = handOrder(hero);
+      if (!previous || !order) return false;
       const before = previous.source;
       if (before.classSlug !== hero.classSlug || before.role !== hero.role) {
         return roleOrder(hero).some((place, i) => place !== order[i]);
       }
-      return previous.value && choiceOf(before).order === order;
+      return previous.value && handOrder(before) === order;
     },
   });
 
@@ -121,20 +127,24 @@ export class ScoreChoice {
   }
 
   protected arrange(ability: number, place: number): void {
-    const before = arrayOrder(this.hero());
+    const before = orderOf(this.hero());
     const order = swapped(before, ability, place);
     const other = before.indexOf(place);
+    const numbers = numbersOf(this.hero())!;
     this.swap.set(
-      other === ability
-        ? ''
-        : `${ABILITIES[other].name} now has ${STANDARD_ARRAY[before[ability]]}.`,
+      other === ability ? '' : `${ABILITIES[other].name} now has ${numbers[before[ability]]}.`,
     );
-    this.change({ order });
+    this.change(orderChange(this.way(), order));
   }
 
   protected asTheRole(): void {
     this.swap.set('Arranged as the role would.');
-    this.change({ order: undefined });
+    this.change(orderChange(this.way()));
+  }
+
+  protected roll(change: Partial<Choice>): void {
+    this.swap.set('');
+    this.change(change);
   }
 
   private change(change: Partial<Choice>): void {

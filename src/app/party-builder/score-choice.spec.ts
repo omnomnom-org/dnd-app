@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulate } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
@@ -116,7 +116,7 @@ describe('ability scores and weapon on the Party Builder', () => {
 
   afterEach(() => page.remove());
 
-  it('starts with the role and offers three ways, named as one group', () => {
+  it('starts with the role and offers four ways, named as one group', () => {
     expect(line()).toBe('Ability scores: chosen by the role');
     expect(scores().querySelector('input')).toBeNull();
     open();
@@ -127,6 +127,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect([...group.querySelectorAll('label')].map(clean)).toEqual([
       'By the role',
       'Standard array',
+      'Rolled',
       'From my sheet',
     ]);
     expect(group.querySelector<HTMLInputElement>('input:checked')!.value).toBe('role');
@@ -344,5 +345,127 @@ describe('ability scores and weapon on the Party Builder', () => {
     play();
     refuse('party[1].genome.weaponName', 'a fighter cannot use that');
     expect(partyErrors()).toEqual(['Fighter 2: a fighter cannot use that']);
+  });
+
+  describe('rolled', () => {
+    // Totals 14, 6, 18, 10, 3 and 14; then six times 15.
+    const faces = [6, 5, 3, 1, 2, 2, 2, 2, 6, 6, 6, 1, 4, 3, 3, 2, 1, 1, 1, 1, 5, 5, 4, 4];
+    const again = Array.from({ length: 24 }, () => 5);
+    const own = () => sheetFields();
+    const rows = () => [...scores().querySelectorAll('.throw')].map(clean);
+    const press = (name: string) => tap(`${name} for Fighter 1`, card());
+
+    beforeEach(() => {
+      const source = [...faces, ...again];
+      let next = 0;
+      vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => {
+        (array as Uint8Array)[0] = source[next++] - 1;
+        return array;
+      });
+      open();
+      way('Rolled');
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows the four dice of each number, the one left out in words, and the sum', () => {
+      expect(rows()).toEqual([]);
+      expect(numbers()).toHaveLength(0);
+      expect(line()).toBe('Ability scores: rolled, no six numbers yet');
+      press('Roll');
+      expect(rows()[0]).toBe('6531 6, 5, 3, and 1 left out sum 14');
+      expect(rows()).toHaveLength(6);
+      const dice = scores().querySelector('.throw__dice')!;
+      expect(dice.getAttribute('aria-hidden')).toBe('true');
+      expect(clean(dice.querySelector('.die--left')!)).toBe('1');
+      expect(clean(scores().querySelector('.roll__said')!)).toBe('Rolled 14, 6, 18, 10, 3, 14.');
+    });
+
+    it('arranges them as the role would, exchanges two and sends them as base scores', () => {
+      press('Roll');
+      expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+      arrange(3, '18');
+      expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
+      expect(clean(scores().querySelector('.scores__swap')!)).toBe('Strength now has 3.');
+      expect(line()).toBe('Ability scores: rolled, STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6');
+      expect(clean(scores())).toContain('The +2 and +1 of a background');
+      expect(clean(weaponHint()!)).toContain('without looking at the scores');
+      play();
+      const member = answer().party[0];
+      expect(member.baseScores).toEqual({ str: 3, dex: 14, con: 14, int: 18, wis: 10, cha: 6 });
+      expect(member).not.toHaveProperty('abilityScores');
+      expect(member.genome).toEqual({ classSlug: 'fighter' });
+      expect(clean(page.querySelector('app-fight-result')!)).toContain(
+        'Your own numbers, with what the rules add: STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6.',
+      );
+    });
+
+    it('arranges a new roll as the role would, and another class until set by hand', () => {
+      press('Roll');
+      changeClass('wizard');
+      expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
+      arrange(0, '10');
+      changeClass('fighter');
+      expect(kept()).toBe('The numbers stay in the order you set; they were not arranged again.');
+      tap('Arrange as the role would', card());
+      expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+      expect(kept()).toBe('');
+
+      arrange(0, '3');
+      press('Roll again');
+      expect(shown()).toEqual(['15', '15', '15', '15', '15', '15']);
+      expect(rows()[0]).toBe('5555 5, 5, 5, and 5 left out sum 15');
+      // Nothing is set by hand any more, so another class arranges without a word.
+      changeClass('monk');
+      expect(kept()).toBe('');
+    });
+
+    it('takes numbers typed in instead, and comes back to the dice', () => {
+      press('Roll');
+      press('Type in my own numbers');
+      expect(button('Type in my own numbers for Fighter 1').getAttribute('aria-pressed')).toBe(
+        'true',
+      );
+      expect(rows()).toEqual([]);
+      expect(numbers()).toHaveLength(0);
+      fill(['9', '16', '19', '11', '12']);
+      expect(faults()).toBe('Number 3 must be a whole number from 3 to 18.');
+      expect(own()[2].getAttribute('aria-invalid')).toBe('true');
+      type(own()[2], '14');
+      play();
+      http.expectNone(SIMULATE_URL);
+      expect(partyErrors()).toEqual(['Fighter 1: Number 6 is missing.']);
+
+      type(own()[5], '7');
+      expect(shown()).toEqual(['16', '12', '14', '7', '11', '9']);
+      play();
+      expect(answer().party[0].baseScores).toEqual({
+        str: 16,
+        dex: 12,
+        con: 14,
+        int: 7,
+        wis: 11,
+        cha: 9,
+      });
+
+      press('Type in my own numbers');
+      expect(rows()).toHaveLength(6);
+      way('From my sheet');
+      way('Rolled');
+      press('Type in my own numbers');
+      expect(own().map((f) => f.value)).toEqual(['9', '16', '14', '11', '12', '7']);
+    });
+
+    it('asks for numbers before playing, and takes dice and copies along', () => {
+      play();
+      http.expectNone(SIMULATE_URL);
+      expect(partyErrors()).toEqual(['Fighter 1: Roll the dice or type in six numbers.']);
+      press('Roll');
+      expect(partyErrors()).toEqual([]);
+      tap('Copy Fighter 1', card());
+      expect(line(1)).toBe(line(0));
+      play();
+      refuse('party[1].baseScores.str', 'must be between 3 and 18');
+      expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 3 and 18']);
+    });
   });
 });

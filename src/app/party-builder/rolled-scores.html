@@ -1,0 +1,63 @@
+<div class="roll">
+  <button type="button" class="btn roll__dice" (click)="roll()">
+    {{ rolled() ? 'Roll again' : 'Roll' }}
+    <span class="visually-hidden">for {{ hero().name }}</span>
+  </button>
+  <button type="button" class="btn roll__own" [attr.aria-pressed]="typed()" (click)="toggleOwn()">
+    Type in my own
+    <span class="visually-hidden">numbers for {{ hero().name }}</span>
+  </button>
+</div>
+<p class="visually-hidden roll__said" role="status">{{ said() }}</p>
+
+@if (typed()) {
+  <p class="hint">Six numbers you rolled at the table or bought with points, from 3 to 18 each.</p>
+  <fieldset class="six">
+    <legend class="visually-hidden">Own numbers of {{ hero().name }}</legend>
+    @for (field of own(); track field.number; let i = $index) {
+      <label class="score">
+        Number {{ field.number }}
+        <input
+          #number
+          class="field"
+          type="number"
+          inputmode="numeric"
+          [min]="minScore"
+          [max]="maxScore"
+          [value]="field.raw"
+          [attr.aria-invalid]="field.fault ? true : null"
+          (input)="type(i, number.value)"
+          (blur)="left()"
+        />
+      </label>
+    }
+  </fieldset>
+  <ul class="scores__notices" aria-live="polite">
+    @for (fault of faults(); track fault) {
+      <li>{{ fault }}</li>
+    }
+  </ul>
+} @else {
+  <p class="hint">Each number is four six-sided dice, of which the highest three are added.</p>
+  @if (rolled()) {
+    <ol class="throws" [attr.aria-label]="'Dice of ' + hero().name">
+      @for (roll of throws(); track $index) {
+        <li class="throw">
+          <span class="throw__dice" aria-hidden="true">
+            @for (die of roll.kept; track $index) {
+              <span class="die">{{ die }}</span>
+            }
+            <span class="die die--left">{{ roll.left }}</span>
+          </span>
+          <span class="throw__words">
+            {{ roll.kept[0] }}, {{ roll.kept[1] }}, {{ roll.kept[2] }}, and {{ roll.left }} left out
+          </span>
+          <strong class="throw__total">
+            <span class="visually-hidden">sum</span>
+            {{ roll.total }}
+          </strong>
+        </li>
+      }
+    </ol>
+  }
+}
