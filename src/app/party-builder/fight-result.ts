@@ -26,6 +26,12 @@ import { FightSince } from './fight-since';
 import { Between } from './old-result';
 import { PageLink, PageLinks } from './page-links';
 import { simLink } from './sim-pages';
+import { StoryCourse } from './story-course';
+import { StoryLadder } from './story-ladder';
+import { StoryMonsters } from './story-monsters';
+import { StoryTurns } from './story-turns';
+import { StoryTurnsKey } from './story-turns-key';
+import { courseTiles, tellStory } from './story-words';
 import { XpBar } from './xp-bar';
 
 /** What was played, kept beside its result: the form may have changed since. */
@@ -47,7 +53,18 @@ const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'
 @Component({
   selector: 'app-fight-result',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FightSince, LoadError, PageLinks, RouterLink, XpBar],
+  imports: [
+    FightSince,
+    LoadError,
+    PageLinks,
+    RouterLink,
+    StoryCourse,
+    StoryLadder,
+    StoryMonsters,
+    StoryTurns,
+    StoryTurnsKey,
+    XpBar,
+  ],
   templateUrl: './fight-result.html',
   styleUrl: './fight-result.scss',
 })
@@ -92,6 +109,12 @@ export class FightResult {
   /** The headings below that can be jumped to. */
   protected readonly links = computed<PageLink[]>(() => [
     ...(this.opponents() ? [{ id: 'results-against', text: 'Against whom' }] : []),
+    ...(this.story()
+      ? [
+          { id: 'results-ended', text: 'How they ended' },
+          { id: 'results-course', text: 'The usual course' },
+        ]
+      : []),
     { id: 'results-each', text: 'Each character' },
     { id: 'results-trust', text: 'Can I trust it?' },
   ]);
@@ -101,11 +124,30 @@ export class FightResult {
     return result ? chanceOf(result.wins, result.runs) : null;
   });
 
-  protected readonly opponents = computed(() => {
+  /** The monsters that were fought: those the answer found, or those picked. */
+  private readonly foes = computed(() => {
     const fight = this.standing()?.played.fight;
     const found = this.result()?.fight.enemies ?? [];
-    const enemies = found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
-    return enemies.map((e) => `${e.count} × ${e.name} (CR ${crText(e.cr)})`).join(', ');
+    return found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
+  });
+
+  protected readonly opponents = computed(() =>
+    this.foes()
+      .map((e) => `${e.count} × ${e.name} (CR ${crText(e.cr)})`)
+      .join(', '),
+  );
+
+  /** The story of the fights; `null` where the simulator told none, or not all of it. */
+  protected readonly story = computed(() => {
+    const result = this.result();
+    return result?.story
+      ? tellStory(result.story, result.runs, result.members.length, this.foes())
+      : null;
+  });
+
+  protected readonly tiles = computed(() => {
+    const story = this.story();
+    return story ? courseTiles(story) : [];
   });
 
   /** Sentences about the size of the fight, as far as the answer says it. */
@@ -161,6 +203,7 @@ export class FightResult {
       name: heroes[i]?.name.trim() ?? '',
       present: present.has(heroes[i]?.id ?? -1),
       was: wasLine(this.previous(), heroes[i]?.id),
+      turns: this.story()?.heroes[i],
       line: memberLine(member),
       sheet: sheetLine(member),
       // The attacks stand where items may have changed them.

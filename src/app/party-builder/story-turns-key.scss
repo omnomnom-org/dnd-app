@@ -1,0 +1,29 @@
+@use 'story-marks';
+@use 'party-parts';
+
+@include story-marks.part;
+@include story-marks.turns;
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .mark {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+.chip {
+  white-space: normal;
+}

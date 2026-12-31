@@ -5,6 +5,7 @@ import { FightFacts, PartyResult, readAnswer } from '../core/party/party-result'
 import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult, announced } from './fight-result';
+import { CLOSE_50 } from '../core/party/party-story.fixture';
 import { FEAT_HERO } from '../../dev/party.fixture';
 import { ITEM_HEROES } from '../../dev/party-items.fixture';
 
@@ -478,5 +479,132 @@ describe('FightResult', () => {
     expect(page.querySelector('.chance')).not.toBeNull();
     expect(text()).not.toContain('Play a fight');
     expect(text()).not.toContain(below);
+  });
+
+  describe('the story of the fights', () => {
+    const enemies = [
+      { slug: 'young-black-dragon', name: 'Young Black Dragon', count: 1, cr: 7 },
+      { slug: 'wyvern', name: 'Wyvern', count: 1, cr: 6 },
+    ];
+    const told = (story: unknown = CLOSE_50) => {
+      const read = readAnswer({
+        runs: 50,
+        winRate: { point: 0.6 },
+        members: [member(), member()],
+        story,
+      })!;
+      return { ...read, fight: { ...read.fight, enemies } };
+    };
+    const hint = 'A character who is neither standing nor killed is down at 0 Hit Points.';
+    const headings = () => [...page.querySelectorAll('h3, h4')].map((h) => h.textContent);
+    const links = () => [...page.querySelectorAll('app-page-links a')].map((a) => a.textContent);
+    const all = (selector: string) =>
+      [...page.querySelectorAll(selector)].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
+    const unchanged = () => {
+      expect(headings()).toEqual([
+        'How it went',
+        'What now?',
+        expect.stringMatching(/^Against/),
+        'What each one did, per fight',
+        'Before you trust this number',
+      ]);
+      expect(page.querySelectorAll('.chip, .mark, dl.tiles, app-story-turns')).toHaveLength(0);
+      expect(text().split(hint)).toHaveLength(2);
+    };
+
+    it('stands between whom they fought and what each one did', () => {
+      show({ result: told() });
+      expect(headings()).toEqual([
+        'How it went',
+        'What now?',
+        expect.stringMatching(/^Against/),
+        'How the 50 fights ended',
+        'The usual course of a fight',
+        'What each one did, per fight',
+        'The monsters',
+        'Before you trust this number',
+      ]);
+      expect(links().map((link) => link!.trim())).toEqual([
+        'Against whom',
+        'How they ended',
+        'The usual course',
+        'Each character',
+        'Can I trust it?',
+      ]);
+      for (const id of ['results-ended', 'results-course']) {
+        expect(page.querySelector(`#${id}`)!.getAttribute('tabindex')).toBe('-1');
+      }
+    });
+
+    it('gives every ending a row, and says the down-at-0 hint once, with them', () => {
+      show({ result: told() });
+      expect(all('.ladder li')).toEqual([
+        'Won, everybody standing best 14 of 50 · 28%',
+        'Won, somebody down, nobody killed 11 of 50 · 22%',
+        'Won, somebody killed 5 of 50 · 10%',
+        'Undecided after 50 rounds 0 of 50',
+        'Lost, somebody still alive worst most common 20 of 50 · 40%',
+        'Lost, everybody killed 0 of 50',
+      ]);
+      expect(text()).toContain('The worst ending was also the most common.');
+      expect(text().split(hint)).toHaveLength(2);
+      expect(page.querySelector('app-story-ladder')!.textContent).toContain('neither standing');
+      // The bar has a stretch for each ending that happened, as wide as its fights.
+      const stretches = [...page.querySelectorAll<HTMLElement>('app-story-ladder .stack .mark')];
+      expect(stretches.map((s) => [s.className, s.style.flexGrow])).toEqual([
+        ['mark mark--won', '14'],
+        ['mark mark--down', '11'],
+        ['mark mark--killed', '5'],
+        ['mark mark--lost', '20'],
+      ]);
+    });
+
+    it('gives each number of the course its tile', () => {
+      show({ result: told() });
+      expect(all('.tile dt')).toEqual([
+        'Rounds in a fight',
+        'Turns in which the party acted',
+        'Monsters brought down',
+        'Party turns for each monster brought down',
+      ]);
+      expect(all('.tile')[0]).toBe('Rounds in a fight 6.2 shortest 2, longest 10');
+    });
+
+    it('gives each character their turns, and each kind of monster its part', () => {
+      show({ result: told() });
+      expect(row(0)).toContain('5.8 turns came to them in a fight: 4.5 attacked');
+      expect(row(1)).toContain('5.6 turns came to them in a fight: 4.5 attacked');
+      expect(row(1)).toContain('They went down in 27 of 50 fights');
+      expect(all('app-story-monsters li strong')).toEqual(['1 × Young Black Dragon', '1 × Wyvern']);
+      expect(all('app-story-monsters li p')[1]).toContain(
+        'It was brought down in 38 of 50 fights.',
+      );
+    });
+
+    it('takes the monsters that were picked where the answer names none', () => {
+      const answer = told();
+      answer.fight.enemies = [];
+      show({ result: answer }, { kind: 'monsters', picks: enemies });
+      expect(all('app-story-monsters li strong')).toEqual(['1 × Young Black Dragon', '1 × Wyvern']);
+    });
+
+    it('hides every picture from a screen reader, beside its words', () => {
+      show({ result: told() });
+      const marks = [...page.querySelectorAll('.mark')];
+      expect(marks.length).toBeGreaterThan(20);
+      expect(marks.filter((mark) => !mark.closest('[aria-hidden="true"]'))).toEqual([]);
+    });
+
+    it('shows the results as before where the simulator tells no story', () => {
+      for (const story of [null, { ...CLOSE_50, ladder: [1] }, { ...CLOSE_50, nodes: {} }]) {
+        show({ result: told(story) });
+        unchanged();
+        expect(links().map((link) => link!.trim())).toEqual([
+          'Against whom',
+          'Each character',
+          'Can I trust it?',
+        ]);
+      }
+    });
   });
 });
