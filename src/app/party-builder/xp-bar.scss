@@ -1,0 +1,49 @@
+:host {
+  display: grid;
+  gap: var(--space-2);
+}
+p {
+  margin: 0;
+}
+.meterbox {
+  position: relative;
+  // The mark stands out above and below.
+  margin-block: var(--space-1);
+}
+.meter {
+  display: flex;
+  height: 1.1rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  // What lies above High.
+  background: color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.meter span {
+  flex: none;
+  border-right: 2px solid var(--surface);
+  background: color-mix(in srgb, var(--accent-gold) 18%, var(--surface));
+}
+.meter span:nth-child(2) {
+  background: color-mix(in srgb, var(--accent-gold) 45%, var(--surface));
+}
+.meter span:nth-child(3) {
+  background: color-mix(in srgb, var(--accent-gold) 80%, var(--surface));
+}
+.mark {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
