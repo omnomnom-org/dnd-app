@@ -69,7 +69,8 @@
   }
 }
 @media (min-width: 1100px) {
-  .sub:has(> app-party-page) {
+  .sub:has(> app-party-page),
+  .sub:has(> app-results-page) {
     max-width: none;
   }
 }
