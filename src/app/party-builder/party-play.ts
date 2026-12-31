@@ -77,7 +77,7 @@ export class PartyPlay {
   readonly played = this.sent.asReadonly();
   /** The percentage of the result that the newest one replaces. */
   readonly before = this.percentageBefore.asReadonly();
-  /** A fight has ended with a result that has not been looked at. */
+  /** A fight has ended, with a result or without an answer, and that has not been looked at. */
   readonly unseen = this.waiting.asReadonly();
 
   // Why the last Play was not played. An error goes away when what it is about changes.
@@ -132,9 +132,9 @@ export class PartyPlay {
     if (!of || !this.state()?.result) return '';
     return oldSentence(of, { heroes: this.editing.heroes(), fight: this.editing.fight() });
   });
-  /** The result of a fight that nothing has been changed after. */
-  readonly justFought = computed(() =>
-    this.changeAtEnd() === this.editing.last() ? (this.shown()?.result ?? null) : null,
+  /** How the last fight ended, while nothing has been changed after it. */
+  readonly justEnded = computed(() =>
+    this.changeAtEnd() === this.editing.last() ? this.shown() : null,
   );
   /** How many things of the party stand in the way of a fight, as far as the page knows. */
   readonly toSettle = computed(() => {
@@ -284,9 +284,10 @@ export class PartyPlay {
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
-      if (state.result && !state.playing) {
-        this.waiting.set(true);
+      if (!state.playing) {
         this.changeAtEnd.set(this.editing.last());
+        // A refusal has no more to show than its reasons, which stand on every sub-page.
+        if (state.result || state.failure?.kind !== 'refused') this.waiting.set(true);
       }
       this.told.next({ state, arrived });
     });

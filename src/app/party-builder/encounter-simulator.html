@@ -9,6 +9,9 @@
   <p class="visually-hidden" role="status">{{ desk.said() }}</p>
 
   <div class="sub">
+    @if (editing.notice()) {
+      <p class="hint party__notice">{{ editing.notice() }}</p>
+    }
     @if (blockers().length) {
       <div class="errors blocks" role="group" tabindex="-1" aria-labelledby="errors-title">
         <h2 class="errors__title" id="errors-title">The fight cannot be played yet</h2>

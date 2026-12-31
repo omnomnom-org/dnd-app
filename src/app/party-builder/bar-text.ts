@@ -1,10 +1,15 @@
 // Sentences of the bar and of "Undo". Pure.
 
-import { PartyResult, chanceOf } from '../core/party/party-result';
+import { chanceOf } from '../core/party/party-result';
 import { MAX_PARTY } from '../core/party/party.model';
+import { PlayState } from '../core/party/party.service';
 
-export const wonText = ({ wins, runs }: Pick<PartyResult, 'wins' | 'runs'>): string =>
-  `${chanceOf(wins, runs).headline} of ${runs} fights won.`;
+/** How a fight ended: why it failed, if it did, and what was won, as far as it was played. */
+export function endText({ result, failure }: Pick<PlayState, 'result' | 'failure'>): string {
+  const won =
+    result && `${chanceOf(result.wins, result.runs).headline} of ${result.runs} fights won.`;
+  return [failure?.message, won].filter(Boolean).join(' ');
+}
 
 // The count that follows "… is added.", which is not so any more once that is undone.
 const COUNT = new RegExp(`(?<=\\.) \\d of ${MAX_PARTY}\\.$`);

@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { undoneText, wonText } from './bar-text';
+import { PartyResult } from '../core/party/party-result';
+import { endText, undoneText } from './bar-text';
 
 describe('the sentences of the bar', () => {
-  it('says how often the party won', () => {
-    expect(wonText({ wins: 315, runs: 500 })).toBe('63% of 500 fights won.');
+  const won = { wins: 315, runs: 500 } as PartyResult;
+  const failure = { message: 'No answer.', kind: 'unreachable' as const, errors: [] };
+
+  it.each([
+    ['how often the party won', { result: won, failure: null }, '63% of 500 fights won.'],
+    ['why a fight failed', { result: null, failure }, 'No answer.'],
+    [
+      'both of a fight that stopped early',
+      { result: won, failure },
+      'No answer. 63% of 500 fights won.',
+    ],
+    ['nothing of one that was stopped before any', { result: null, failure: null }, ''],
+  ])('says %s', (_, state, said) => {
+    expect(endText(state)).toBe(said);
   });
 
   it.each([

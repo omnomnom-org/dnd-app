@@ -4,10 +4,6 @@
 </div>
 
 <section class="panel party" aria-labelledby="party-title">
-  @if (editing.notice()) {
-    <p class="hint party__notice">{{ editing.notice() }}</p>
-  }
-
   @if (heroes().length) {
     <div class="party__level">
       <label for="party-level">Level of the whole party</label>

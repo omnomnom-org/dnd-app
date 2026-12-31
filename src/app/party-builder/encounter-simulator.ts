@@ -14,7 +14,7 @@ import { withClass } from '../core/party/party-roster';
 import { withChange } from '../core/party/party-scores';
 import { classOf, Hero } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
-import { undoneText, wonText } from './bar-text';
+import { endText, undoneText } from './bar-text';
 import { ALL_RUNS } from './fight-result';
 import { HeroEditor } from './hero-editor';
 import {
@@ -126,10 +126,10 @@ export class EncounterSimulator {
     return last && at && last.heroId === at.id && last.part === at.part ? this.lastChange() : '';
   });
 
-  // The result of a fight that ended while another sub-page was shown, until it is looked at.
+  // How a fight ended while another sub-page was shown, until it is looked at.
   private readonly unseen = computed(() => {
-    const result = this.plays.unseen() && this.desk.page() !== 'results';
-    return result ? this.plays.shown()?.result : null;
+    const ended = this.plays.unseen() && this.desk.page() !== 'results';
+    return ended ? this.plays.shown() : null;
   });
   protected readonly resultsLink = computed(() =>
     this.unseen() && !this.plays.playing() ? simLink('results') : null,
@@ -138,13 +138,14 @@ export class EncounterSimulator {
     const state = this.plays.shown();
     if (state?.playing) return progressText(state);
     const unseen = this.unseen();
-    if (unseen) return wonText(unseen);
+    if (unseen) return endText(unseen);
     // After a fight the bar speaks of it, not of what was changed before it.
-    const fought = this.plays.justFought();
+    const ended = this.plays.justEnded();
+    const fought = ended?.result ? ended : null;
     const last = fought ? '' : this.lastChange();
     if (last) return last;
     if (this.plays.old()) return 'The result is from before your changes.';
-    return fought ? wonText(fought) : readyText(this.editing.heroes(), this.editing.fight());
+    return fought ? endText(fought) : readyText(this.editing.heroes(), this.editing.fight());
   });
 
   constructor() {
