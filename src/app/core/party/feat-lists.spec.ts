@@ -50,6 +50,20 @@ describe('FeatLists', () => {
     expect(lists.background('nothing')).toBeUndefined();
   });
 
+  it('does not speak of fights when the list is refused for being asked too often', () => {
+    lists.want('fighter', 8);
+    asked()[0].flush(null, { status: 429, statusText: 'Too Many Requests' });
+    expect(lists.state('fighter', 8)).toEqual({
+      status: 'failed',
+      message: 'The list could not be read just now. Try again in a minute.',
+    });
+    lists.retry('fighter', 8);
+    asked()[0].flush(null, { status: 500, statusText: 'Bad' });
+    expect(lists.state('fighter', 8)).not.toMatchObject({
+      message: 'The list could not be read just now. Try again in a minute.',
+    });
+  });
+
   it('takes an answer that is no list of feats for a failure', () => {
     lists.want('fighter', 8);
     asked()[0].flush({ spells: [] });

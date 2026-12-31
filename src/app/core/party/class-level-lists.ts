@@ -22,6 +22,11 @@ export abstract class ClassLevelLists<T> {
   /** `null` for a body that is no list this page can show. */
   protected abstract read(body: unknown): T | null;
 
+  /** Why the list could not be read, in words. */
+  protected problem(error: unknown): string {
+    return listProblem(error);
+  }
+
   state(classSlug: string, level: number): ListState<T> | undefined {
     return this.states().get(keyOf(classSlug, level));
   }
@@ -62,7 +67,7 @@ export abstract class ClassLevelLists<T> {
           return list ? { status: 'ready', list } : { status: 'failed', message: listProblem() };
         }),
         catchError((error: unknown) =>
-          of<ListState<T>>({ status: 'failed', message: listProblem(error) }),
+          of<ListState<T>>({ status: 'failed', message: this.problem(error) }),
         ),
       )
       .subscribe(set);
