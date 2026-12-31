@@ -150,6 +150,38 @@ export interface Hero {
   scores?: ScoreChoice;
   /** The weapon the person named; left out while the role picks it. */
   weapon?: string;
+  /** Left out until somebody picks one; the two best scores get +2 and +1 then. */
+  background?: BackgroundPick;
+  /** The feats somebody picked, and what is chosen about them. */
+  feats?: FeatPick[];
+}
+
+export interface BackgroundPick {
+  slug: string;
+  /** Three names, each +1: one ability twice and another once, or three once each. */
+  raise?: AbilityKey[];
+}
+
+/** A level of the class, the background (only its choices stand here), or somebody else. */
+export const FEAT_SOURCES = ['class', 'background', 'other'] as const;
+
+export interface FeatPick {
+  feat: string;
+  from: (typeof FEAT_SOURCES)[number];
+  /** The class level that gives it, with `class` alone. */
+  level?: number;
+  choices?: FeatChoices;
+}
+
+/** Whose spells Magic Initiate takes. */
+export const MAGIC_LISTS = ['cleric', 'druid', 'wizard'] as const;
+
+export interface FeatChoices {
+  /** Each name +1: the same one twice for +2. */
+  raise?: AbilityKey[];
+  /** Alert: never trade places in the turn order. */
+  swap?: 'never';
+  list?: (typeof MAGIC_LISTS)[number];
 }
 
 /** Strength to Charisma: the order of every list of six on this page. */
@@ -318,6 +350,8 @@ export interface Member {
   baseScores?: AbilityScores;
   /** One entry for the one class. */
   spells?: SpellPicks[];
+  background?: BackgroundPick;
+  feats?: FeatPick[];
 }
 
 /** A difficulty with its percentage, or a Challenge Rating, which takes none. */

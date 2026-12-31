@@ -63,10 +63,20 @@ export function withClass(heroes: readonly Hero[], hero: Hero, classSlug: string
   const after = classOf(classSlug);
   const madeUp = NUMBERED.test(hero.name) && hero.name.replace(NUMBERED, '') === before;
   const name = madeUp ? nextName(heroes, after.name) : hero.name;
-  // Spells picked for one class mean nothing to another. The scores belong to the
-  // person and stay; a weapon stays where the new class can use it.
+  // Spells picked for one class, and the feats of its levels, mean nothing to
+  // another. Background, scores and the other feats belong to the person and stay;
+  // a weapon stays where the new class can use it.
   const weapon = after.weapons?.find((w) => w === hero.weapon);
-  return { ...hero, classSlug: after.slug, role: after.roles[0], name, spells: undefined, weapon };
+  const feats = hero.feats?.filter((pick) => pick.from !== 'class');
+  return {
+    ...hero,
+    classSlug: after.slug,
+    role: after.roles[0],
+    name,
+    spells: undefined,
+    weapon,
+    feats: feats?.length ? feats : undefined,
+  };
 }
 
 /** One place up (-1) or down (1); the party as it was where there is no further place. */

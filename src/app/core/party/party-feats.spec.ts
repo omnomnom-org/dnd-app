@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { featList } from '../../../dev/party.fixture';
-import { readFeatList } from './party-feats';
+import { readFeatList, sentFeats } from './party-feats';
+import { Hero } from './party.model';
 
 describe('reading the list of feats', () => {
   it('keeps the slots, what a feat raises and chooses, and the backgrounds', () => {
@@ -51,5 +52,63 @@ describe('reading the list of feats', () => {
       },
     ]);
     expect(list.backgrounds).toEqual([]);
+  });
+});
+
+describe('background and feats as they are sent', () => {
+  const hero: Hero = {
+    id: 1,
+    name: 'Wren',
+    classSlug: 'fighter',
+    role: 'tank',
+    level: 6,
+    background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+    feats: [
+      { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+      { feat: 'grappler', from: 'class', level: 4, choices: { raise: ['str'] } },
+      {
+        feat: 'ability-score-improvement',
+        from: 'class',
+        level: 6,
+        choices: { raise: ['con', 'con'] },
+      },
+      { feat: 'skilled', from: 'other' },
+    ],
+  };
+
+  it('is as it was picked', () => {
+    expect(sentFeats(hero)).toEqual({ background: hero.background, feats: hero.feats });
+  });
+
+  it('is nothing where nothing was picked', () => {
+    const plain = { ...hero, background: undefined, feats: undefined };
+    expect(sentFeats(plain)).toEqual({});
+    expect(sentFeats({ ...plain, feats: [] })).toEqual({});
+  });
+
+  it('keeps back the feats of levels the character no longer has', () => {
+    const sent = sentFeats({ ...hero, level: 5 }).feats!;
+    expect(sent.map((pick) => pick.feat)).toEqual(['alert', 'grappler', 'skilled']);
+  });
+
+  it('raises nothing beside the scores of a sheet', () => {
+    const scores = { way: 'sheet' as const, sheet: ['15', '14', '13', '12', '10', '8'] };
+    expect(sentFeats({ ...hero, scores })).toEqual({
+      background: { slug: 'criminal' },
+      feats: [
+        { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+        { feat: 'grappler', from: 'class', level: 4 },
+        { feat: 'ability-score-improvement', from: 'class', level: 6 },
+        { feat: 'skilled', from: 'other' },
+      ],
+    });
+  });
+
+  it('says nothing of a background feat without its background, or with nothing to say', () => {
+    const { background } = hero;
+    const without = { ...hero, background: undefined };
+    expect(sentFeats(without).feats!.some((pick) => pick.from === 'background')).toBe(false);
+    const feats = [{ feat: 'alert', from: 'background' as const, choices: {} }];
+    expect(sentFeats({ ...hero, feats })).toEqual({ background });
   });
 });

@@ -181,6 +181,70 @@ describe('the party as the browser keeps it', () => {
   });
 });
 
+describe('the background and the feats the browser keeps', () => {
+  const picked: Partial<Hero> = {
+    background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+    feats: [
+      { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+      {
+        feat: 'ability-score-improvement',
+        from: 'class',
+        level: 4,
+        choices: { raise: ['str', 'str'] },
+      },
+      { feat: 'magic-initiate', from: 'other', choices: { list: 'druid' } },
+    ],
+  };
+
+  it('gives them back as they were written', () => {
+    const hero = { ...HERO, ...picked };
+    const raw = writeDraft({ heroes: [hero], fight: DEFAULT_FIGHT, level: 3 });
+    expect(read(raw).draft.heroes[0]).toEqual({ ...hero, id: 1 });
+  });
+
+  it('opens a party without them as before', () => {
+    const hero = onlyHero(HERO);
+    expect(hero).not.toHaveProperty('background');
+    expect(hero).not.toHaveProperty('feats');
+  });
+
+  it('drops what is broken and keeps the rest', () => {
+    const hero = onlyHero({
+      ...HERO,
+      background: { slug: 'toString', raise: ['dex', 'constructor', 'con', 'str', 'int'] },
+      feats: [
+        null,
+        { feat: 'alert' },
+        { from: 'other' },
+        { feat: 'alert', from: 'nobody' },
+        { feat: 'grappler', from: 'class' },
+        { feat: 'grappler', from: 'class', level: 21 },
+        {
+          feat: '__proto__',
+          from: 'other',
+          level: 4,
+          choices: { raise: ['str', 'dex', 'con'], swap: 'always', list: 'bard', more: 1 },
+        },
+        { feat: 'alert', from: 'other', choices: { swap: 'auto' } },
+      ],
+    });
+
+    expect(hero.background).toEqual({ slug: 'toString', raise: ['dex', 'con', 'str'] });
+    expect(hero.feats).toEqual([
+      { feat: '__proto__', from: 'other', choices: { raise: ['str', 'dex'] } },
+      { feat: 'alert', from: 'other' },
+    ]);
+  });
+
+  it('keeps no background without a name, and at most 20 feats', () => {
+    const feats = Array.from({ length: 25 }, () => ({ feat: 'skilled', from: 'other' }));
+    const hero = onlyHero({ ...HERO, background: { raise: ['str'] }, feats });
+
+    expect(hero).not.toHaveProperty('background');
+    expect(hero.feats).toHaveLength(20);
+  });
+});
+
 describe('whether two characters fight the same', () => {
   it('does not look at the name or the id', () => {
     expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
@@ -193,6 +257,8 @@ describe('whether two characters fight the same', () => {
     { weapon: 'Shortsword' },
     { spells: { prepared: [] } },
     { scores: { way: 'array', sheet: [] } },
+    { background: { slug: 'sage' } },
+    { feats: [{ feat: 'skilled', from: 'other' }] },
   ])('tells them apart by %j', (change) => {
     expect(sameHero(HERO, { ...HERO, ...change })).toBe(false);
   });

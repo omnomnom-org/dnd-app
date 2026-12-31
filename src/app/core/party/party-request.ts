@@ -1,4 +1,5 @@
 import { FieldError } from './party-errors';
+import { sentFeats } from './party-feats';
 import { scoreProblem, sentScores } from './party-scores';
 import {
   Challenge,
@@ -53,6 +54,7 @@ function member(hero: Hero): Member {
     ...(abilityScores && { abilityScores }),
     ...(baseScores && { baseScores }),
     ...(hero.spells && { spells: [hero.spells] }),
+    ...sentFeats(hero),
   };
 }
 

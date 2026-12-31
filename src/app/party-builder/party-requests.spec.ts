@@ -120,4 +120,24 @@ describe('the request the Party Builder sends', () => {
       '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"burst","genome":{"classSlug":"wizard"},"spells":[{"prepared":["burning-hands","scorching-ray","fireball"],"cantrips":["fire-bolt","ray-of-frost"]}]},{"type":"build","level":5,"name":"Hero 2","role":"healer","genome":{"classSlug":"cleric"},"spells":[{"prepared":[],"cantrips":["sacred-flame"]}]},{"type":"build","level":5,"name":"Hero 3","role":"burst","genome":{"classSlug":"sorcerer"}},{"type":"build","level":7,"name":"Hero 4","role":"healer","genome":{"classSlug":"druid"},"spells":[{"prepared":["cure-wounds","moonbeam"],"cantrips":["produce-flame"]}]}],"runs":50,"seed":1,"challenge":{"cr":8,"shape":"swarm"}}',
     );
   });
+
+  it('names background and feats after everything else, as they were picked', () => {
+    const fighter = hero(1, 'fighter', {
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [
+        { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+        {
+          feat: 'ability-score-improvement',
+          from: 'class',
+          level: 4,
+          choices: { raise: ['str', 'con'] },
+        },
+        { feat: 'magic-initiate', from: 'other', choices: { list: 'cleric' } },
+      ],
+    });
+
+    expect(send([fighter])).toBe(
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+    );
+  });
 });

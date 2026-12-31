@@ -1,7 +1,8 @@
 // A character's background and feats: the simulator's list for one class and
 // level, and what the page makes of it. Texts and grades are always the list's.
 
-import { ABILITIES, AbilityKey } from './party.model';
+import { choiceOf } from './party-scores';
+import { ABILITIES, AbilityKey, BackgroundPick, FeatPick, Hero } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
 export interface Feat {
@@ -79,5 +80,30 @@ export function readFeatList(body: unknown): FeatList | null {
     slots: slots.map(num).filter((level) => level > 0),
     feats: feats.map((entry) => readFeat(entry)).filter((feat) => feat.slug),
     backgrounds: backgrounds.map((entry) => readBackground(entry)).filter((b) => b.slug),
+  };
+}
+
+// ---- What is sent --------------------------------------------------------
+
+/**
+ * Background and feats as they are sent. Scores from a sheet hold what these
+ * raised, so nothing is raised then. A feat of a class level the character no
+ * longer has is kept, not sent.
+ */
+export function sentFeats(hero: Hero): { background?: BackgroundPick; feats?: FeatPick[] } {
+  const sheet = choiceOf(hero).way === 'sheet';
+  const { background } = hero;
+  const feats = (hero.feats ?? []).flatMap((pick): FeatPick[] => {
+    if (pick.from === 'class' && pick.level! > hero.level) return [];
+    const choices = { ...pick.choices };
+    if (sheet) delete choices.raise;
+    const chosen = Object.keys(choices).length > 0;
+    // The background's feat comes by itself; an entry for it only says what is chosen.
+    if (pick.from === 'background' && !(background && chosen)) return [];
+    return [{ ...pick, choices: chosen ? choices : undefined }];
+  });
+  return {
+    ...(background && { background: sheet ? { slug: background.slug } : background }),
+    ...(feats.length && { feats }),
   };
 }

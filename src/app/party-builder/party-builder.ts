@@ -63,6 +63,8 @@ import { ChangeAt, PartyEditing } from './party-editing';
 const NOTHING: FieldError[] = [];
 const NO_REASONS: PartReason[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
+const FEATS_FORGOTTEN =
+  'The feats picked at class levels were for another class and are forgotten.';
 
 /** A reason on the page; `at` says whose it is and where it can be set right. */
 interface Reason extends FieldError {
@@ -384,7 +386,11 @@ export class PartyBuilder {
     const current = this.edited()!;
     const next = withChange(current, withClass(this.heroes(), current, classSlug));
     const now = classOf(next.classSlug).name.toLowerCase();
-    const lost = [current.spells ? SPELLS_FORGOTTEN : '', droppedWeapon(current, next)];
+    const lost = [
+      current.spells ? SPELLS_FORGOTTEN : '',
+      current.feats?.some((pick) => pick.from === 'class') ? FEATS_FORGOTTEN : '',
+      droppedWeapon(current, next),
+    ];
     this.replace(next, [`${called(next)} is now a ${now}.`, ...lost].filter(Boolean).join(' '));
   }
 
