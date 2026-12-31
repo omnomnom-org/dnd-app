@@ -2,7 +2,7 @@
 // the page makes of it. Names, texts and grades are always the list's.
 
 import { FeatList } from './party-feats';
-import { FeatPick, Hero } from './party.model';
+import { FeatPick, Hero, SpeciesPick } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
 /**
@@ -10,6 +10,9 @@ import { arr, num, obj, str } from './read-json';
  * refuses the feat with any other.
  */
 export const HUMAN = 'human';
+
+/** The cantrip of a high elf who chose none, as the simulator plays them. */
+export const DEFAULT_CANTRIP = 'prestidigitation';
 
 export interface Trait {
   name: string;
@@ -19,12 +22,20 @@ export interface Trait {
   fromLevel?: number;
 }
 
+export interface Cantrip {
+  slug: string;
+  name: string;
+  grade: string;
+}
+
 export interface SpeciesOption {
   slug: string;
   name: string;
-  /** Its own speed, where it differs or the list says it for each. */
+  /** Its own speed, where it differs from the species'. */
   speedFt?: number;
   traits: Trait[];
+  /** The cantrips to choose one from, for the one option that has such a choice. */
+  cantrips?: Cantrip[];
 }
 
 export interface Species {
@@ -59,15 +70,25 @@ const traits = (value: unknown): Trait[] =>
     .map((entry) => readTrait(entry))
     .filter((trait) => trait.name);
 
+function readCantrip(value: unknown): Cantrip {
+  const cantrip = obj(value);
+  const slug = str(cantrip['slug']);
+  return { slug, name: str(cantrip['name']) || slug, grade: str(cantrip['grade']) };
+}
+
 function readOption(value: unknown): SpeciesOption {
   const option = obj(value);
   const slug = str(option['slug']);
   const speedFt = num(option['speedFt']);
+  const cantrips = arr(option['cantrips'])
+    .map((entry) => readCantrip(entry))
+    .filter((cantrip) => cantrip.slug);
   return {
     slug,
     name: str(option['name']) || slug,
     ...(speedFt && { speedFt }),
     traits: traits(option['traits']),
+    ...(cantrips.length && { cantrips }),
   };
 }
 
@@ -136,6 +157,29 @@ export function strayOption(hero: Hero, list: SpeciesList | null | undefined): s
   return species && !species.options.length ? pick!.option : undefined;
 }
 
+/** The cantrips that somebody with this pick chooses from; none for all but a high elf. */
+export function cantripsOf(pick: SpeciesPick, list: SpeciesList | null | undefined): Cantrip[] {
+  const species = list?.species.find(({ slug }) => slug === pick.species);
+  return species?.options.find(({ slug }) => slug === pick.option)?.cantrips ?? [];
+}
+
+/** A cantrip kept where the list offers no such one. */
+export function strayCantrip(hero: Hero, list: SpeciesList | null | undefined): string | undefined {
+  const pick = hero.species;
+  if (!pick?.cantrip || !list?.species.some(({ slug }) => slug === pick.species)) return undefined;
+  return cantripsOf(pick, list).some(({ slug }) => slug === pick.cantrip)
+    ? undefined
+    : pick.cantrip;
+}
+
+/** The pick without what of it is stray. */
+function without(pick: SpeciesPick, option: boolean, cantrip: boolean): SpeciesPick {
+  const kept = { ...pick };
+  if (option) delete kept.option;
+  if (cantrip) delete kept.cantrip;
+  return kept;
+}
+
 /**
  * The character as the page plays them: what is stray counts as not chosen. Nothing can be
  * told of that before the list has loaded.
@@ -147,11 +191,12 @@ export function asPlayed(
 ): Hero {
   const feat = strayFeat(hero, feats);
   const option = strayOption(hero, species);
-  if (!feat && !option) return hero;
+  const cantrip = strayCantrip(hero, species);
+  if (!feat && !option && !cantrip) return hero;
   const rest = feat && hero.feats!.filter((pick) => pick !== feat);
   return {
     ...hero,
-    ...(option && { species: { species: hero.species!.species } }),
+    ...((option || cantrip) && { species: without(hero.species!, !!option, !!cantrip) }),
     ...(rest && { feats: rest.length ? rest : undefined }),
   };
 }
@@ -169,11 +214,14 @@ export function optionAskIn(message: string): string | null {
 const ORDER = ['full', 'partial', 'not-played'];
 const rankOf = (grade: string) => (ORDER.includes(grade) ? ORDER.indexOf(grade) : ORDER.length);
 
+export const playedFirst = <T extends { grade: string }>(list: readonly T[]): T[] =>
+  [...list].sort((a, b) => rankOf(a.grade) - rankOf(b.grade));
+
 /** The traits to show first, and those that do nothing in a fight. */
 export function sortedTraits(list: readonly Trait[]): { shown: Trait[]; idle: Trait[] } {
   const shown = list.filter((trait) => trait.grade !== 'no-effect');
   return {
-    shown: [...shown].sort((a, b) => rankOf(a.grade) - rankOf(b.grade)),
+    shown: playedFirst(shown),
     idle: list.filter((trait) => trait.grade === 'no-effect'),
   };
 }

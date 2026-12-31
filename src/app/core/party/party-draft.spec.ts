@@ -329,6 +329,18 @@ describe('the species of a stored character', () => {
     expect(human).toMatchObject({ species: { species: 'human' }, feats });
   });
 
+  it('keeps the cantrip of a high elf, and drops one that is no name', () => {
+    const species = { species: 'elf', option: 'elven-lineage-high-elf' };
+    const bolt = { ...species, cantrip: 'fire-bolt' };
+    expect(onlyHero({ ...HERO, species: bolt }).species).toEqual(bolt);
+    expect(
+      read(writeDraft(read(stored([{ ...HERO, species: bolt }])).draft)).draft.heroes[0],
+    ).toHaveProperty('species.cantrip', 'fire-bolt');
+    for (const cantrip of [4, '', null, {}]) {
+      expect(onlyHero({ ...HERO, species: { ...species, cantrip } }).species).toEqual(species);
+    }
+  });
+
   it('is none in a party stored before there was one, or where it is broken', () => {
     expect(onlyHero(HERO)).not.toHaveProperty('species.species');
     for (const species of [null, 'elf', {}, { species: 4 }, { option: 'x' }]) {
@@ -341,6 +353,12 @@ describe('whether two characters fight the same', () => {
   it('tells the choices of one species apart', () => {
     const elf = (option: string) => ({ ...HERO, species: { species: 'elf', option } });
     expect(sameHero(elf('elven-lineage-drow'), elf('elven-lineage-wood-elf'))).toBe(false);
+  });
+
+  it('tells the cantrips of a high elf apart', () => {
+    const species = { species: 'elf', option: 'elven-lineage-high-elf' };
+    const bolt = { ...HERO, species: { ...species, cantrip: 'fire-bolt' } };
+    expect(sameHero({ ...HERO, species }, bolt)).toBe(false);
   });
 
   it('does not look at the name or the id', () => {

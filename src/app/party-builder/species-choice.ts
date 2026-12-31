@@ -18,17 +18,20 @@ import { FieldError, memberPath, sameReason } from '../core/party/party-errors';
 import { MAX_FEATS, raisedBefore, sentFeats } from '../core/party/party-feats';
 import { gradeMark } from '../core/party/party-items';
 import {
+  DEFAULT_CANTRIP,
   HUMAN,
   Species,
   Trait,
   asPlayed,
+  cantripsOf,
   inFight,
+  playedFirst,
   playedGrade,
   sortedTraits,
   speciesFeat,
   withoutSpeciesFeat,
 } from '../core/party/party-species';
-import { gradeNote } from '../core/party/party-spells';
+import { gradeNote, nameOfSlug } from '../core/party/party-spells';
 import { FeatChoices, FeatPick, Hero } from '../core/party/party.model';
 import { SpeciesLists } from '../core/party/species-lists';
 import { LoadError } from '../shared/browse/load-error';
@@ -162,6 +165,28 @@ export class SpeciesChoice {
     return this.human()?.pick ? 'Change' : 'Choose';
   });
 
+  /** The cantrip of a high elf, and those to choose it from; null where there is no such choice. */
+  protected readonly cantrip = computed(() => {
+    const pick = asPlayed(this.hero(), this.list(), null).species;
+    const offered = pick ? cantripsOf(pick, this.list()) : [];
+    if (!offered.length) return null;
+    const chosen = pick!.cantrip ?? DEFAULT_CANTRIP;
+    const theirs = offered.find(({ slug }) => slug === chosen);
+    const options = playedFirst(offered).map((entry) => ({
+      value: entry.slug,
+      name: entry.name,
+      note: '',
+      mark: gradeMark(entry.grade),
+      behind: entry.grade === 'not-played',
+    }));
+    return {
+      chosen,
+      value: theirs?.name ?? nameOfSlug(chosen),
+      mark: gradeMark(theirs?.grade ?? ''),
+      groups: [{ title: 'Wizard cantrips', options }],
+    };
+  });
+
   private readonly featState = computed(() => this.featLists.state(this.classSlug(), this.level()));
   private readonly featList = computed(() => this.featLists.list(this.classSlug(), this.level()));
   protected readonly featFailure = computed(() => {
@@ -265,7 +290,19 @@ export class SpeciesChoice {
   }
 
   protected chooseOption(option: string): void {
+    this.picking.set(false);
     this.changed.emit({ species: { species: this.chosen(), option } });
+  }
+
+  protected chooseCantrip(slug: string): void {
+    const { id, species } = this.hero();
+    this.picking.set(false);
+    // The list, and the button that was tapped in it, go away.
+    focusAfterRender(this.host, `#cantrip-${id} button`, this.injector);
+    const cantrip = slug === DEFAULT_CANTRIP ? undefined : slug;
+    if (cantrip === species!.cantrip) return;
+    const { species: kind, option } = species!;
+    this.changed.emit({ species: { species: kind, option, ...(cantrip && { cantrip }) } });
   }
 
   protected takeFeat(slug: string): void {

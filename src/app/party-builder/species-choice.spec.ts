@@ -115,7 +115,9 @@ describe('choosing a species', () => {
     click(head('human'));
 
     const lines = all('.traits li').map(clean);
-    expect(lines).toContainEqual(expect.stringMatching(/^Resourceful\. Partly played\. After /));
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^Resourceful\. Partly played\. Once between Long Rests /),
+    );
   });
 
   it('takes a species, asks for its option right there, and takes that', () => {
@@ -142,13 +144,13 @@ describe('choosing a species', () => {
     serve();
     expect(openOnes()).toEqual(['species-1-human']);
     expect(clean(find('.human'))).toContain('They have one more feat to choose.');
-    click('.human__row');
+    click('.pick-row');
     click('.pick[data-value="alert"]');
     expect(changes).toEqual([{ feats: [{ feat: 'alert', from: 'species' }] }]);
     expect(page.querySelector('app-pick-list')).toBeNull();
-    expect(clean(find('.human__row'))).toContain('Alert');
+    expect(clean(find('.pick-row'))).toContain('Alert');
 
-    click('.human__row');
+    click('.pick-row');
     click('app-pick-list .pick:not([data-value])');
     expect(changes.at(-1)).toEqual({ feats: undefined });
   });
@@ -160,7 +162,7 @@ describe('choosing a species', () => {
       background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
     });
     serve();
-    click('.human__row');
+    click('.pick-row');
     expect(find('.pick[data-value="alert"]').getAttribute('aria-disabled')).toBe('true');
     click('.pick[data-value="alert"]');
     expect(changes).toEqual([]);
@@ -250,11 +252,98 @@ describe('choosing a species', () => {
     show(elf());
     serve();
     expect(line('elf')).toBe('In a fight: Fey Ancestry and Elven Lineage.');
-    expect(line('dragonborn')).toBe('In a fight: Damage Resistance.');
+    expect(line('dragonborn')).toBe('In a fight: Breath Weapon and Damage Resistance.');
     set(elf('elven-lineage-drow'));
     expect(find<HTMLInputElement>('input[value="elven-lineage-drow"]').checked).toBe(true);
     expect(all('input[type="radio"]:checked')).toHaveLength(1);
     expect(line('elf')).toBe('In a fight: Fey Ancestry.');
+  });
+
+  const highElf = (cantrip?: string): Hero => ({
+    ...fighter,
+    species: { species: 'elf', option: 'elven-lineage-high-elf', ...(cantrip && { cantrip }) },
+  });
+  const picks = () => all('.cantrip .pick[data-value] > span:first-child').map(clean);
+  const theirs = () => clean(find('.cantrip .pick-row'));
+
+  it('offers a high elf their cantrip, the played ones first, each with its grade', () => {
+    show(highElf());
+    serve();
+    expect(theirs()).toBe('Their cantrip, Prestidigitation , No effect in a fight, Change');
+    click('.cantrip .pick-row');
+    expect(clean(find('.cantrip app-pick-list'))).toContain('Wizard cantrips');
+    expect(picks().slice(0, 2)).toEqual(['Fire Bolt', 'Ray of Frost']);
+    expect(clean(find('.cantrip .pick[data-value="ray-of-frost"]'))).toContain('Partly played');
+    // Those the simulator does not play yet are folded away, as everywhere.
+    expect(picks()).not.toContain('Acid Splash');
+
+    click('.cantrip .pick[data-value="fire-bolt"]');
+    expect(changes).toEqual([
+      { species: { species: 'elf', option: 'elven-lineage-high-elf', cantrip: 'fire-bolt' } },
+    ]);
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    expect(theirs()).toBe('Their cantrip, Fire Bolt , Change');
+
+    // Prestidigitation is what they have where none is named: no cantrip is kept for it.
+    click('.cantrip .pick-row');
+    click('.cantrip .pick[data-value="prestidigitation"]');
+    expect(changes.at(-1)).toStrictEqual({
+      species: { species: 'elf', option: 'elven-lineage-high-elf' },
+    });
+  });
+
+  it('changes nothing with the cantrip that is taken already, and shuts the list', () => {
+    show(highElf());
+    serve();
+    click('.cantrip .pick-row');
+    click('.cantrip .pick[data-value="prestidigitation"]');
+    expect(changes).toEqual([]);
+    expect(page.querySelector('app-pick-list')).toBeNull();
+  });
+
+  it('drops the cantrip with another lineage, and shows the choice for a high elf alone', () => {
+    show(highElf('fire-bolt'));
+    serve();
+    click('.cantrip .pick-row');
+    click('fieldset input[value="elven-lineage-drow"]');
+    expect(changes.at(-1)).toStrictEqual({
+      species: { species: 'elf', option: 'elven-lineage-drow' },
+    });
+    expect(page.querySelector('.cantrip')).toBeNull();
+    // Back to the high elf, its list is shut again.
+    click('fieldset input[value="elven-lineage-high-elf"]');
+    expect(page.querySelector('.cantrip app-pick-list')).toBeNull();
+  });
+
+  it('shows a kept cantrip that is not offered as the usual one, and says why', () => {
+    show(highElf('eldritch-blast'));
+    serve();
+    expect(theirs()).toContain('Prestidigitation');
+    expect(clean(find('.one__body .hint'))).toBe(
+      'Eldritch Blast is no cantrip they can choose, so it is not used.',
+    );
+  });
+
+  it('shows no choice of a cantrip where the list names none', () => {
+    show(highElf());
+    const list = speciesList('fighter', 5);
+    const species = list.species.map((one) => ({
+      ...one,
+      options: one.options.map((option) => ({ ...option, cantrips: undefined })),
+    }));
+    asked(SPECIES_URL)[0].flush({ ...list, species });
+    fixture.detectChanges();
+    expect(page.querySelector('fieldset')).toBeTruthy();
+    expect(page.querySelector('.cantrip')).toBeNull();
+  });
+
+  it('puts a refused cantrip at its place', () => {
+    show(highElf('fire-bolt'), [
+      { field: 'party[0].species.cantrip', message: 'No such cantrip.' },
+    ]);
+    serve();
+    expect(clean(find('#cantrip-1-faults'))).toBe('No such cantrip.');
+    expect(find('#cantrip-1').getAttribute('aria-describedby')).toBe('cantrip-1-faults');
   });
 
   it('counts the feat of a human in the line and lists what gave it only while it is open', () => {
@@ -273,7 +362,7 @@ describe('choosing a species', () => {
   it('offers a human the Origin feats and no other', () => {
     show({ ...fighter, species: { species: 'human' } });
     serve();
-    click('.human__row');
+    click('.pick-row');
     const offered = all('.human .pick[data-value]').map((pick) => pick.dataset['value']!);
     const origin = featList('fighter', 5).feats.filter(
       // Those not played yet are folded away, as everywhere.
@@ -289,11 +378,11 @@ describe('choosing a species', () => {
       feats: [{ feat: 'grappler', from: 'species' }],
     });
     serve();
-    expect(clean(find('.human__value'))).toBe('Not chosen yet');
-    expect(clean(find('.human__act'))).toBe('Choose');
+    expect(clean(find('.pick-row__value'))).toBe('Not chosen yet');
+    expect(clean(find('.pick-row__act'))).toBe('Choose');
     expect(clean(find('.one__body'))).toContain('Grappler is no Origin feat, so it is not used.');
     expect(clean(find('.human'))).toContain('They have one more feat to choose.');
-    click('.human__row');
+    click('.pick-row');
     click('.human .pick[data-value="alert"]');
     expect(hero.feats).toEqual([{ feat: 'alert', from: 'species' }]);
     expect(page.querySelector('.one__body .hint')).toBeNull();
@@ -311,7 +400,7 @@ describe('choosing a species', () => {
     const others = Array.from({ length: 19 }, () => ({ feat: 'tough', from: 'other' as const }));
     show({ ...human, feats: [{ feat: 'alert', from: 'species' }, ...others] });
     serve();
-    expect(clean(find('.human__act'))).toBe('Change');
+    expect(clean(find('.pick-row__act'))).toBe('Change');
     set({ ...fighter, species: { species: 'human' }, feats: [...others, others[0]] });
     expect(clean(find('.human'))).toContain('At most 20 feats can be named.');
   });
@@ -332,12 +421,23 @@ describe('choosing a species', () => {
     set(fighter);
     click(head('human'));
     click('.choose');
-    expect((await focused()).className).toBe('human__row');
-    click('.human__row');
+    expect((await focused()).className).toBe('pick-row');
+    click('.pick-row');
     // The focus is on the tapped feat, as in a browser: its list goes away with it.
     document.querySelector<HTMLElement>('.human .pick[data-value="alert"]')!.focus();
     click('.human .pick[data-value="alert"]');
-    expect((await focused()).className).toBe('human__row');
+    expect((await focused()).className).toBe('pick-row');
+    page.remove();
+  });
+
+  it('keeps the focus on the cantrip that was chosen', async () => {
+    document.body.append((show(highElf()), page));
+    serve();
+    click('.cantrip .pick-row');
+    document.querySelector<HTMLElement>('.cantrip .pick[data-value="fire-bolt"]')!.focus();
+    click('.cantrip .pick[data-value="fire-bolt"]');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(find('.cantrip .pick-row'));
     page.remove();
   });
 
@@ -373,7 +473,7 @@ describe('choosing a species', () => {
     fixture.detectChanges();
     click('.human app-load-error button');
     serve();
-    expect(clean(find('.human__value'))).toBe('Alert');
+    expect(clean(find('.pick-row__value'))).toBe('Alert');
   });
 
   it('says once what the page and the simulator both say', () => {

@@ -132,7 +132,8 @@ function readSpeciesPick(value: unknown): SpeciesPick | undefined {
   const species = slugOf(raw['species']);
   if (!species) return undefined;
   const option = slugOf(raw['option']);
-  return { species, ...(option && { option }) };
+  const cantrip = slugOf(raw['cantrip']);
+  return { species, ...(option && { option }), ...(cantrip && { cantrip }) };
 }
 
 function readItemPick(value: unknown): ItemPick | null {
