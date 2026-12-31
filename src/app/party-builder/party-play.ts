@@ -239,6 +239,16 @@ export class PartyPlay {
     );
   }
 
+  /**
+   * What stood in the way of a fight is not said again to somebody who comes back: the next
+   * Play finds it anew. A fight that is still under way can yet be refused.
+   */
+  forgetReasons(): void {
+    if (this.playing()) return;
+    this.held.set(null);
+    this.asked.set(null);
+  }
+
   /** The result is in front of the visitor. */
   look(): void {
     this.waiting.set(false);

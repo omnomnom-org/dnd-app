@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulate, speciesList } from '../../dev/party.fixture';
 import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 import { FEATS_URL } from '../core/party/feat-lists';
@@ -14,6 +14,7 @@ import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { SPECIES_URL } from '../core/party/species-lists';
 import { SPELLS_URL } from '../core/party/spell-lists';
+import { SimDesk } from './sim-desk';
 import { SimPage, simLink } from './sim-pages';
 
 /** Any other page of the site. */
@@ -152,6 +153,50 @@ describe('the sub-pages of the Encounter Simulator', () => {
     expect(clean(find('app-fight-result'))).toContain('of 500 fights won.');
     await fixture.go('party');
     expect(names()).toEqual(['Rogue 1']);
+  });
+
+  it('keeps the reasons between the sub-pages, and drops them when the site moves on', async () => {
+    await open('encounter');
+    await press('input[name="fight-mode"][value="monsters"]');
+    http.match((r) => r.method === 'GET');
+    await fixture.go('party');
+    await add('Rogue');
+    await play();
+    await fixture.go('results');
+    await fixture.go('encounter');
+    expect(reasons()).toEqual(['Pick at least one monster.']);
+
+    await goElsewhere();
+    await comeBack('encounter');
+    http.match((r) => r.method === 'GET');
+    expect(find('.blocks')).toBeNull();
+    // What is still missing is found again.
+    await play();
+    expect(reasons()).toEqual(['Pick at least one monster.']);
+  });
+
+  it('says on return why a fight was refused that was answered elsewhere', async () => {
+    await open();
+    await add('Rogue');
+    await play();
+    await goElsewhere();
+    await refuse([{ field: 'party[0].level', message: 'Bad level.' }]);
+    await comeBack('party');
+    expect(reasons()).toEqual(['Rogue 1, name, class, level and role: Bad level.']);
+    expect(focused()).not.toBe(find('.blocks'));
+  });
+
+  it('hears a fight once after it was left and entered again', async () => {
+    const told = vi.spyOn(SimDesk.prototype, 'tell');
+    await open();
+    await add('Rogue');
+    await play();
+    await goElsewhere();
+    await comeBack('party');
+    told.mockClear();
+    answer();
+    expect(told).toHaveBeenCalledTimes(1);
+    told.mockRestore();
   });
 
   it('writes down what was typed last as the page is left', async () => {

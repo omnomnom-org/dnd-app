@@ -147,8 +147,12 @@ export class EncounterSimulator {
   });
 
   constructor() {
-    // The party stays, but what was typed last is written down as the page is left.
-    inject(DestroyRef).onDestroy(() => this.editing.flush());
+    // The party and its fights stay as the page is left. What was typed last is written down,
+    // and the reasons against a fight are dropped.
+    inject(DestroyRef).onDestroy(() => {
+      this.editing.flush();
+      this.plays.forgetReasons();
+    });
     this.plays.news.pipe(takeUntilDestroyed()).subscribe((news) => this.follow(news));
     effect(() => {
       if (this.plays.unseen() && this.desk.page() === 'results') this.plays.look();
