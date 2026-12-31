@@ -126,10 +126,11 @@ export class EncounterSimulator {
     return last && at && last.heroId === at.id && last.part === at.part ? this.lastChange() : '';
   });
 
-  // How a fight ended while another sub-page was shown, until it is looked at.
+  // How a fight ended while another sub-page was shown, until it is looked at or something
+  // is changed: "Undo" never takes back a change that the bar does not name.
   private readonly unseen = computed(() => {
-    const ended = this.plays.unseen() && this.desk.page() !== 'results';
-    return ended ? this.plays.shown() : null;
+    const waits = this.plays.unseen() && this.desk.page() !== 'results';
+    return waits ? this.plays.justEnded() : null;
   });
   protected readonly resultsLink = computed(() =>
     this.unseen() && !this.plays.playing() ? simLink('results') : null,

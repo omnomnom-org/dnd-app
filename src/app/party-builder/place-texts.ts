@@ -19,8 +19,10 @@ export interface PlaceFacts {
   fight: FightSettings;
   /** How many things of the party stand in the way of a fight. */
   toSettle: number;
+  /** How many of the reasons against a fight are about the encounter. */
+  encounterToSettle: number;
   play: PlayState | null;
-  /** A fight ended with a result that has not been looked at. */
+  /** A fight has ended and that has not been looked at. */
   unseen: boolean;
   /** The result is from before a change. */
   old: boolean;
@@ -50,22 +52,29 @@ function levelText(heroes: PlaceFacts['heroes']): string {
   return low === high ? `level ${low}` : `levels ${low} to ${high}`;
 }
 
+const settleText = (n: number): PlaceText => ({
+  full: `${counted(n, 'thing')} to settle`,
+  short: `${n} to settle`,
+  mark: 'settle',
+});
+
 function partyText({ heroes, toSettle }: PlaceFacts): PlaceText {
-  if (toSettle) {
-    const full = `${counted(toSettle, 'thing')} to settle`;
-    return { full, short: `${toSettle} to settle`, mark: 'settle' };
-  }
+  if (toSettle) return settleText(toSettle);
   const n = heroes.length;
   if (!n) return { full: 'No characters yet', short: 'Empty' };
   const level = levelText(heroes);
   return { full: `${counted(n, 'character')}, ${level}`, short: `${n}, ${level}` };
 }
 
-function encounterText({ fight: settings }: PlaceFacts): PlaceText {
+function encounterText({ fight: settings, encounterToSettle }: PlaceFacts): PlaceText {
   const fight = fightOf(settings);
+  const n = fight.kind === 'monsters' ? fight.picks.reduce((sum, pick) => sum + pick.count, 0) : 0;
+  // Said in its own words, also while it is the reason against a fight.
+  if (fight.kind === 'monsters' && !n) {
+    return { full: 'Nothing picked yet', short: 'None yet', mark: 'settle' };
+  }
+  if (encounterToSettle) return settleText(encounterToSettle);
   if (fight.kind === 'monsters') {
-    const n = fight.picks.reduce((sum, pick) => sum + pick.count, 0);
-    if (!n) return { full: 'Nothing picked yet', short: 'None yet', mark: 'settle' };
     const short = counted(n, 'monster');
     return { full: `${short} picked`, short };
   }

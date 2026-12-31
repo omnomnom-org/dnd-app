@@ -146,6 +146,27 @@ describe('the Encounter Simulator as one moves through it', () => {
       expect(find('.blocks')).not.toBeNull();
     });
 
+    it('say "to settle" for the encounter as long as a reason against it stands', async () => {
+      await open();
+      await add('Rogue');
+      await play();
+      await fixture.go('encounter');
+      http
+        .expectOne(SIMULATE_URL)
+        .flush(
+          { errors: [{ field: 'enemies', message: 'No such group.' }] },
+          { status: 422, statusText: 'No' },
+        );
+      await fixture.settle();
+      expect(live('encounter')).toBe('1 thing to settle');
+      expect(place('encounter').querySelector('.live')!.classList).toContain('settle');
+      expect(live('party')).toBe('1 character, level 5');
+
+      await press('input[name="fight-mode"][value="cr"]');
+      http.match((r) => r.method === 'GET');
+      expect(live('encounter')).toMatch(/^CR /);
+    });
+
     it('show a running fight and its line, then that its result is new, then old', async () => {
       await open();
       await add('Rogue');
@@ -312,7 +333,35 @@ describe('the Encounter Simulator as one moves through it', () => {
       await fixture.go('party');
       answer();
       await press('.bar__cancel');
+      expect(bar()).toMatch(/^\d+% of 50 fights won\. See the results$/);
+      expect(live('results')).toMatch(/^New: \d+% won$/);
+
+      await press('.bar__text a');
       expect(bar()).toMatch(/^\d+% of 50 fights won\.$/);
+      expect(live('results')).toMatch(/^\d+% of fights won$/);
+    });
+
+    it('has nothing new after "Cancel" on Results', async () => {
+      await open();
+      await add('Rogue');
+      await play();
+      answer();
+      await press('.progress__cancel');
+      await fixture.go('party');
+      expect(find('.bar__text a')).toBeNull();
+      expect(live('results')).toMatch(/^\d+% of fights won$/);
+    });
+
+    it('names a change made after the end of a fight that is not seen yet', async () => {
+      await open();
+      await fight('party');
+      const end = /^\d+% of 500 fights won\. See the results$/;
+      expect(bar()).toMatch(end);
+      await add('Fighter');
+      expect(bar()).toBe('Fighter 1 is added. 2 of 6.');
+      expect(live('results')).toMatch(/^New: /);
+      await press('.bar__undo');
+      expect(bar()).toMatch(end);
     });
 
     it('keeps the last change when "Cancel" came before any fight', async () => {

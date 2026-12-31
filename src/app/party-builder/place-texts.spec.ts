@@ -20,6 +20,7 @@ const facts = (over: Partial<PlaceFacts>): PlaceFacts => ({
   heroes: levels(5, 5, 5, 5),
   fight: DEFAULT_FIGHT,
   toSettle: 0,
+  encounterToSettle: 0,
   play: null,
   unseen: false,
   old: false,
@@ -78,6 +79,15 @@ describe('what the three places say', () => {
     ['none picked', picks(), 'Nothing picked yet', 'None yet', 'settle'],
   ] as const)('of the encounter: %s', (_, settings, full, short, mark) => {
     expect(placeTexts(facts({ fight: settings })).encounter).toEqual({ full, short, mark });
+  });
+
+  it.each([
+    ['one reason', DEFAULT_FIGHT, 1, '1 thing to settle', '1 to settle'],
+    ['two reasons', picks(2), 2, '2 things to settle', '2 to settle'],
+    ['nothing picked', picks(), 1, 'Nothing picked yet', 'None yet'],
+  ] as const)('of the encounter that was refused: %s', (_, settings, reasons, full, short) => {
+    const said = facts({ fight: settings, encounterToSettle: reasons });
+    expect(placeTexts(said).encounter).toEqual({ full, short, mark: 'settle' });
   });
 
   const won = result(315, 500);

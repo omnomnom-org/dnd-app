@@ -249,6 +249,8 @@ export class PartyPlay {
       (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
     this.changeAtEnd.set(this.editing.last());
+    // What was played until then is there to be seen.
+    if (this.state()?.result) this.waiting.set(true);
   }
 
   /**
