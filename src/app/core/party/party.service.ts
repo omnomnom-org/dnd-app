@@ -62,11 +62,12 @@ const idle: PlayState = {
 
 // What this site's own server refuses (functions/_lib/party-proxy.ts). The page
 // does not send such requests, unless the two come from different releases.
-const MISMATCH = 'This page and the server do not fit together. Reload the page and try again.';
+const MISMATCH = 'This page is out of date. Reload it and try again.';
 
 const SENTENCES: Record<string, string> = {
+  // One code for two limits: the visitor's own, and the one all visitors share.
   'rate-limited':
-    'Too many fights from your connection. Everybody on the same Wi-Fi counts together.',
+    'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
   busy: 'The simulator is busy with other people’s fights. Try again in a moment.',
   closed: 'The party builder is switched off for now. Nothing is lost.',
   restarting: 'The simulator is restarting. Try again in a minute.',

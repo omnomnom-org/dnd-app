@@ -89,6 +89,14 @@ async function visitorKey(request: Request): Promise<string | null> {
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// A browser names the site that asks. Another site must spend neither the
+// visitor's fights nor the list reads, and must not wake the simulator.
+function otherSite(request: Request): Response | null {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site === null || site === 'same-origin') return null;
+  return problem(403, 'other-site', 'Only this site may ask here.');
+}
+
 const noAddress = () => problem(400, 'no-address', 'The visitor’s address is missing.');
 
 const isJson = (response: Response) =>
@@ -189,11 +197,8 @@ async function fightBody(request: Request): Promise<string | Response> {
 
 /** POST /api/party/simulate */
 export async function simulate({ request, env }: Context): Promise<Response> {
-  // A browser names the site that asks; other sites must not spend the visitor's fights.
-  const site = request.headers.get('Sec-Fetch-Site');
-  if (site !== null && site !== 'same-origin') {
-    return problem(403, 'other-site', 'Only this site may ask for a fight.');
-  }
+  const refused = otherSite(request);
+  if (refused) return refused;
   const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') {
     return problem(415, 'not-json', 'The body must be application/json.');
@@ -222,6 +227,8 @@ function listQuery(search: string): URLSearchParams | null {
 
 /** GET /api/party/monsters */
 export async function monsters({ request, env }: Context): Promise<Response> {
+  const refused = otherSite(request);
+  if (refused) return refused;
   const query = listQuery(new URL(request.url).search);
   if (!query) return problem(400, 'unknown-query', 'Unsupported query parameter.');
   const visitor = await visitorKey(request);

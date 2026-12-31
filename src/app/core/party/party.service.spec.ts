@@ -137,7 +137,8 @@ describe('PartyService', () => {
     fail(429, { code: 'rate-limited' }, { 'Retry-After': '60' });
     expect(last().wait).toEqual({
       seconds: 60,
-      message: 'Too many fights from your connection. Everybody on the same Wi-Fi counts together.',
+      // Without its advice: the countdown says when.
+      message: 'Too many fights in a short time, from your connection or from everybody together.',
     });
     expect(last().waking).toBe(false);
     vi.advanceTimersByTime(1000);
@@ -152,6 +153,12 @@ describe('PartyService', () => {
   });
 
   it.each([
+    [
+      'rate-limited',
+      429,
+      'Too many fights in a short time, from your connection or from everybody together.',
+      'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
+    ],
     [
       'busy',
       429,

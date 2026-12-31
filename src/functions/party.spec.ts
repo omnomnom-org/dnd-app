@@ -228,6 +228,22 @@ describe('POST /api/party/simulate', () => {
     expect(cancelled).toBe(true);
   });
 
+  it('keeps a letter that is split between two chunks', async () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ ...FIGHT, seed: 'Ånn' }));
+    // The first byte of the two that write "Å".
+    const cut = bytes.indexOf(0xc3) + 1;
+    const body = new ReadableStream({
+      start: (controller) => {
+        controller.enqueue(bytes.slice(0, cut));
+        controller.enqueue(bytes.slice(cut));
+        controller.close();
+      },
+    });
+    const { fetchStub } = await post(body);
+
+    expect(sent(fetchStub).body).toMatchObject({ seed: 'Ånn' });
+  });
+
   it('refuses what is not a JSON object', async () => {
     const deep = `{"runs":1,"party":${'['.repeat(30000)}${']'.repeat(30000)}}`;
     for (const body of ['', 'nonsense', '[]', '1', 'null', '"x"', deep]) {
@@ -285,6 +301,28 @@ describe('the visitor key', () => {
     }
   });
 
+  it('counts an IPv6 address that only ends like an IPv4 inside IPv6 as IPv6', async () => {
+    const address = '2001:db8:1:2:0:ffff:cb00:7107';
+
+    expect(await visitorOf(address)).toBe(await sha256('2001:0db8:0001:0002'));
+  });
+
+  it('is never what the browser says about itself', async () => {
+    const headers = { 'X-Visitor-Key': 'a'.repeat(64), 'X-Forwarded-For': '198.51.100.9' };
+    for (const result of [post(FIGHT, { headers }), list('?limit=1', { headers })]) {
+      const { fetchStub } = await result;
+
+      expect(sent(fetchStub).headers['X-Visitor-Key']).toBe(await sha256(ADDRESS));
+    }
+  });
+
+  it('takes no address from X-Forwarded-For', async () => {
+    const headers = { 'CF-Connecting-IP': null, 'X-Forwarded-For': ADDRESS };
+
+    await refusal(post(FIGHT, { headers }), 400, 'no-address');
+    await refusal(list('?limit=1', { headers }), 400, 'no-address');
+  });
+
   it('refuses a request without an address', async () => {
     for (const address of [null, '', 'not:an:address']) {
       const headers = { 'CF-Connecting-IP': address };
@@ -312,6 +350,17 @@ describe('GET /api/party/monsters', () => {
         headers: { 'X-Visitor-Key': await sha256(ADDRESS) },
         body: undefined,
       });
+    }
+  });
+
+  it('refuses other sites, and takes the page’s own', async () => {
+    for (const site of ['cross-site', 'same-site', 'none']) {
+      const headers = { 'Sec-Fetch-Site': site };
+      await refusal(list('?limit=1', { headers }), 403, 'other-site');
+    }
+    const headers = { 'Sec-Fetch-Site': 'same-origin' };
+    for (const query of ['?limit=1', '?q=gob&limit=20']) {
+      expect((await list(query, { headers })).res.status).toBe(200);
     }
   });
 
@@ -377,6 +426,24 @@ describe('what comes back from the simulator', () => {
         status,
       });
     }
+  });
+
+  it('passes on no code, detail or message that is not a string', async () => {
+    const inside = { address: '10.0.0.1' };
+    const upstream = problem(422, {
+      code: inside,
+      detail: inside,
+      errors: [{ field: inside, message: inside, code: inside }],
+    });
+    const { res } = await post(FIGHT, { upstream });
+
+    expect(await res.json()).toEqual({
+      success: false,
+      code: '',
+      detail: '',
+      errors: [{ field: '', message: '', code: '' }],
+      status: 422,
+    });
   });
 
   it('passes on that it is closed or restarting', async () => {
@@ -471,7 +538,7 @@ describe('the page reading what comes back', () => {
     return { body, problem: readProblem(error) };
   }
 
-  const mismatch = 'This page and the server do not fit together. Reload the page and try again.';
+  const mismatch = 'This page is out of date. Reload it and try again.';
   const refusals: [string, () => ReturnType<typeof post> | Response, string][] = [
     ['not-json', () => post(FIGHT, { headers: { 'Content-Type': 'text/plain' } }), mismatch],
     ['not-an-object', () => post('[]'), mismatch],
