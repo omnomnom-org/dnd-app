@@ -28,7 +28,7 @@ import {
   ScoreChoice,
   SpellPicks,
 } from './party.model';
-import { abilityKeys, sentFeats } from './party-feats';
+import { MAX_FEATS, abilityKeys, sentFeats } from './party-feats';
 import { choiceOf, sentScores } from './party-scores';
 import { arr, obj, str } from './read-json';
 
@@ -51,8 +51,6 @@ const VERSION = 1;
 const MAX_PICKS = 60;
 /** No stored slug, typed number or monster name is longer than this. */
 const MAX_TEXT = 80;
-/** As many feats as the simulator takes for one character. */
-const MAX_FEATS = 20;
 
 export const writeDraft = ({ heroes, fight, level }: PartyDraft): string =>
   JSON.stringify({ v: VERSION, level, heroes, fight });

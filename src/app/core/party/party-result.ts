@@ -2,8 +2,9 @@
 // read defensively: unknown fields and codes are ignored, missing ones leave a
 // gap on the page and never break it.
 
+import { abilityKeys } from './party-feats';
 import { gradeNote } from './party-spells';
-import { ABILITIES, ScoreChoice } from './party.model';
+import { ABILITIES, AbilityKey, ScoreChoice } from './party.model';
 
 export interface Note {
   code: string;
@@ -27,11 +28,21 @@ export interface MemberResult {
   /** What the person chose, as it was played; '' where they chose nothing. */
   given: { scores: string; weapon: string };
   notes: Note[];
-  /** What is not, or only partly, played for this character, spells apart. */
+  /** What is not, or only partly, played for this character, spells and feats apart. */
   notPlayed: string[];
+  /** The simulator's sentence on each feat that was named. */
+  feats: string[];
+  /** The feats of class levels that nobody named, as the rules took them. */
+  byRules: RulesFeat[];
   /** The simulator's sentence on how fully the character is played; '' before it sends one. */
   summary: string;
   spells: SpellReport | null;
+}
+
+export interface RulesFeat {
+  level: number;
+  name: string;
+  raised: AbilityKey[];
 }
 
 /** What the simulator says about the character's spells. */
@@ -150,12 +161,24 @@ const fidelityOf = (member: Json, hero: Json) => obj(hero['fidelity'] ?? member[
 // With the simulator's summary above them, the entries are whole sentences.
 function notPlayedOf(entries: Json[], summed: boolean): string[] {
   return entries
-    .filter((entry) => entry['of'] !== 'spell' && entry['grade'] !== 'full')
+    .filter(({ of, grade }) => of !== 'spell' && of !== 'feat' && grade !== 'full')
     .map((entry) => {
       const [name, text] = [str(entry['name']), str(entry['text'])];
       return summed ? text || name : [name, text].filter(Boolean).join(': ');
     })
     .filter(Boolean);
+}
+
+function byRulesOf(hero: Json): RulesFeat[] {
+  return arr(hero['feats'])
+    .map(obj)
+    .filter((feat) => feat['chosenBy'] === 'standard')
+    .map((feat) => ({
+      level: num(feat['level']) ?? 0,
+      name: str(feat['name']),
+      raised: abilityKeys(feat['raised']),
+    }))
+    .filter((feat) => feat.level && feat.name);
 }
 
 // The entry named `spells` speaks for all of them, the others are one spell each.
@@ -214,6 +237,11 @@ function memberOf(value: unknown): MemberResult {
     given: givenOf(hero),
     notes: notesOf(hero),
     notPlayed: notPlayedOf(entries, !!summary),
+    feats: entries
+      .filter((entry) => entry['of'] === 'feat')
+      .map((entry) => str(entry['text']))
+      .filter(Boolean),
+    byRules: byRulesOf(hero),
     summary,
     spells: spellsOf(entries, hero),
   };

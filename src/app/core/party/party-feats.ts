@@ -39,6 +39,9 @@ export interface FeatList {
   backgrounds: Background[];
 }
 
+/** As many feats as the simulator takes for one character. */
+export const MAX_FEATS = 20;
+
 const strings = (value: unknown): string[] => arr(value).map(str).filter(Boolean);
 
 /** The abilities among these values, each as often as it stands. */

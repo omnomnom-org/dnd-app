@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { featList } from '../../dev/party.fixture';
 import { readFeatList } from '../core/party/party-feats';
 import { FeatPick, Hero } from '../core/party/party.model';
-import { featsPart, raisePhrase } from './feats-part';
+import { featRow, featsPart, raisePhrase } from './feats-part';
 import { Know } from './hero-parts';
 
 const fighter: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
@@ -146,5 +146,47 @@ describe('the feats of a class level on the card', () => {
     expect(said(withFeats(alert), withFeats({ ...alert, choices: { swap: 'never' } }))).toBe(
       'Level 4: Alert is changed.',
     );
+  });
+});
+
+describe('the feats from elsewhere', () => {
+  const alert: FeatPick = { feat: 'alert', from: 'other' };
+  const asi: FeatPick = {
+    feat: 'ability-score-improvement',
+    from: 'other',
+    choices: { raise: ['str', 'str'] },
+  };
+  const withFeats = (...feats: FeatPick[]): Hero => ({ ...fighter, feats });
+  const said = (before: Hero, after: Hero) => featsPart.said(before, after, loaded);
+
+  it('says of each change which feat it is', () => {
+    expect(said(fighter, withFeats(alert))).toBe('Alert is added.');
+    expect(said(withFeats(alert, asi), withFeats(asi))).toBe('Alert is taken away.');
+    expect(said(withFeats(alert, asi), withFeats(alert))).toBe(
+      'Ability Score Improvement is taken away.',
+    );
+    expect(said(withFeats(alert), { ...fighter, feats: undefined })).toBe('Alert is taken away.');
+    expect(said(withFeats(asi), withFeats({ ...asi, choices: { raise: ['dex', 'dex'] } }))).toBe(
+      'Ability Score Improvement: +2 Dexterity.',
+    );
+    expect(said(withFeats(alert), withFeats({ ...alert, choices: { swap: 'never' } }))).toBe(
+      'Alert is changed.',
+    );
+  });
+
+  it('finds the row that the simulator’s path counts to, past what was not sent', () => {
+    const hero = withFeats(
+      { feat: 'grappler', from: 'class', level: 6 },
+      alert,
+      { feat: 'grappler', from: 'class', level: 4 },
+      asi,
+    );
+    // The hero is level 5: the pick of level 6 is not sent, so the paths do not count it.
+    expect(featRow(hero, 'feats[0].feat')).toBe('other-1-0');
+    expect(featRow(hero, 'feats[1].choices.raise')).toBe('level-1-4');
+    expect(featRow(hero, 'feats[2]')).toBe('other-1-1');
+    expect(featRow(hero, 'feats[3]')).toBe('feats-1');
+    expect(featRow(hero, 'feats')).toBe('feats-1');
+    expect(featRow(hero, 'background.raise')).toBe('background-1');
   });
 });

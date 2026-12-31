@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { featList } from '../../dev/party.fixture';
+import { FEAT_REFUSALS, featList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
-import { Hero } from '../core/party/party.model';
+import { FeatPick, Hero } from '../core/party/party.model';
 import { FeatChoice } from './feat-choice';
 import { PartyBuilder } from './party-builder';
 
@@ -373,6 +373,127 @@ describe('choosing a background and feats', () => {
     expect(page.querySelector('app-feat-detail select, app-feat-detail input')).toBeNull();
     take(4, 'two-weapon-fighting');
     expect(warning()).toBeNull();
+  });
+
+  const add = () => page.querySelector<HTMLButtonElement>('#add-1');
+  const others = () => [...page.querySelectorAll<HTMLElement>('.other')];
+  const titles = () => others().map((o) => clean(o.querySelector('.other__head span')!));
+  const remove = (i: number) => others()[i].querySelector<HTMLButtonElement>('.other__remove')!;
+
+  it('adds a feat from elsewhere out of the same list, and takes it away again', async () => {
+    show(fighter);
+    serve();
+    expect(clean(page.querySelector('.others')!)).toContain(
+      'Your game master gave it, or another rule did.',
+    );
+    expect(add()!.getAttribute('aria-expanded')).toBe('false');
+    touch(add()!);
+    expect(add()!.getAttribute('aria-expanded')).toBe('true');
+    // No row "by the rules", nothing marked as chosen, and no boon at level 5.
+    expect(page.querySelector('.others button[aria-pressed]')).toBeNull();
+    expect(offered()).toContain('savage-attacker');
+    expect(offered()).not.toContain('');
+    expect(offered()).not.toContain('boon-of-fate');
+    expect(offered()).not.toContain('two-weapon-fighting');
+    expect(clean(behind())).toContain('not play');
+
+    touch(option('alert'));
+    expect(hero.feats).toEqual([{ feat: 'alert', from: 'other' }]);
+    expect(offered()).toEqual([]);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(add());
+    expect(others()[0].querySelector('app-feat-detail')).toBeTruthy();
+
+    touch(add()!);
+    touch(option('ability-score-improvement'));
+    expect(hero.feats![1]).toEqual({
+      feat: 'ability-score-improvement',
+      from: 'other',
+      choices: { raise: ['str', 'str'] },
+    });
+    expect(titles()).toEqual(['Alert', '+2 Strength']);
+    expect(clean(remove(1))).toBe('Remove +2 Strength');
+
+    add()!.blur();
+    touch(remove(0));
+    expect(hero.feats!.map((p) => p.feat)).toEqual(['ability-score-improvement']);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(add());
+    touch(remove(0));
+    expect(hero.feats).toBeUndefined();
+    expect(others()).toHaveLength(0);
+  });
+
+  it('keeps the other feats of the character when one from elsewhere is changed', () => {
+    const asi: FeatPick = {
+      feat: 'ability-score-improvement',
+      from: 'other',
+      choices: { raise: ['str', 'str'] },
+    };
+    show({ ...fighter, feats: [{ feat: 'alert', from: 'other' }, { ...asi }] });
+    serve();
+    field('#other-1-1 select', 'dex');
+    expect(hero.feats![0]).toEqual({ feat: 'alert', from: 'other' });
+    expect(hero.feats![1].choices!.raise).toContain('dex');
+  });
+
+  it('stops adding at twenty feats', () => {
+    const skilled = { feat: 'skilled', from: 'other' } as const;
+    show({ ...fighter, feats: Array.from({ length: 19 }, () => ({ ...skilled })) });
+    serve();
+    expect(add()).toBeTruthy();
+    set({ ...hero, feats: [...hero.feats!, { ...skilled }] });
+    expect(add()).toBeNull();
+    expect(clean(page.querySelector('.others')!)).toContain('At most 20 feats can be named.');
+  });
+
+  it('names an improvement from elsewhere by its name under a sheet, and a feat it does not know', () => {
+    show({
+      ...fighter,
+      scores: fromSheet,
+      feats: [
+        { feat: 'ability-score-improvement', from: 'other', choices: { raise: ['str', 'str'] } },
+        { feat: 'lucky', from: 'other' },
+      ],
+    });
+    serve();
+    expect(titles()).toEqual(['Ability Score Improvement', 'Lucky']);
+    expect(clean(others()[1])).toContain('The simulator does not know this feat.');
+    expect(clean(remove(1))).toBe('Remove Lucky');
+  });
+
+  it('says why the simulator refused at the row that it is about', () => {
+    const grappler: FeatPick = { feat: 'grappler', from: 'class', choices: { raise: ['str'] } };
+    show({
+      ...fighter,
+      level: 8,
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [
+        { ...grappler, level: 4 },
+        { feat: 'alert', from: 'other' },
+      ],
+    });
+    fixture.componentRef.setInput('reported', [
+      FEAT_REFUSALS.background,
+      FEAT_REFUSALS.scores,
+      { ...FEAT_REFUSALS.twice, field: 'party[0].feats[1].feat' },
+    ]);
+    serve();
+    const at = (selector: string) => {
+      const found = page.querySelector(selector)!;
+      const id = found.getAttribute('aria-describedby');
+      return id ? clean(page.querySelector(`#${id}`)!) : '';
+    };
+    expect(at('.background')).toBe(FEAT_REFUSALS.background.message);
+    expect(at('#level-1-4')).toBe(FEAT_REFUSALS.scores.message);
+    expect(at('#level-1-6')).toBe('');
+    expect(at('#other-1-0')).toBe(FEAT_REFUSALS.twice.message);
+    expect(page.querySelectorAll('.faults')).toHaveLength(3);
+
+    fixture.componentRef.setInput('reported', []);
+    fixture.detectChanges();
+    expect(page.querySelector('.faults')).toBeNull();
+    expect(at('#level-1-4')).toBe('');
   });
 });
 

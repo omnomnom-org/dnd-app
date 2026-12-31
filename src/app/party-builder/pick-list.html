@@ -44,7 +44,7 @@
           type="button"
           class="pick"
           [attr.data-value]="option.value"
-          [attr.aria-pressed]="option.value === chosen()"
+          [attr.aria-pressed]="chosen() === null ? null : option.value === chosen()"
           (click)="picked.emit(option.value)"
         >
           <span>{{ option.name }}</span>

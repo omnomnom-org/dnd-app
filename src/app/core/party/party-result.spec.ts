@@ -23,6 +23,8 @@ const member: MemberResult = {
   given: { scores: '', weapon: '' },
   notes: [],
   notPlayed: [],
+  feats: [],
+  byRules: [],
   summary: '',
   spells: null,
 };

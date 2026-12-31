@@ -4,7 +4,12 @@
   role="group"
   [id]="'feats-' + hero().id"
   [attr.aria-label]="'Background and feats of ' + hero().name"
+  [attr.aria-describedby]="
+    refused().has('feats-' + hero().id) ? 'feats-' + hero().id + '-faults' : null
+  "
 >
+  <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'feats-' + hero().id }" />
+
   @if (state()?.status === 'failed') {
     <app-load-error
       heading="The list of feats did not load"
@@ -18,8 +23,16 @@
       <p class="hint sheet">Your scores already hold what the background and the feats raised.</p>
     }
 
-    <fieldset class="background" tabindex="-1" [id]="'background-' + hero().id">
+    <fieldset
+      class="background"
+      tabindex="-1"
+      [id]="'background-' + hero().id"
+      [attr.aria-describedby]="
+        refused().has('background-' + hero().id) ? 'background-' + hero().id + '-faults' : null
+      "
+    >
       <legend>Background</legend>
+      <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'background-' + hero().id }" />
       <label class="option">
         <input
           type="radio"
@@ -125,7 +138,24 @@
       <div class="levels" role="group" [attr.aria-labelledby]="'levels-' + hero().id">
         <h3 [id]="'levels-' + hero().id">Feats at their levels</h3>
         @for (row of levels(); track row.level) {
-          <div class="level" [id]="'level-' + hero().id + '-' + row.level">
+          <div
+            class="level"
+            tabindex="-1"
+            role="group"
+            [id]="'level-' + hero().id + '-' + row.level"
+            [attr.aria-label]="'Level ' + row.level"
+            [attr.aria-describedby]="
+              refused().has('level-' + hero().id + '-' + row.level)
+                ? 'level-' + hero().id + '-' + row.level + '-faults'
+                : null
+            "
+          >
+            <ng-container
+              *ngTemplateOutlet="
+                faults;
+                context: { $implicit: 'level-' + hero().id + '-' + row.level }
+              "
+            />
             <button
               type="button"
               class="level__row"
@@ -164,6 +194,81 @@
         }
       </div>
     }
+
+    <div class="others" role="group" [attr.aria-labelledby]="'others-' + hero().id">
+      <h3 [id]="'others-' + hero().id">Feats from elsewhere</h3>
+      @for (row of others(); track $index) {
+        <div
+          class="level other"
+          tabindex="-1"
+          role="group"
+          [id]="'other-' + hero().id + '-' + $index"
+          [attr.aria-label]="row.value"
+          [attr.aria-describedby]="
+            refused().has('other-' + hero().id + '-' + $index)
+              ? 'other-' + hero().id + '-' + $index + '-faults'
+              : null
+          "
+        >
+          <div class="other__head">
+            <span>{{ row.value }}</span>
+            <button type="button" class="btn btn--ghost other__remove" (click)="remove(row.pick)">
+              Remove<span class="visually-hidden"> {{ row.value }}</span>
+            </button>
+          </div>
+          <ng-container
+            *ngTemplateOutlet="faults; context: { $implicit: 'other-' + hero().id + '-' + $index }"
+          />
+          @if (row.feat) {
+            <app-feat-detail
+              [hero]="hero()"
+              [feat]="row.feat"
+              [choices]="row.pick.choices"
+              [name]="'other-' + hero().id + '-' + $index"
+              (changed)="chooseWith(row.pick, $event)"
+            />
+          } @else {
+            <p class="hint">The simulator does not know this feat.</p>
+          }
+        </div>
+      }
+      @if (full()) {
+        <p class="hint">At most 20 feats can be named.</p>
+      } @else {
+        <button
+          type="button"
+          class="btn btn--ghost add"
+          [id]="'add-' + hero().id"
+          [attr.aria-expanded]="open() === 'add'"
+          [attr.aria-describedby]="'add-why-' + hero().id"
+          (click)="toggle('add')"
+        >
+          Add a feat from elsewhere
+        </button>
+        <p class="hint" [id]="'add-why-' + hero().id">
+          Your game master gave it, or another rule did.
+        </p>
+        @if (open() === 'add') {
+          <app-pick-list
+            label="Feat from elsewhere"
+            noun="feat"
+            [groups]="elsewhere()"
+            [chosen]="null"
+            (picked)="add($event)"
+          />
+        }
+      }
+    </div>
   }
   <p class="visually-hidden feats__news" role="status">{{ news() }}</p>
 </div>
+
+<ng-template #faults let-row>
+  @if (refused().get(row); as lines) {
+    <ul class="faults" [id]="row + '-faults'">
+      @for (line of lines; track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  }
+</ng-template>

@@ -798,6 +798,131 @@ export function featList(classSlug: string, level: number) {
   };
 }
 
+// ---- Feats in a fight -----------------------------------------------------
+// What the simulator answered about a fighter of level 8 who was sent with a
+// Criminal background (Dexterity twice, Constitution once, Alert that never
+// trades places), an Ability Score Improvement at level 4, and Magic Initiate
+// and Skilled from elsewhere.
+
+export const FEAT_HERO = {
+  background: { slug: 'criminal', name: 'Criminal', raised: ['dex', 'dex', 'con'] },
+  feats: [
+    { feat: 'alert', name: 'Alert', from: 'background', swap: 'never', chosenBy: 'user' },
+    {
+      feat: 'ability-score-improvement',
+      name: 'Ability Score Improvement',
+      from: 'class',
+      class: 'fighter',
+      level: 4,
+      raised: ['str', 'con'],
+      chosenBy: 'user',
+    },
+    { feat: 'magic-initiate', name: 'Magic Initiate', from: 'other', chosenBy: 'user' },
+    { feat: 'skilled', name: 'Skilled', from: 'other', chosenBy: 'user' },
+    {
+      feat: 'ability-score-improvement',
+      name: 'Ability Score Improvement',
+      from: 'class',
+      class: 'fighter',
+      level: 6,
+      raised: ['str', 'str'],
+      chosenBy: 'standard',
+    },
+    {
+      feat: 'ability-score-improvement',
+      name: 'Ability Score Improvement',
+      from: 'class',
+      class: 'fighter',
+      level: 8,
+      raised: ['str', 'str'],
+      chosenBy: 'standard',
+    },
+  ],
+  notes: [
+    {
+      field: 'role',
+      code: 'role-incomplete',
+      text: 'items and species of the role are not chosen yet',
+    },
+    {
+      field: 'feats',
+      code: 'feat-unexplained',
+      text: 'Magic Initiate counts as you gave it: the simulator does not check where this hero has the feat from.',
+    },
+    {
+      field: 'feats',
+      code: 'feat-unexplained',
+      text: 'Skilled counts as you gave it: the simulator does not check where this hero has the feat from.',
+    },
+  ],
+  fidelity: {
+    text: 'Weaker than at the table. Missing most: Second Wind, Weapon Mastery, Action Surge.',
+    entries: [
+      {
+        of: 'feature',
+        name: 'Action Surge',
+        from: 'standard',
+        grade: 'not-played',
+        text: 'Action Surge is not played: they never take a second action in a turn.',
+      },
+      {
+        of: 'feat',
+        name: 'alert',
+        from: 'background',
+        grade: 'full',
+        text: 'Alert: the Proficiency Bonus counts for Initiative, and the hero never trades places, as you chose.',
+      },
+      {
+        of: 'feat',
+        name: 'ability-score-improvement',
+        from: 'fighter',
+        grade: 'full',
+        text: 'Ability Score Improvement: two points for ability scores.',
+      },
+      {
+        of: 'feat',
+        name: 'magic-initiate',
+        from: 'other',
+        grade: 'not-played',
+        text: 'Magic Initiate: its cantrips and its spell are not cast yet.',
+      },
+      {
+        of: 'feat',
+        name: 'skilled',
+        from: 'other',
+        grade: 'no-effect',
+        text: 'Skilled: skills are not used in a fight.',
+      },
+    ],
+  },
+};
+
+// Refusals of the real endpoint, for the first character of a party.
+
+const refusal = (field: string, code: string, message: string) => ({
+  field: `party[0].${field}`,
+  code,
+  message,
+});
+
+export const FEAT_REFUSALS = {
+  twice: refusal(
+    'feats[0].feat',
+    'feat-twice',
+    'Alert can be taken only once, and the background already gives it',
+  ),
+  scores: refusal(
+    'feats[0].feat',
+    'feat-prerequisite',
+    'Grappler needs Strength or Dexterity 13 before it is taken',
+  ),
+  background: refusal(
+    'background.raise',
+    'background-scores',
+    'a criminal raises dex, con or int: one of them twice and another once, or each once',
+  ),
+};
+
 // The fidelity entries for the spells of a member who picked some.
 function spellEntries(classSlug: string, level: number, picks: SpellPicks) {
   const known = spellList(classSlug, level)?.spells ?? [];

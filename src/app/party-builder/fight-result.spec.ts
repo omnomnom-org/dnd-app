@@ -4,6 +4,7 @@ import { FightFacts, PartyResult, readAnswer } from '../core/party/party-result'
 import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult } from './fight-result';
+import { FEAT_HERO } from '../../dev/party.fixture';
 
 describe('FightResult', () => {
   let fixture: ComponentFixture<FightResult>;
@@ -264,6 +265,60 @@ describe('FightResult', () => {
       },
     ]);
     expect(groups(1)[0].title).toBe('1 class feature not played, or only in part');
+  });
+
+  it('says what the rules took at a level, and folds the character’s feats away', () => {
+    const hero = { ...FEAT_HERO, notes: [] };
+    show({ result: result({}, { members: [member(hero), member()] }) });
+    expect(row(0)).toContain('Level 6, by the rules: +2 Strength');
+    expect(row(0)).toContain('Level 8, by the rules: +2 Strength');
+    // What somebody chose is not said as "by the rules".
+    expect(row(0)).not.toContain('Level 4');
+    // A feat is no class feature.
+    expect(row(0)).toContain('1 class feature not played, or only in part');
+    const feats = FEAT_HERO.fidelity.entries.filter((entry) => entry.of === 'feat');
+    expect(groups(0)).toContainEqual({
+      open: false,
+      title: `Their ${feats.length} feats, as the simulator plays them`,
+      shared: undefined,
+      rows: feats.map((entry) => entry.text),
+    });
+    expect(row(1)).not.toContain('by the rules');
+    expect(row(1)).not.toContain('as the simulator plays');
+  });
+
+  it('names a feat that the rules took without raising, and speaks of one feat as one', () => {
+    const feats = [{ feat: 'archery', name: 'Archery', level: 4, chosenBy: 'standard' }];
+    const entries = [{ of: 'feat', name: 'alert', grade: 'full', text: 'Alert is played.' }];
+    const hero = { feats, fidelity: { entries } };
+    show({ result: result({}, { members: [member(hero), member()] }) });
+    expect(row(0)).toContain('Level 4, by the rules: Archery');
+    expect(groups(0)[0].title).toBe('Their feat, as the simulator plays it');
+  });
+
+  const incomplete = (text: string) => ({ notes: [{ code: 'role-incomplete', text }] });
+  const none = 'Feats, items and species of the role are not chosen yet.';
+  const some = 'Items and species of the role are not chosen yet.';
+
+  it.each([
+    [[{}, {}], 'Species and magic items are not played yet.'],
+    [
+      [incomplete(none), incomplete(none)],
+      'Species and magic items are not played yet, and feats, items and species of the role are not chosen yet.',
+    ],
+    // Somebody named feats: the sentence about whoever did not is the one that holds.
+    [
+      [incomplete(some), incomplete(none)],
+      'Species and magic items are not played yet, and feats, items and species of the role are not chosen yet.',
+    ],
+    [
+      [incomplete(some), {}],
+      'Species and magic items are not played yet, and items and species of the role are not chosen yet.',
+    ],
+  ])('says once what is missing for the party', (heroNotes, sentence) => {
+    show({ result: result({}, { members: heroNotes.map((hero) => member(hero)) }) });
+    expect(text()).toContain(sentence);
+    expect(text().split('are not played yet')).toHaveLength(2);
   });
 
   it('gives no word of its own for the tier', () => {

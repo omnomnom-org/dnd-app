@@ -10,8 +10,10 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FeatLists } from '../core/party/feat-lists';
-import { Background, Feat, backgroundRaise, featRaise, sentFeats } from '../core/party/party-feats';
+import { FieldError, memberPath } from '../core/party/party-errors';
+import { Background, Feat, MAX_FEATS, backgroundRaise, featRaise } from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
 import { gradeNote } from '../core/party/party-spells';
 import {
@@ -25,7 +27,7 @@ import {
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
 import { FeatDetail } from './feat-detail';
-import { featName, pickName } from './feats-part';
+import { featName, featRow, pickName } from './feats-part';
 import { focusAfterRender } from './focus-after-render';
 import { injectKnow } from './hero-parts';
 import { listed } from './old-result';
@@ -67,7 +69,7 @@ function groupsOf(feats: readonly Feat[], level: number): PickGroup[] {
 @Component({
   selector: 'app-feat-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FeatDetail, LoadError, PickList, Skeleton],
+  imports: [FeatDetail, LoadError, NgTemplateOutlet, PickList, Skeleton],
   templateUrl: './feat-choice.html',
   styleUrl: './feat-choice.scss',
 })
@@ -78,6 +80,8 @@ export class FeatChoice {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly hero = input.required<Hero>();
+  /** Why the last fight was not played, where it is about the background or the feats. */
+  readonly reported = input<readonly FieldError[]>([]);
   readonly changed = output<Partial<Hero>>();
 
   private readonly classSlug = computed(() => this.hero().classSlug);
@@ -128,8 +132,18 @@ export class FeatChoice {
     };
   });
 
-  /** The level whose list is open; another character starts closed. */
-  protected readonly open = linkedSignal<string, number | null>({
+  /** What was reported, by the row it stands at. */
+  protected readonly refused = computed(() => {
+    const rows = new Map<string, string[]>();
+    for (const { field, message } of this.reported()) {
+      const row = featRow(this.hero(), memberPath(field));
+      rows.set(row, [...(rows.get(row) ?? []), message]);
+    }
+    return rows;
+  });
+
+  /** The list that is open: that of a level, or the one to add from. Another character starts closed. */
+  protected readonly open = linkedSignal<string, number | 'add' | null>({
     source: () => `${this.hero().id} ${this.classSlug()}`,
     computation: () => null,
   });
@@ -177,6 +191,20 @@ export class FeatChoice {
           `Level ${pick.level}: ${featName(pick.feat, this.know)}, from level ${pick.level} on`,
       ),
   );
+
+  /** The feats that did not come from the class or the background. */
+  protected readonly others = computed(() =>
+    (this.hero().feats ?? [])
+      .filter((pick) => pick.from === 'other')
+      .map((pick) => ({
+        pick,
+        feat: this.list()?.feats.find((f) => f.slug === pick.feat),
+        value: this.valueOf(pick),
+      })),
+  );
+
+  protected readonly elsewhere = computed(() => groupsOf(this.list()?.feats ?? [], this.level()));
+  protected readonly full = computed(() => (this.hero().feats?.length ?? 0) >= MAX_FEATS);
 
   /** For screen readers: the wait for the list, and its arrival. */
   protected readonly news = computed(() => {
@@ -229,8 +257,24 @@ export class FeatChoice {
     this.changed.emit({ feats: feats.length ? feats : undefined });
   }
 
-  protected toggle(level: number): void {
-    this.open.update((open) => (open === level ? null : level));
+  protected toggle(which: number | 'add'): void {
+    this.open.update((open) => (open === which ? null : which));
+  }
+
+  /** Adds a feat that somebody, or some other rule, gave them. */
+  protected add(slug: string): void {
+    this.open.set(null);
+    // The list goes away, and the button that was tapped with it.
+    focusAfterRender(this.host, `#add-${this.hero().id}`, this.injector);
+    const pick = this.pickOf(slug, { from: 'other' });
+    this.changed.emit({ feats: [...(this.hero().feats ?? []), pick] });
+  }
+
+  protected remove(pick: FeatPick): void {
+    const feats = this.hero().feats!.filter((p) => p !== pick);
+    // The button that was tapped goes away.
+    focusAfterRender(this.host, `#add-${this.hero().id}`, this.injector);
+    this.changed.emit({ feats: feats.length ? feats : undefined });
   }
 
   /** Takes a feat at a level of the class; none leaves it to the rules. */
@@ -241,13 +285,7 @@ export class FeatChoice {
     // The list, and the button that was tapped in it, go away.
     focusAfterRender(this.host, `#level-${this.hero().id}-${level} button`, this.injector);
     if ((before?.feat ?? '') === slug) return;
-    const raise = this.list()!.feats.find((f) => f.slug === slug)?.raise;
-    const pick: FeatPick = {
-      feat: slug,
-      from: 'class',
-      level,
-      ...(raise && { choices: { raise: featRaise(this.hero(), raise) } }),
-    };
+    const pick = this.pickOf(slug, { from: 'class', level });
     const next = !slug
       ? feats.filter((p) => p !== before)
       : before
@@ -278,12 +316,19 @@ export class FeatChoice {
     return feats?.length ? feats : undefined;
   }
 
+  /** A new pick; what it raises stands until somebody says otherwise. */
+  private pickOf(slug: string, at: Pick<FeatPick, 'from' | 'level'>): FeatPick {
+    const raise = this.list()!.feats.find((f) => f.slug === slug)?.raise;
+    return {
+      feat: slug,
+      ...at,
+      ...(raise && { choices: { raise: featRaise(this.hero(), raise) } }),
+    };
+  }
+
   private valueOf(pick: FeatPick): string {
     // Scores from a sheet raise nothing: an improvement goes by its name then.
-    const sent = sentFeats(this.hero()).feats?.find(
-      (p) => p.from === 'class' && p.level === pick.level,
-    );
-    return pickName(pick.feat, sent, this.know);
+    return pickName(pick.feat, this.sheet() ? undefined : pick, this.know);
   }
 
   private noteOf({ abilities, feat }: Background): string {

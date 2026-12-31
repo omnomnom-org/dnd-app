@@ -97,6 +97,9 @@
           @if (row.gear) {
             <p class="hint">{{ row.gear }}</p>
           }
+          @for (line of row.byRules; track line) {
+            <p class="hint">{{ line }}</p>
+          }
           @for (note of row.notes; track $index) {
             <p class="hint">{{ note.text }}</p>
           }
@@ -135,6 +138,19 @@
             }
           } @else if (row.member.notPlayed.length) {
             <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
+          }
+          @if (row.member.feats.length; as count) {
+            <details class="hint member__feats">
+              <summary>
+                {{ count === 1 ? 'Their feat' : 'Their ' + count + ' feats' }}, as the simulator
+                plays {{ count === 1 ? 'it' : 'them' }}
+              </summary>
+              <ul>
+                @for (line of row.member.feats; track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </details>
           }
           @for (limit of row.limits; track $index) {
             <p class="hint">{{ limit }}</p>

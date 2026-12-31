@@ -51,6 +51,46 @@ export function pickName(slug: string, pick: FeatPick | undefined, know: Know): 
   return slug === ASI && raise?.length ? raisePhrase(raise) : featName(slug, know);
 }
 
+/**
+ * The id of the row of the editor that a path of the request belongs to. An error
+ * counts the feats as they were sent.
+ */
+export function featRow(hero: Hero, path: string): string {
+  const { id } = hero;
+  if (path.startsWith('background')) return `background-${id}`;
+  const sent = sentFeats(hero).feats ?? [];
+  const match = /^feats\[(\d+)\]/.exec(path);
+  const pick = match ? sent[Number(match[1])] : undefined;
+  if (!pick) return `feats-${id}`;
+  if (pick.from === 'class') return `level-${id}-${pick.level}`;
+  if (pick.from === 'background') return `background-${id}`;
+  const before = sent.slice(0, sent.indexOf(pick)).filter((other) => other.from === 'other');
+  return `other-${id}-${before.length}`;
+}
+
+/** The picks of one origin, to see whether a change touched them. */
+const picksFrom = (hero: Hero, from: FeatPick['from']) =>
+  (hero.feats ?? []).filter((pick) => pick.from === from);
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The sentence for a change of the feats from elsewhere; empty when it is something else. */
+function otherSaid(before: Hero, after: Hero, know: Know): string {
+  const was = picksFrom(before, 'other');
+  const now = picksFrom(after, 'other');
+  if (now.length === was.length + 1) {
+    return `${featName(now[now.length - 1].feat, know)} is added.`;
+  }
+  const at = was.findIndex((pick, i) => !same(pick, now[i]));
+  if (at < 0) return '';
+  if (now.length === was.length - 1) return `${featName(was[at].feat, know)} is taken away.`;
+  if (now.length !== was.length) return '';
+  const name = featName(now[at].feat, know);
+  return String(now[at].choices?.raise) === String(was[at].choices?.raise)
+    ? `${name} is changed.`
+    : `${name}: ${raisePhrase(now[at].choices?.raise ?? [])}.`;
+}
+
 const classPick = (hero: Hero, level: number) =>
   hero.feats?.find((pick) => pick.from === 'class' && pick.level === level);
 
@@ -80,8 +120,7 @@ export const featsPart: HeroPart = {
   id: 'feats',
   title: 'Background and feats',
   paths: ['background', 'feats'],
-  control: (hero, path) =>
-    path.startsWith('background') ? `background-${hero.id}` : `feats-${hero.id}`,
+  control: featRow,
   line(hero, know) {
     const { background } = hero;
     if (!background && !hero.feats?.length) return { text: 'By the rules', yours: false };
@@ -141,9 +180,14 @@ export const featsPart: HeroPart = {
     apply: () => ({ background: undefined, feats: undefined }),
   },
   said(before, after, know) {
-    const atLevel =
-      after.background?.slug === before.background?.slug && levelSaid(before, after, know);
-    if (atLevel) return atLevel;
+    const unmoved = (from: FeatPick['from']) =>
+      same(picksFrom(before, from), picksFrom(after, from));
+    if (after.background?.slug === before.background?.slug) {
+      const one =
+        (unmoved('other') && levelSaid(before, after, know)) ||
+        (unmoved('class') && otherSaid(before, after, know));
+      if (one) return one;
+    }
     if (!after.background && !after.feats && before.feats?.length) return AGAIN;
     const was = before.background;
     const now = after.background;

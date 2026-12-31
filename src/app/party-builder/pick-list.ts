@@ -46,14 +46,14 @@ export class PickList {
   readonly groups = input.required<PickGroup[]>();
   /** What taking none of them is called, when that is a choice. */
   readonly none = input('');
-  /** The value taken now; empty for none. */
-  readonly chosen = input('');
+  /** The value taken now, empty for none; `null` where each tap adds one more. */
+  readonly chosen = input<string | null>('');
   readonly picked = output<string>();
 
   protected readonly query = signal('');
   protected readonly all = signal(false);
   /** What was taken when the list opened: it stays in sight. */
-  private readonly pinned = linkedSignal<string, string>({
+  private readonly pinned = linkedSignal<string | null, string | null>({
     source: () => this.chosen(),
     computation: (chosen, previous) => previous?.value || chosen,
   });

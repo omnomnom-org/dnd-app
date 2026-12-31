@@ -18,6 +18,7 @@ import { PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
+import { raisePhrase } from './feats-part';
 
 /** What was played, kept beside its result: the form may have changed since. */
 export interface Played {
@@ -116,6 +117,10 @@ export class FightResult {
       line: memberLine(member),
       sheet: sheetLine(member),
       gear: gearLine(heroes[i], member),
+      byRules: member.byRules.map(
+        ({ level, name, raised }) =>
+          `Level ${level}, by the rules: ${raised.length ? raisePhrase(raised) : name}`,
+      ),
       member,
       notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
       spells: member.spells && this.named(member.spells),
@@ -153,12 +158,14 @@ export class FightResult {
 
   /** Said once for the party, not on every character, in one sentence. */
   protected readonly missing = computed(() => {
-    const note = this.result()
-      ?.members.flatMap((member) => member.notes)
-      .find((note) => note.code === 'role-incomplete')?.text;
-    return note
-      ? `The background's feat and magic items are not played yet, and ${note.charAt(0).toLowerCase()}${note.slice(1)}`
-      : 'Feats, species and magic items are not played yet.';
+    const notes = (this.result()?.members ?? [])
+      .flatMap((member) => member.notes)
+      .filter((note) => note.code === 'role-incomplete')
+      .map(({ text }) => text.charAt(0).toLowerCase() + text.slice(1));
+    // The role's sentence with the feats in it speaks for whoever named none.
+    const note = notes.find((text) => text.startsWith('feats')) ?? notes[0];
+    const always = 'Species and magic items are not played yet';
+    return note ? `${always}, and ${note}` : `${always}.`;
   });
 
   /** For screen readers: one short line when something changes. */
