@@ -156,6 +156,15 @@ b {
       position: static;
     }
   }
+  // With text larger still, thirds would break the names, so the places stand below each other.
+  @container sim (max-width: 24rem) {
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    a {
+      min-height: 2.75rem;
+    }
+  }
 }
 // Very large text: the places stand below each other and scroll with the page.
 @container sim (max-width: 17rem) {
