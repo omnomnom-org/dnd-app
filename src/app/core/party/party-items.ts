@@ -159,3 +159,47 @@ export function ownItemField(field: string, sent: Hero, hero: Hero): string {
     return own < 0 ? all : `items[${own}]`;
   });
 }
+
+const MARKS: Record<string, string> = {
+  partial: 'Partly played',
+  'not-played': 'Not played yet',
+  'no-effect': 'No effect in a fight',
+};
+
+/** How far the simulator plays an item, in a few words; empty when it is played in full. */
+export const gradeMark = (grade: string): string =>
+  Object.hasOwn(MARKS, grade) ? MARKS[grade] : '';
+
+const sentence = (words: string) => {
+  const whole = words.endsWith('.') ? words : `${words}.`;
+  return whole.charAt(0).toUpperCase() + whole.slice(1);
+};
+
+/** The list's words about an item or a kind of it, without the name they may begin with. */
+export function saidOf({ name }: Item, text: string): string {
+  const colon = text.indexOf(': ');
+  const named = colon > 0 && name.startsWith(text.slice(0, colon));
+  const said = named ? text.slice(colon + 2) : text;
+  // The mark beside it says that already.
+  return sentence(said.replace(/^not played yet\. /, ''));
+}
+
+/** What a kind says that the item's own words do not: a warning stands there once. */
+export function addedBy(item: Item, text: string): string {
+  const known = saidOf(item, item.text);
+  const sentences = saidOf(item, text).split(/(?<=\.) /);
+  return sentences.filter((one) => !known.includes(one)).join(' ');
+}
+
+const ABILITY = '(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)';
+const CHANGES_SCORE = new RegExp(`: (sets ${ABILITY}\\b|${ABILITY} \\+\\d)`);
+
+/** Whether the list says that an item sets or raises an ability score. */
+export const changesScore = ({ text }: Item): boolean => CHANGES_SCORE.test(text);
+
+/** Whether an item that a fight gets sets or raises a score. */
+export const wornScores = (list: ItemList, picks: readonly ItemPick[]): boolean =>
+  usedItems(list, picks).some((pick) => {
+    const found = findItem(list, pick.item);
+    return !!found && changesScore(found.item);
+  });

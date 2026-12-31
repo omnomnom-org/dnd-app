@@ -27,11 +27,22 @@ export interface PickOption {
   needs?: string;
   /** Why it cannot be chosen, in words. It stays in its place and can be read. */
   barred?: string;
+  /** How far the simulator plays it, in a few words, when it is not played in full. */
+  mark?: string;
+  /** Searched beside the name, where the list searches texts. */
+  text?: string;
+  /** The forms it comes in: taking it opens them, and one of those is taken. */
+  kinds?: PickOption[];
 }
 
 export interface PickGroup {
   title: string;
   options: PickOption[];
+  /**
+   * The group is shut until its button is taken, and not rendered before. What
+   * the button says of its entries: "do nothing in a fight".
+   */
+  fold?: string;
 }
 
 /** A list to take one thing from: what is played first, the rest behind a button. */
@@ -52,10 +63,31 @@ export class PickList {
   readonly none = input('');
   /** The value taken now, empty for none; `null` where each tap adds one more. */
   readonly chosen = input<string | null>('');
+  /** The search looks in the texts of the options too. */
+  readonly inText = input(false);
   readonly picked = output<string>();
 
   protected readonly query = signal('');
   protected readonly all = signal(false);
+  /** The titles of the folded groups that are open. */
+  private readonly unfolded = signal<ReadonlySet<string>>(new Set());
+  /** The option whose kinds are open. */
+  protected readonly expanded = signal('');
+
+  protected readonly find = computed(() => {
+    const noun = this.noun();
+    return this.inText()
+      ? {
+          label: `Search the ${noun}s by name or text`,
+          placeholder: 'Search by name or text…',
+          nothing: `No ${noun} with those words.`,
+        }
+      : {
+          label: `Find a ${noun} by name`,
+          placeholder: 'Search by name…',
+          nothing: `No ${noun} of that name.`,
+        };
+  });
   /** What was taken when the list opened: it stays in sight. */
   private readonly pinned = linkedSignal<string | null, string | null>({
     source: () => this.chosen(),
@@ -69,16 +101,26 @@ export class PickList {
   /** A search shows all it finds. */
   private readonly matched = computed(() => {
     const query = this.query().trim().toLowerCase();
-    return this.groups().map(({ title, options }) => ({
-      title,
-      options: options.filter((option) => option.name.toLowerCase().includes(query)),
+    return this.groups().map((group) => ({
+      ...group,
+      options: group.options.filter((option) => this.matches(option, query)),
     }));
   });
 
   private readonly inSight = (option: PickOption) =>
     !option.behind || option.value === this.pinned() || !!this.query().trim();
 
-  protected readonly shown = computed(() => this.only((option) => this.inSight(option)));
+  private readonly inOrder = computed(() => this.only((option) => this.inSight(option)));
+  /** A search opens what is folded: it shows all it finds. */
+  protected readonly shown = computed(() =>
+    this.inOrder().filter((group) => !group.fold || this.query().trim()),
+  );
+  protected readonly folded = computed(() => {
+    if (this.query().trim()) return [];
+    return this.inOrder()
+      .filter((group) => group.fold)
+      .map((group) => ({ ...group, open: this.unfolded().has(group.title) }));
+  });
   protected readonly rest = computed(() => this.only((option) => !this.inSight(option)));
   protected readonly behind = computed(() =>
     this.rest().reduce((n, group) => n + group.options.length, 0),
@@ -94,17 +136,31 @@ export class PickList {
     const query = this.searched().trim();
     if (!query || query !== this.query().trim()) return '';
     const count = this.matched().reduce((n, group) => n + group.options.length, 0);
-    if (!count) return `No ${this.noun()} of that name.`;
+    if (!count) return this.find().nothing;
     return `${count} ${this.noun()}${count === 1 ? '' : 's'} found.`;
   });
 
-  protected take({ value, barred }: PickOption): void {
-    if (!barred) this.picked.emit(value);
+  protected take({ value, barred, kinds }: PickOption): void {
+    if (kinds) this.expanded.update((open) => (open === value ? '' : value));
+    else if (!barred) this.picked.emit(value);
+  }
+
+  protected unfold(title: string): void {
+    this.unfolded.update((open) => {
+      const next = new Set(open);
+      if (!next.delete(title)) next.add(title);
+      return next;
+    });
+  }
+
+  private matches(option: PickOption, query: string): boolean {
+    const text = this.inText() ? `${option.name} ${option.text ?? ''}` : option.name;
+    return text.toLowerCase().includes(query);
   }
 
   private only(keep: (option: PickOption) => boolean): PickGroup[] {
     return this.matched()
-      .map(({ title, options }) => ({ title, options: options.filter((o) => keep(o)) }))
+      .map((group) => ({ ...group, options: group.options.filter((o) => keep(o)) }))
       .filter((group) => group.options.length > 0);
   }
 }

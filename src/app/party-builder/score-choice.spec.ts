@@ -2,10 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { simulate } from '../../dev/party.fixture';
-import { SimulateRequest } from '../core/party/party.model';
+import { itemList, simulate } from '../../dev/party.fixture';
+import { ITEMS_URL, ItemLists } from '../core/party/item-lists';
+import { Hero, SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { PartyBuilder } from './party-builder';
+import { ScoreChoice } from './score-choice';
 
 describe('ability scores and weapon on the Party Builder', () => {
   let fixture: ComponentFixture<PartyBuilder>;
@@ -778,5 +780,45 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(0, '14');
       expect(numbers()[0].getAttribute('aria-invalid')).toBeNull();
     });
+  });
+});
+
+describe('the scores of a sheet beside magic items', () => {
+  const hero: Hero = {
+    id: 1,
+    name: 'Ash',
+    classSlug: 'fighter',
+    role: 'tank',
+    level: 5,
+    scores: { way: 'sheet', sheet: ['', '', '', '', '', ''] },
+  };
+  const said = (who: Hero) => {
+    const fixture = TestBed.createComponent(ScoreChoice);
+    fixture.componentRef.setInput('hero', who);
+    fixture.detectChanges();
+    const text = fixture.nativeElement.querySelector('.sheet-scores').textContent;
+    return text.replace(/\s+/g, ' ').trim();
+  };
+  const without =
+    'The six scores as they stand on the sheet at level 5, without magic items. Nothing is added to them.';
+  const worn =
+    'Give the scores without worn items. Belts, gauntlets, headbands and amulets are added here; manuals and tomes are already in your scores.';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(ItemLists).want('fighter', 5);
+    TestBed.tick();
+    TestBed.inject(HttpTestingController)
+      .expectOne((r) => r.url === ITEMS_URL)
+      .flush(itemList('fighter', 5));
+  });
+
+  it('says that belts and their like are added only where one of them is picked', () => {
+    expect(said(hero)).toBe(without);
+    expect(said({ ...hero, items: [{ item: 'cloak-of-protection' }] })).toBe(without);
+    expect(said({ ...hero, items: [{ item: 'belt-of-giant-strength-fire' }] })).toBe(worn);
+    expect(said({ ...hero, items: [{ item: 'manual-of-bodily-health' }] })).toBe(worn);
   });
 });

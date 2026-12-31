@@ -63,6 +63,12 @@ ul {
   font-weight: 400;
   color: var(--text-muted);
 }
+.mark {
+  font-weight: 700;
+}
+.kinds {
+  margin: var(--space-1) 0 0 var(--space-4);
+}
 .behind {
   @include party-parts.as-link;
   padding-inline-start: 0;

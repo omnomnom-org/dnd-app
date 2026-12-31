@@ -1,0 +1,168 @@
+import { describe, expect, it } from 'vitest';
+import { itemList } from '../../dev/party.fixture';
+import { findItem, gradeMark, changesScore, saidOf, readItemList } from '../core/party/party-items';
+import { Hero, ItemPick } from '../core/party/party.model';
+import type { Know } from './hero-parts';
+import { barred, freeHand, itemClashes } from './item-faults';
+import { itemsPart } from './items-part';
+
+const list = readItemList(itemList('fighter', 5))!;
+const hero: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
+const carrying = (...slugs: string[]): Hero => ({
+  ...hero,
+  items: slugs.map((item) => ({ item })),
+});
+const know = {
+  items: { listOf: () => list, item: (slug: string) => findItem(list, slug) },
+} as unknown as Know;
+const unloaded = { items: { listOf: () => null, item: () => undefined } } as unknown as Know;
+const item = (slug: string) => findItem(list, slug)!.item;
+const issues = (who: Hero) => itemsPart.issues(who, know).map((i) => [i.text, i.blocks, i.field]);
+
+describe('the row of the magic items', () => {
+  it('offers to choose where there is none, and names the picks, three at most', () => {
+    expect(itemsPart.line(hero, know)).toEqual({ text: 'None', yours: false, act: 'Choose' });
+    expect(itemsPart.line(carrying('armor-2'), know)).toEqual({
+      text: 'Armor +2',
+      yours: true,
+      short: 'Armor +2',
+    });
+    const four = carrying('armor-2', 'cloak-of-protection', 'elven-chain', 'bag-of-holding');
+    expect(itemsPart.line(four, know)).toEqual({
+      text: 'Armor +2, Cloak of Protection, Elven Chain and 1 more',
+      yours: true,
+      short: '4 magic items',
+    });
+  });
+
+  it('names an item by its slug until a list is there, and finds no fault', () => {
+    expect(itemsPart.line(carrying('cloak-of-protection'), unloaded).text).toBe(
+      'Cloak of Protection',
+    );
+    expect(itemsPart.issues(carrying('cloak-of-protection'), unloaded)).toEqual([]);
+  });
+
+  it('counts the picks that the simulator does not play', () => {
+    const picked = carrying('boots-of-speed', 'cloak-of-protection');
+    expect(itemsPart.notPlayed!(picked, know)).toEqual({ n: 1, of: 2 });
+  });
+
+  it('holds the fight for more attunement than they have, and for two in one place', () => {
+    const four = carrying(
+      'cloak-of-protection',
+      'ring-of-protection',
+      'amulet-of-health',
+      'stone-of-good-luck',
+    );
+    expect(issues(four)).toEqual([
+      ['4 items need attunement, and they can attune to 3.', true, 'items-1'],
+    ]);
+    expect(issues(carrying('cloak-of-protection', 'cloak-of-displacement'))).toEqual([
+      [
+        'They already wear a cloak: Cloak of Protection. Take Cloak of Displacement off.',
+        true,
+        'item-1-1',
+      ],
+    ]);
+    expect(issues(carrying('bag-of-holding', 'bag-of-holding'))).toEqual([
+      ['Bag of Holding is picked twice. Take one off.', true, 'item-1-1'],
+    ]);
+  });
+
+  it('only says of what is not used that it is not, and of what is unknown that it stops', () => {
+    expect(issues(carrying('holy-avenger'))).toEqual([
+      ['Holy Avenger is not used: only a Paladin can attune to a Holy Avenger.', false, 'item-1-0'],
+    ]);
+    expect(issues(carrying('wand-of-nothing'))).toEqual([
+      ['Wand of Nothing is not a magic item the simulator knows.', true, 'item-1-0'],
+    ]);
+  });
+
+  it('leads a refusal to the row of its item, and the rest to the items', () => {
+    expect(itemsPart.control!(carrying('armor-1'), 'items[0].choices.base')).toBe('item-1-0');
+    expect(itemsPart.control!(carrying('armor-1'), 'items')).toBe('items-1');
+  });
+
+  it('says each change in words, and takes all off', () => {
+    const one = carrying('armor-1');
+    const two = carrying('armor-1', 'ring-of-protection');
+    expect(itemsPart.said(hero, one, know)).toBe('Armor +1 is added.');
+    expect(itemsPart.said(two, { ...hero, items: [two.items![0]] }, know)).toBe(
+      'Ring of Protection is taken off.',
+    );
+    expect(itemsPart.said(one, hero, know)).toBe('Armor +1 is taken off.');
+    expect(itemsPart.said(two, hero, know)).toBe('All magic items are taken off.');
+    expect(itemsPart.said(one, carrying('armor-2'), know)).toBe('Armor +1 is changed.');
+    expect(itemsPart.back!.apply(two)).toEqual({ items: undefined });
+  });
+});
+
+describe('what cannot be had together', () => {
+  const picks = (...list: ItemPick[]) => list;
+
+  it('takes a weapon to the hand that is free, and none when both hold one', () => {
+    const main = { item: 'weapon-1' };
+    const second: ItemPick = { item: 'weapon-1', choices: { on: 'second' } };
+    expect(freeHand(list, [], item('weapon'))).toBe('main');
+    expect(freeHand(list, picks(main), item('weapon'))).toBe('second');
+    expect(freeHand(list, picks(main, second), item('weapon'))).toBeNull();
+    expect(itemClashes(list, picks(main, second)).size).toBe(0);
+    expect([...itemClashes(list, picks(main, main))]).toEqual([
+      [1, 'They already hold a magic weapon: Weapon +1'],
+    ]);
+    expect(barred(list, picks(main, second), item('weapon'))).toBe(
+      'They already hold a magic weapon: Weapon +1 and Weapon +1',
+    );
+  });
+
+  it('gives no place to a weapon that is not played, and one to each other thing', () => {
+    expect(barred(list, picks({ item: 'weapon-1' }), item('flame-tongue'))).toBe('');
+    expect(barred(list, picks({ item: 'flame-tongue' }), item('weapon'))).toBe('');
+    expect(barred(list, picks({ item: 'animated-shield' }), item('shield'))).toBe(
+      'They already carry a shield: Animated Shield',
+    );
+    expect(barred(list, picks({ item: 'armor-1' }), item('elven-chain'))).toBe(
+      'They already wear armor: Armor +1',
+    );
+  });
+
+  it('counts no attunement for what is not used', () => {
+    const three = picks(
+      { item: 'holy-avenger' },
+      { item: 'ring-of-protection' },
+      { item: 'amulet-of-health' },
+    );
+    expect(barred(list, three, item('cloak-of-protection'))).toBe('');
+  });
+});
+
+describe('the words of the list', () => {
+  it('stand without the name, and mark how far an item is played', () => {
+    expect(saidOf(item('stone-of-good-luck'), item('stone-of-good-luck').text)).toBe(
+      '+1 to saving throws, Initiative and to breaking free from a grip.',
+    );
+    expect(saidOf(item('boots-of-speed'), item('boots-of-speed').text)).toBe(
+      'The movement it gives is not played.',
+    );
+    expect(saidOf(item('bracers-of-defense'), item('bracers-of-defense').text)).toBe(
+      'Bracers of Defense changes nothing for them: they wear armor.',
+    );
+    expect(['full', 'partial', 'not-played', 'no-effect'].map(gradeMark)).toEqual([
+      '',
+      'Partly played',
+      'Not played yet',
+      'No effect in a fight',
+    ]);
+  });
+
+  it('say which items set or raise a score', () => {
+    const raising = list.items.filter(changesScore).map((i) => i.slug);
+    expect(raising).toEqual([
+      'amulet-of-health',
+      'belt-of-giant-strength',
+      'gauntlets-of-ogre-power',
+      'headband-of-intellect',
+      'manual-of-bodily-health',
+    ]);
+  });
+});

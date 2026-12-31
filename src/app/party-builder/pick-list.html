@@ -1,6 +1,6 @@
 <div class="list" role="group" [attr.aria-label]="label()">
   @if (long()) {
-    <app-search-box [label]="'Find a ' + noun() + ' by name'" [(value)]="query" />
+    <app-search-box [label]="find().label" [placeholder]="find().placeholder" [(value)]="query" />
   }
   <p class="visually-hidden" role="status">{{ found() }}</p>
 
@@ -11,6 +11,20 @@
   }
   @for (group of shown(); track group.title) {
     <ng-container *ngTemplateOutlet="part; context: { $implicit: group }" />
+  }
+  @for (group of folded(); track group.title) {
+    <button
+      type="button"
+      class="btn btn--ghost behind fold"
+      [attr.aria-expanded]="group.open"
+      (click)="unfold(group.title)"
+    >
+      {{ group.open ? 'Hide' : 'Show' }} the {{ group.options.length }} {{ noun()
+      }}{{ group.options.length === 1 ? '' : 's' }} that {{ group.fold }}
+    </button>
+    @if (group.open) {
+      <ng-container *ngTemplateOutlet="part; context: { $implicit: group }" />
+    }
   }
 
   @if (behind()) {
@@ -31,7 +45,7 @@
   }
 
   @if (query().trim() && !shown().length) {
-    <p class="hint">No {{ noun() }} of that name.</p>
+    <p class="hint">{{ find().nothing }}</p>
   }
 </div>
 
@@ -40,30 +54,43 @@
   <ul>
     @for (option of group.options; track option.value) {
       <li>
-        <button
-          type="button"
-          class="pick"
-          [attr.data-value]="option.value"
-          [attr.aria-pressed]="chosen() === null ? null : option.value === chosen()"
-          [attr.aria-disabled]="option.barred ? true : null"
-          (click)="take(option)"
-        >
-          <span>{{ option.name }}</span>
-          @if (option.barred) {
-            <span class="note barred"
-              ><span class="visually-hidden">, </span>{{ option.barred }}</span
-            >
-          }
-          @if (option.needs) {
-            <span class="note needs"
-              ><span class="visually-hidden">, </span>Needs {{ option.needs }}</span
-            >
-          }
-          @if (option.note) {
-            <span class="note"><span class="visually-hidden">, </span>{{ option.note }}</span>
-          }
-        </button>
+        <ng-container *ngTemplateOutlet="row; context: { $implicit: option }" />
+        @if (option.kinds && expanded() === option.value) {
+          <ul class="kinds" [attr.aria-label]="option.name">
+            @for (kind of option.kinds; track kind.value) {
+              <li><ng-container *ngTemplateOutlet="row; context: { $implicit: kind }" /></li>
+            }
+          </ul>
+        }
       </li>
     }
   </ul>
+</ng-template>
+
+<ng-template #row let-option>
+  <button
+    type="button"
+    class="pick"
+    [attr.data-value]="option.value"
+    [attr.aria-pressed]="chosen() === null ? null : option.value === chosen()"
+    [attr.aria-expanded]="option.kinds ? expanded() === option.value : null"
+    [attr.aria-disabled]="option.barred && !option.kinds ? true : null"
+    (click)="take(option)"
+  >
+    <span>{{ option.name }}</span>
+    @if (option.barred) {
+      <span class="note barred"><span class="visually-hidden">, </span>{{ option.barred }}</span>
+    }
+    @if (option.needs) {
+      <span class="note needs"
+        ><span class="visually-hidden">, </span>Needs {{ option.needs }}</span
+      >
+    }
+    @if (option.mark) {
+      <span class="note mark"><span class="visually-hidden">, </span>{{ option.mark }}</span>
+    }
+    @if (option.note) {
+      <span class="note"><span class="visually-hidden">, </span>{{ option.note }}</span>
+    }
+  </button>
 </ng-template>

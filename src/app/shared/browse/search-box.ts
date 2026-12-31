@@ -10,7 +10,7 @@ import { Icon } from '../icon/icon';
     <input
       #searchInput
       type="search"
-      placeholder="Search by name…"
+      [placeholder]="placeholder()"
       [attr.aria-label]="label()"
       [value]="value()"
       (input)="value.set(searchInput.value)"
@@ -49,4 +49,5 @@ import { Icon } from '../icon/icon';
 export class SearchBox {
   readonly value = model.required<string>();
   readonly label = input.required<string>();
+  readonly placeholder = input('Search by name…');
 }

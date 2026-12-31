@@ -16,9 +16,10 @@ import {
 } from '../core/party/party.model';
 import { SpellLists } from '../core/party/spell-lists';
 import { featsPart } from './feats-part';
+import { itemsPart } from './items-part';
 import { called } from './old-result';
 
-export type PartId = 'basics' | 'feats' | 'scores' | 'weapon' | 'spells';
+export type PartId = 'basics' | 'feats' | 'scores' | 'weapon' | 'spells' | 'items';
 
 /** `blocks`: the fight cannot be played with it. */
 export interface Issue {
@@ -67,8 +68,11 @@ export interface HeroPart {
   control?(hero: Hero, path: string): string | undefined;
   /** Absent: every character has it. */
   shown?(hero: Hero): boolean;
-  /** `yours`: somebody chose it. `short` names the choice in a few words. */
-  line(hero: Hero, know: Know): { text: string; yours: boolean; short?: string };
+  /**
+   * `yours`: somebody chose it. `short` names the choice in a few words. `act` is
+   * the word of the row where it is not "Change".
+   */
+  line(hero: Hero, know: Know): { text: string; yours: boolean; short?: string; act?: string };
   issues(hero: Hero, know: Know): Issue[];
   notPlayed?(hero: Hero, know: Know): { n: number; of: number };
   /** The way back to what the rules and the role choose. */
@@ -278,7 +282,7 @@ const spells: HeroPart = {
 };
 
 /** The order in which a card shows them and the editor goes through them. */
-export const PARTS: readonly HeroPart[] = [basics, featsPart, scores, weapon, spells];
+export const PARTS: readonly HeroPart[] = [basics, featsPart, scores, weapon, spells, itemsPart];
 
 export const HERO_PARTS = new InjectionToken<readonly HeroPart[]>('HERO_PARTS', {
   providedIn: 'root',

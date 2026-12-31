@@ -19,6 +19,7 @@ import { FieldError } from '../core/party/party-errors';
 import { Hero, classOf } from '../core/party/party.model';
 import { Icon } from '../shared/icon/icon';
 import { FeatChoice } from './feat-choice';
+import { ItemChoice } from './item-choice';
 import { focusAfterRender } from './focus-after-render';
 import { HeroBasics } from './hero-basics';
 import { HERO_PARTS, HeroPart, PartId, injectKnow, partsOf } from './hero-parts';
@@ -34,7 +35,7 @@ import { WeaponChoice } from './weapon-choice';
 @Component({
   selector: 'app-hero-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, FeatChoice, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
+  imports: [Icon, FeatChoice, HeroBasics, ItemChoice, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
   // For the tap beside the sheet. The keyboard's way out is Escape, the dialog's (cancel).

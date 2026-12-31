@@ -1,0 +1,323 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { itemList } from '../../dev/party.fixture';
+import { ITEMS_URL } from '../core/party/item-lists';
+import { MAX_ITEMS } from '../core/party/party-items';
+import { Hero, ItemPick } from '../core/party/party.model';
+import { PartId } from './hero-parts';
+import { ItemChoice } from './item-choice';
+
+const fighter: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
+const wizard: Hero = { ...fighter, classSlug: 'wizard', role: 'controller' };
+const carrying = (...items: (string | ItemPick)[]): Hero => ({
+  ...fighter,
+  items: items.map((item) => (typeof item === 'string' ? { item } : item)),
+});
+
+describe('choosing magic items', () => {
+  let fixture: ComponentFixture<ItemChoice>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+  let hero: Hero;
+  let changes: Partial<Hero>[];
+  let wanted: PartId[];
+
+  const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const all = (selector: string) => [...page.querySelectorAll<HTMLElement>(selector)];
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    page.querySelector<T>(selector)!;
+  const click = (selector: string) => {
+    find(selector).click();
+    fixture.detectChanges();
+  };
+  const option = (value: string) => `.pick[data-value="${value}"]`;
+  const names = () => all('.pick > span:first-child').map(clean);
+  const rows = () => all('.item__name').map(clean);
+  const choose = (selector: string, value: string) => {
+    const select = find<HTMLSelectElement>(selector);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const type = (text: string) => {
+    const box = find<HTMLInputElement>('app-search-box input');
+    box.value = text;
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  // What the page does with each change.
+  const set = (next: Hero) => {
+    hero = next;
+    fixture.componentRef.setInput('hero', next);
+    fixture.detectChanges();
+  };
+  const serve = () => {
+    for (const request of http.match((r) => r.url === ITEMS_URL)) {
+      const { params } = request.request;
+      request.flush(itemList(params.get('class')!, Number(params.get('level'))));
+    }
+    fixture.detectChanges();
+  };
+  const show = (who: Hero) => {
+    fixture = TestBed.createComponent(ItemChoice);
+    page = fixture.nativeElement;
+    changes = [];
+    wanted = [];
+    fixture.componentInstance.changed.subscribe((change) => {
+      changes.push(change);
+      set({ ...hero, ...change });
+    });
+    fixture.componentInstance.partWanted.subscribe((part) => wanted.push(part));
+    set(who);
+  };
+  const open = (who: Hero = fighter) => {
+    show(who);
+    serve();
+    click('.add');
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('asks for the list, says how many are attuned, and keeps the choice closed', () => {
+    show(fighter);
+    expect(page.querySelector('app-skeleton')).toBeTruthy();
+    expect(clean(find('.items__news'))).toBe('Looking for magic items.');
+    serve();
+    expect(clean(find('.items__news'))).toBe('21 items to choose from.');
+    expect(find('.attuned').getAttribute('role')).toBe('status');
+    expect(clean(find('.attuned'))).toBe('0 of 3 attuned');
+    expect(find('.add').getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    expect(page.querySelector('.easier')).toBeNull();
+  });
+
+  it('says when the list did not load, and asks again', () => {
+    show(fighter);
+    http.expectOne((r) => r.url === ITEMS_URL).error(new ProgressEvent('offline'));
+    fixture.detectChanges();
+    expect(clean(find('app-load-error'))).toContain('The list of magic items did not load');
+    click('app-load-error button');
+    serve();
+    expect(clean(find('.attuned'))).toBe('0 of 3 attuned');
+  });
+
+  it('shows what is played, and renders the other two groups when they are opened', () => {
+    open();
+    expect(all('app-pick-list h4').map(clean)).toEqual(['Played']);
+    expect(names()).toContain('Cloak of Protection');
+    expect(names()).not.toContain('Bag of Holding');
+    expect(names()).not.toContain('Boots of Speed');
+    const [nothing, later] = all('app-pick-list .behind');
+    expect(clean(nothing)).toBe('Show the 2 items that do nothing in a fight');
+    expect(clean(later)).toBe('Show the 6 items the simulator does not play yet');
+    expect(nothing.getAttribute('aria-expanded')).toBe('false');
+    nothing.click();
+    fixture.detectChanges();
+    expect(names()).toContain('Bag of Holding');
+    expect(clean(all('app-pick-list .behind')[0])).toBe(
+      'Hide the 2 items that do nothing in a fight',
+    );
+    all('app-pick-list .behind')[1].click();
+    fixture.detectChanges();
+    expect(names()).toContain('Boots of Speed');
+    expect(clean(find(option('boots-of-speed')))).toContain('Not played yet. Needs attunement');
+    all('app-pick-list .behind')[0].click();
+    fixture.detectChanges();
+    expect(names()).not.toContain('Bag of Holding');
+  });
+
+  it('searches names and texts in every group, and says how many it found', async () => {
+    open();
+    type('saving throws');
+    await new Promise((done) => setTimeout(done, 700));
+    fixture.detectChanges();
+    expect(names()).toEqual([
+      'Cloak of Protection',
+      'Ring of Protection',
+      'Stone of Good Luck (Luckstone)',
+    ]);
+    expect(clean(find('app-pick-list [role="status"]'))).toBe('3 items found.');
+    type('nothing in a fight');
+    expect(names()).toEqual(['Bag of Holding']);
+    // A kind is searched with its item.
+    type('storm giant');
+    expect(names()).toEqual(['Belt of Giant Strength']);
+    type('zzz');
+    expect(clean(find('app-pick-list p.hint'))).toBe('No item with those words.');
+  });
+
+  it('opens the kinds of an item with their rarity, and adds the one taken', () => {
+    open();
+    const armor = find(option('armor'));
+    expect(armor.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector(option('armor-1'))).toBeNull();
+    armor.click();
+    fixture.detectChanges();
+    expect(find(option('armor')).getAttribute('aria-expanded')).toBe('true');
+    expect(clean(find(`${option('armor-2')} > span:first-child`))).toBe('+2, very rare');
+    click(option('armor-2'));
+    expect(changes).toEqual([{ items: [{ item: 'armor-2' }] }]);
+    expect(rows()).toEqual(['Armor +2']);
+    expect(clean(find('.item__text'))).toBe('+2 to Armor Class.');
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    expect(clean(find('.easier'))).toBe(
+      'The ready-made fights are made for heroes without magic items. With items they are easier.',
+    );
+    choose('.item select', 'armor-3');
+    expect(hero.items).toEqual([{ item: 'armor-3' }]);
+  });
+
+  it('says what a belt costs a wizard before the pick and beside it', () => {
+    const warning = 'which often costs the party fights.';
+    open(wizard);
+    expect(clean(find(option('belt-of-giant-strength')))).toContain('Partly played');
+    expect(clean(find(option('belt-of-giant-strength')))).toContain(warning);
+    click(option('belt-of-giant-strength'));
+    // The warning stands on the item, and not on each of its kinds again.
+    expect(clean(find(option('belt-of-giant-strength-hill')))).not.toContain(warning);
+    expect(clean(find(option('belt-of-giant-strength-hill')))).toContain('Strength 21.');
+    click(option('belt-of-giant-strength-hill'));
+    expect(clean(find('.item__mark'))).toBe('Partly played');
+    expect(clean(find('.item__text'))).toContain(warning);
+  });
+
+  it('counts attunement, and offers no fourth item to attune to', () => {
+    open(carrying('cloak-of-protection', 'ring-of-protection', 'amulet-of-health'));
+    expect(clean(find('.attuned'))).toBe('3 of 3 attuned');
+    const stone = find(option('stone-of-good-luck'));
+    expect(stone.getAttribute('aria-disabled')).toBe('true');
+    expect(clean(stone)).toContain('3 of 3 attuned');
+    stone.click();
+    expect(changes).toEqual([]);
+    // What needs none is still to be had.
+    expect(find(option('manual-of-bodily-health')).getAttribute('aria-disabled')).toBeNull();
+    click('.item__remove');
+    expect(clean(find('.attuned'))).toBe('2 of 3 attuned');
+    expect(rows()).toEqual(['Ring of Protection', 'Amulet of Health']);
+  });
+
+  it('bars a second item in the same place, the same one twice, and what they cannot use', () => {
+    open(carrying('cloak-of-protection', 'ring-of-protection'));
+    all('app-pick-list .behind')[1].click();
+    fixture.detectChanges();
+    const why = (value: string) => clean(find(`${option(value)} .barred`));
+    expect(why('cloak-of-displacement')).toBe(', They already wear a cloak: Cloak of Protection');
+    expect(why('ring-of-protection')).toBe(', already taken');
+    expect(why('holy-avenger')).toBe(', only a Paladin can attune to a Holy Avenger');
+  });
+
+  it('takes a second magic weapon to the free hand, and offers no third', () => {
+    open(carrying('weapon-1'));
+    click(option('weapon'));
+    click(option('weapon-1'));
+    expect(hero.items).toEqual([
+      { item: 'weapon-1' },
+      { item: 'weapon-1', choices: { on: 'second' } },
+    ]);
+    expect(all('.item select.hand').map((s) => (s as HTMLSelectElement).value)).toEqual([
+      'main',
+      'second',
+    ]);
+    expect(clean(find('.learns'))).toBe('A monster learns of a magic weapon when it is hit by it.');
+    click('.add');
+    expect(clean(find(`${option('weapon')} .barred`))).toContain(
+      'They already hold a magic weapon: Weapon +1',
+    );
+  });
+
+  it('asks which weapon, and says when the second one may not do', () => {
+    show(carrying('weapon-1'));
+    serve();
+    expect(all('.item select.hand option').map(clean)).toEqual([
+      'Main weapon',
+      'The one they carry beside it',
+    ]);
+    expect(page.querySelector('.hands')).toBeNull();
+    choose('select.hand', 'second');
+    expect(hero.items).toEqual([{ item: 'weapon-1', choices: { on: 'second' } }]);
+    expect(clean(find('.hands'))).toContain('The fight is refused if they carry no second weapon');
+    click('.to-weapon');
+    expect(wanted).toEqual(['weapon']);
+    choose('select.hand', 'main');
+    expect(hero.items).toEqual([{ item: 'weapon-1' }]);
+  });
+
+  it('says that a shield needs a hand, with a way to the weapon', () => {
+    show({ ...carrying('shield-1'), weapon: 'Greatsword' });
+    serve();
+    expect(clean(find('.hands'))).toBe(
+      'A shield needs a hand free. With a weapon that takes both hands the fight is refused.',
+    );
+    expect(clean(find('.to-weapon'))).toBe('Change the weapon');
+    click('.to-weapon');
+    expect(wanted).toEqual(['weapon']);
+    set(carrying('shield-1'));
+    expect(clean(find('.to-weapon'))).toBe('Choose the weapon');
+  });
+
+  it('asks what armor Elven Chain is, and leaves it to the rules first', () => {
+    show(carrying('elven-chain'));
+    serve();
+    expect(all('select.base option').map(clean)).toEqual([
+      'By the rules',
+      'Chain Shirt',
+      'Chain Mail',
+    ]);
+    choose('select.base', 'Chain Mail');
+    expect(hero.items).toEqual([{ item: 'elven-chain', choices: { base: 'Chain Mail' } }]);
+    choose('select.base', '');
+    expect(hero.items).toEqual([{ item: 'elven-chain' }]);
+  });
+
+  it('keeps the items of another class and names those that no longer fit', () => {
+    show(carrying('armor-1', 'ring-of-protection'));
+    serve();
+    expect(page.querySelector('.item__unused')).toBeNull();
+    set({ ...hero, classSlug: 'wizard' });
+    serve();
+    expect(rows()).toEqual(['Armor +1', 'Ring of Protection']);
+    expect(clean(find('.item__unused'))).toBe(
+      'Not used: a wizard wears no armor here, so Armor has nothing to sit on.',
+    );
+    // What is not used takes no attunement and no place.
+    expect(clean(find('.attuned'))).toBe('1 of 3 attuned');
+  });
+
+  it('keeps an item it does not know by its name, to be taken off', () => {
+    show(carrying('wand-of-nothing'));
+    serve();
+    expect(rows()).toEqual(['Wand of Nothing']);
+    expect(clean(find('.faults'))).toBe('Wand of Nothing is not a magic item the simulator knows.');
+    click('.item__remove');
+    expect(changes).toEqual([{ items: undefined }]);
+  });
+
+  it('shows what was refused at the item, once', () => {
+    show(carrying('cloak-of-protection', 'ring-of-protection'));
+    serve();
+    fixture.componentRef.setInput('reported', [
+      { field: 'party[0].items[1].item', message: 'the ring has no place' },
+      { field: 'party[0].items', message: 'too much at once' },
+    ]);
+    fixture.detectChanges();
+    expect(clean(find('#item-1-1 .faults'))).toBe('the ring has no place');
+    expect(find('#item-1-1').getAttribute('aria-describedby')).toBe('item-1-1-faults');
+    expect(page.querySelector('#item-1-0 .faults')).toBeNull();
+    expect(clean(find('#items-1-faults'))).toBe('too much at once');
+  });
+
+  it('offers no more than the request takes', () => {
+    show(carrying(...Array.from({ length: MAX_ITEMS }, () => 'bag-of-holding')));
+    serve();
+    expect(page.querySelector('.add')).toBeNull();
+    expect(all('.items > p.hint').map(clean)).toContain(`At most ${MAX_ITEMS} items can be named.`);
+  });
+});
