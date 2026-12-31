@@ -74,7 +74,8 @@ export function moveHero(heroes: readonly Hero[], hero: Hero, by: -1 | 1): Hero[
   const from = heroes.findIndex((h) => h.id === hero.id);
   const to = from + by;
   const moved = [...heroes];
-  if (from < 0 || to < 0 || to >= heroes.length) return moved;
-  [moved[from], moved[to]] = [moved[to], moved[from]];
+  if (from >= 0 && to >= 0 && to < heroes.length) {
+    [moved[from], moved[to]] = [moved[to], moved[from]];
+  }
   return moved;
 }

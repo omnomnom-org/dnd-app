@@ -140,7 +140,7 @@ describe('HeroCard', () => {
   it('reads no spell list for somebody who picked nothing', () => {
     show('open', true);
     show('hero', { ...hero, classSlug: 'wizard', role: 'controller' });
-    TestBed.inject(HttpTestingController).verify();
+    expect(TestBed.inject(HttpTestingController).match(() => true)).toEqual([]);
   });
 
   it('has no numbers until a fight gave them, and then eight of them', () => {
