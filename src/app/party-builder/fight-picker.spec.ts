@@ -168,7 +168,7 @@ describe('FightPicker', () => {
 
   it('says what a rating means, and for a group what it is worth', () => {
     const book =
-      'By the book, one monster whose Challenge Rating equals the party’s level is a Low fight for four characters.';
+      'By the book, one monster whose Challenge Rating equals the party’s level is worth about as much XP as a Low fight for four characters.';
     const together = 'The group together is worth as much XP as one monster of this rating.';
     show();
     expect(text()).not.toContain(book);
