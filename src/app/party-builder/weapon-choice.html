@@ -1,0 +1,24 @@
+<p class="hint dropped" role="status">{{ dropped() }}</p>
+@if (weapons(); as usable) {
+  <div class="weapon">
+    <label class="weapon__label" [for]="'weapon-' + hero().id">Weapon</label>
+    <select
+      #weapon
+      class="field"
+      [id]="'weapon-' + hero().id"
+      [attr.aria-describedby]="hint() ? 'weapon-hint-' + hero().id : null"
+      (change)="choose(weapon.value)"
+    >
+      <option value="" [selected]="!hero().weapon">By the role</option>
+      @for (name of usable; track name) {
+        <option [value]="name" [selected]="name === hero().weapon">{{ name }}</option>
+      }
+    </select>
+    @if (hint()) {
+      <p class="hint" [id]="'weapon-hint-' + hero().id">
+        The role picks this without looking at the scores. If another weapon suits them better,
+        choose it.
+      </p>
+    }
+  </div>
+}

@@ -18,6 +18,7 @@ import {
 } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
+import { abilityAt } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -183,10 +184,11 @@ export class PartyBuilder {
     if (level !== this.level()) this.setLevel(level);
   }
 
+  // What an error points at is named where its message does not: a spell or an ability.
   private errorText(error: FieldError, sent: Hero): string {
     const slug = spellAt(error.field, sent.spells);
     const spell = slug && (this.spells.spell(slug)?.name ?? slug);
-    return memberErrorText(error, sent.name.trim(), spell);
+    return memberErrorText(error, sent.name.trim(), spell ?? abilityAt(error.field));
   }
 
   protected play(): void {

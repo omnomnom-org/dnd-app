@@ -3,6 +3,7 @@
 // gap on the page and never break it.
 
 import { gradeNote } from './party-spells';
+import { ScoreWay } from './party.model';
 
 export interface Note {
   code: string;
@@ -21,6 +22,8 @@ export interface MemberResult {
   ac: number | null;
   /** What the simulator chose, grouped by where it came from. */
   filled: { from: string; items: string[] }[];
+  /** What the person chose, as it was played; '' where they chose nothing. */
+  given: { scores: string; weapon: string };
   notes: Note[];
   /** What is not, or only partly, played for this character, spells apart. */
   notPlayed: string[];
@@ -126,6 +129,13 @@ function filledOf(hero: Json): MemberResult['filled'] {
   return [...groups].map(([source, items]) => ({ from: source, items }));
 }
 
+function givenOf(hero: Json): MemberResult['given'] {
+  const from = obj(hero['from']);
+  const text = (field: 'abilityScores' | 'weaponName') =>
+    from[field] === 'user' ? gearText(field, hero) : '';
+  return { scores: text('abilityScores'), weapon: text('weaponName') };
+}
+
 // The contract does not fix where `fidelity` stands, so both places are read.
 // Its `tier` is not read: the page gives no grade of its own.
 const fidelityOf = (member: Json, hero: Json) => obj(hero['fidelity'] ?? member['fidelity']);
@@ -169,6 +179,15 @@ export function sentence(text: string): string {
   return !started || /[.!?]$/.test(started) ? started : `${started}.`;
 }
 
+// Several scores above 20 bring the same sentence several times; it is said once.
+function notesOf(hero: Json): Note[] {
+  const notes = arr(hero['notes'])
+    .map(obj)
+    .map((note) => ({ code: str(note['code']), text: sentence(str(note['text'])) }))
+    .filter((note) => note.text);
+  return notes.filter((note, i) => notes.findIndex((other) => other.text === note.text) === i);
+}
+
 function memberOf(value: unknown): MemberResult {
   const member = obj(value);
   const hero = obj(member['hero']);
@@ -184,10 +203,8 @@ function memberOf(value: unknown): MemberResult {
     maxHp: num(hero['maxHp']),
     ac: num(hero['ac']),
     filled: filledOf(hero),
-    notes: arr(hero['notes'])
-      .map(obj)
-      .map((note) => ({ code: str(note['code']), text: sentence(str(note['text'])) }))
-      .filter((note) => note.text),
+    given: givenOf(hero),
+    notes: notesOf(hero),
     notPlayed: notPlayedOf(entries, !!summary),
     summary,
     spells: spellsOf(entries, hero),
@@ -313,6 +330,19 @@ const SOURCES: Record<string, string> = {
   role: 'By role',
   standard: 'Class standard',
 };
+
+// How the scores that came back are introduced: only those of the sheet are unchanged.
+const GIVEN_SCORES: Partial<Record<ScoreWay, string>> = {
+  array: 'Your order of the standard array, with what the rules add',
+  sheet: 'As you gave them',
+};
+
+export function givenLines({ scores, weapon }: MemberResult['given'], way: ScoreWay): string[] {
+  return [
+    scores ? `${GIVEN_SCORES[way] ?? 'As you gave them'}: ${scores}.` : '',
+    weapon ? `Your choice of weapon: ${weapon}.` : '',
+  ].filter(Boolean);
+}
 
 export function filledLine(group: MemberResult['filled'][number]): string {
   return `${SOURCES[group.from] ?? 'Filled in'}: ${group.items.join(', ')}.`;

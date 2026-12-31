@@ -334,7 +334,7 @@ describe('PartyBuilder', () => {
     tap('Cancel');
     http.expectOne(SIMULATE_URL);
     expect(document.activeElement).toBe(heading());
-    expect(select('[role="status"]')!.textContent).toBe('Cancelled.');
+    expect(select('app-fight-result [role="status"]')!.textContent).toBe('Cancelled.');
 
     play();
     answer();

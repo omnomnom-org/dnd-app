@@ -19,6 +19,7 @@ const member: MemberResult = {
   maxHp: null,
   ac: null,
   filled: [],
+  given: { scores: '', weapon: '' },
   notes: [],
   notPlayed: [],
   summary: '',
@@ -202,6 +203,17 @@ describe('readAnswer', () => {
     const notes = [{ code: 'role-incomplete', text: 'feats are not chosen yet' }];
     const hero = readAnswer({ ...answer, members: [{ hero: { notes } }] })!.members[0];
     expect(hero.notes[0].text).toBe('Feats are not chosen yet.');
+  });
+
+  it('says a note once that comes for several scores', () => {
+    const note = { code: 'score-above-20', text: 'a score of 30 is above 20' };
+    const other = { code: 'role-incomplete', text: 'Feats are not chosen yet.' };
+    const members = [{ hero: { notes: [note, other, note, note] } }];
+    const [hero] = readAnswer({ ...answer, members })!.members;
+    expect(hero.notes.map((one) => one.text)).toEqual([
+      'A score of 30 is above 20.',
+      'Feats are not chosen yet.',
+    ]);
   });
 
   it('reads the size of the fight', () => {

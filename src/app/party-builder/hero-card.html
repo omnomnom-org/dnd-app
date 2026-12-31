@@ -50,6 +50,9 @@
       </select>
     </label>
 
+    <app-score-choice [hero]="hero()" (changed)="changed.emit($event)" />
+    <app-weapon-choice [hero]="hero()" (changed)="changed.emit($event)" />
+
     <app-spell-choice [hero]="hero()" (changed)="changed.emit($event)" />
 
     <div class="hero__actions">

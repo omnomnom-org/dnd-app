@@ -12,12 +12,14 @@ import {
   wholeIn,
 } from '../core/party/party.model';
 import { Icon } from '../shared/icon/icon';
+import { ScoreChoice } from './score-choice';
 import { SpellChoice } from './spell-choice';
+import { WeaponChoice } from './weapon-choice';
 
 @Component({
   selector: 'app-hero-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, SpellChoice],
+  imports: [Icon, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-card.html',
   styleUrl: './hero-card.scss',
 })

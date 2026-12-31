@@ -1,0 +1,110 @@
+<div class="scores">
+  <p class="scores__line">Ability scores: {{ line() }}</p>
+  <div class="scores__actions">
+    <button
+      type="button"
+      class="btn scores__toggle"
+      [attr.aria-expanded]="open()"
+      (click)="toggle()"
+    >
+      {{ open() ? 'Close' : 'Choose' }}
+      <span class="visually-hidden">ability scores of {{ hero().name }}</span>
+    </button>
+    @if (way() !== 'role') {
+      <button type="button" class="btn btn--ghost scores__role" (click)="byRole()">
+        Back to the role’s scores
+        <span class="visually-hidden">for {{ hero().name }}</span>
+      </button>
+    }
+  </div>
+  <p class="hint" role="status">
+    @if (kept()) {
+      The numbers stay in the order you set; they were not arranged again.
+    }
+  </p>
+
+  @if (open()) {
+    <fieldset class="scores__ways">
+      <legend class="visually-hidden">
+        How the ability scores of {{ hero().name }} are chosen
+      </legend>
+      @for (option of ways; track option.value) {
+        <label class="scores__way">
+          <input
+            type="radio"
+            [name]="'scores-' + hero().id"
+            [value]="option.value"
+            [checked]="way() === option.value"
+            (change)="choose(option.value)"
+          />
+          {{ option.label }}
+        </label>
+      }
+    </fieldset>
+
+    @if (way() === 'sheet') {
+      <p class="hint">
+        The six scores as they stand on the sheet at level {{ hero().level }}, without magic items.
+        Nothing is added to them.
+      </p>
+      <fieldset class="six">
+        <legend class="visually-hidden">Scores from the sheet of {{ hero().name }}</legend>
+        @for (field of sheet(); track field.key; let i = $index) {
+          <div class="score">
+            <label [for]="'sheet-' + hero().id + '-' + field.key">{{ field.name }}</label>
+            <input
+              #score
+              class="field"
+              type="number"
+              inputmode="numeric"
+              [id]="'sheet-' + hero().id + '-' + field.key"
+              [min]="minScore"
+              [max]="maxScore"
+              [value]="field.raw"
+              [attr.aria-invalid]="field.fault ? true : null"
+              [attr.aria-describedby]="'modifier-' + hero().id + '-' + field.key"
+              (input)="type(i, score.value)"
+              (blur)="left()"
+            />
+            <span class="score__modifier" [id]="'modifier-' + hero().id + '-' + field.key">
+              @if (field.modifier) {
+                <span class="visually-hidden">Modifier</span> {{ field.modifier }}
+              }
+            </span>
+          </div>
+        }
+      </fieldset>
+    }
+
+    @if (way() === 'array') {
+      <p class="hint">
+        The +2 and +1 of a background and the increases of the levels are added by the rules.
+      </p>
+      <fieldset class="six">
+        <legend class="visually-hidden">Standard array of {{ hero().name }}</legend>
+        @for (ability of arranged(); track ability.key; let i = $index) {
+          <label class="score">
+            {{ ability.name }}
+            <select #number class="field" (change)="arrange(i, +number.value)">
+              @for (option of ability.numbers; track option.place) {
+                <option [value]="option.place" [selected]="option.place === ability.place">
+                  {{ option.value }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+      </fieldset>
+      <button type="button" class="btn btn--ghost scores__again" (click)="asTheRole()">
+        Arrange as the role would
+      </button>
+    }
+    <p class="visually-hidden scores__swap" role="status">{{ swap() }}</p>
+  }
+
+  <ul class="scores__notices" aria-live="polite">
+    @for (fault of faults(); track fault) {
+      <li>{{ fault }}</li>
+    }
+  </ul>
+</div>

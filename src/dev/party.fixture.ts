@@ -2,10 +2,13 @@
 // only. The numbers look plausible and mean nothing.
 
 import {
+  ABILITIES,
   CLASSES,
   Difficulty,
   Enemy,
+  Member,
   MonsterInfo,
+  STANDARD_ARRAY,
   SimulateRequest,
   SpellPicks,
 } from '../app/core/party/party.model';
@@ -129,6 +132,12 @@ function warningsFor(request: SimulateRequest, found: { cr: number; count: numbe
   return warnings;
 }
 
+function scoresOf({ abilityScores, genome }: Member) {
+  const order = genome.abilityAssignment;
+  if (!order) return abilityScores;
+  return Object.fromEntries(ABILITIES.map(({ key }, i) => [key, STANDARD_ARRAY[order[i]]]));
+}
+
 export function simulate(request: SimulateRequest) {
   const levels = request.party.reduce((sum, member) => sum + member.level, 0);
   const budget = {
@@ -166,6 +175,9 @@ export function simulate(request: SimulateRequest) {
       const [weaponName, armorName, shield] = GEAR[slug];
       const heals = member.role === 'healer';
       const ranger = slug === 'ranger';
+      const chosen = member.genome.weaponName;
+      // What a person chose comes back as theirs; no bonus is made up.
+      const scores = scoresOf(member);
       return {
         id: i === 0 ? 'hero' : `hero-${i + 1}`,
         name: member.name,
@@ -180,10 +192,16 @@ export function simulate(request: SimulateRequest) {
           classSlug: slug,
           maxHp: 12 + member.level * 8,
           ac: armorName ? (shield ? 18 : 15) : 13,
-          weaponName,
+          weaponName: chosen ?? weaponName,
           armorName,
           shield,
-          from: { weaponName: 'role', armorName: 'standard', shield: 'standard' },
+          ...(scores && { abilityScores: scores }),
+          from: {
+            weaponName: chosen ? 'user' : 'role',
+            armorName: 'standard',
+            shield: 'standard',
+            ...(scores && { abilityScores: 'user' }),
+          },
           ...(member.spells && {
             fidelity: { entries: spellEntries(slug, member.level, member.spells[0]) },
           }),

@@ -1,0 +1,35 @@
+@use './party-parts';
+
+// The host is not a box of its own: in the card's grid only what it shows takes room.
+:host {
+  display: contents;
+}
+p {
+  margin: 0;
+}
+.weapon,
+.dropped {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+// Nothing to say takes no room, and stays there to be announced.
+.dropped:empty {
+  position: absolute;
+}
+.weapon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+// As the card's other fields are written, and as tall as a thumb needs.
+.weapon__label,
+.weapon .field {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.weapon__label {
+  color: var(--text-muted);
+}
+.weapon .field {
+  min-height: 2.75rem;
+}

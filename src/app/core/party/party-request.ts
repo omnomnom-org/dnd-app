@@ -1,4 +1,5 @@
 import { FieldError } from './party-errors';
+import { scoreProblem, sentScores } from './party-scores';
 import {
   Challenge,
   Enemy,
@@ -10,8 +11,8 @@ import {
 } from './party.model';
 
 /**
- * The only thing the page checks itself before it asks: what is empty. All other
- * rules are the simulator's.
+ * The only things the page checks itself before it asks: what is empty, and the
+ * scores somebody typed. All other rules are the simulator's.
  */
 export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError | null {
   const party = (message: string) => ({ field: 'party', message });
@@ -20,6 +21,8 @@ export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError |
   if (heroes.some((hero) => hero.name.trim() === '')) {
     return party('Every character needs a name.');
   }
+  const scores = scoreProblem(heroes);
+  if (scores) return scores;
   if (fight.kind === 'monsters') {
     if (fight.picks.length === 0) return enemies('Pick at least one monster.');
     if (fight.picks.reduce((sum, pick) => sum + pick.count, 0) > MAX_MONSTERS) {
@@ -32,12 +35,18 @@ export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError |
 // No `id`: the simulator numbers heroes by their place, so the same party meets
 // the same dice.
 function member(hero: Hero): Member {
+  const { abilityScores, abilityAssignment } = sentScores(hero);
   return {
     type: 'build',
     level: hero.level,
     name: hero.name.trim(),
     role: hero.role,
-    genome: { classSlug: hero.classSlug },
+    genome: {
+      classSlug: hero.classSlug,
+      ...(abilityAssignment && { abilityAssignment }),
+      ...(hero.weapon && { weaponName: hero.weapon }),
+    },
+    ...(abilityScores && { abilityScores }),
     ...(hero.spells && { spells: [hero.spells] }),
   };
 }

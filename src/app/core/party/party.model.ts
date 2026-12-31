@@ -24,21 +24,113 @@ export interface PartyClass {
   name: string;
   /** The roles the simulator offers for this class; the first is the default. */
   roles: readonly PartyRole[];
+  /** How each role arranges six numbers: see `ScoreOrder`. */
+  orders: Partial<Record<PartyRole, ScoreOrder>>;
+  /** The weapons a person may name; left out where the simulator takes none. */
+  weapons?: readonly string[];
 }
 
+/** For Strength to Charisma the place of each one's number, the highest number first. */
+export type ScoreOrder = readonly number[];
+
+/** The weapons the simulator has. */
+export const WEAPONS = [
+  'Greataxe',
+  'Greatsword',
+  'Longsword',
+  'Rapier',
+  'Shortsword',
+  'Handaxe',
+  'Longbow',
+  'Shortbow',
+] as const;
+
+// A rogue is refused the others.
+const ROGUE_WEAPONS = ['Rapier', 'Shortsword', 'Handaxe', 'Shortbow'];
+
+// The orders of the simulator's own scores by role, which are the same for every
+// role of a class today.
+const STRENGTH: ScoreOrder = [0, 2, 1, 5, 3, 4];
+const CHARISMA: ScoreOrder = [5, 1, 2, 4, 3, 0];
+
 export const CLASSES: readonly PartyClass[] = [
-  { slug: 'barbarian', name: 'Barbarian', roles: ['tank', 'sustained-dps'] },
-  { slug: 'bard', name: 'Bard', roles: ['buffer', 'healer', 'controller'] },
-  { slug: 'cleric', name: 'Cleric', roles: ['healer'] },
-  { slug: 'druid', name: 'Druid', roles: ['healer'] },
-  { slug: 'fighter', name: 'Fighter', roles: ['tank', 'sustained-dps'] },
-  { slug: 'monk', name: 'Monk', roles: ['burst', 'controller'] },
-  { slug: 'paladin', name: 'Paladin', roles: ['tank', 'burst', 'buffer'] },
-  { slug: 'ranger', name: 'Ranger', roles: ['sustained-dps', 'tank'] },
-  { slug: 'rogue', name: 'Rogue', roles: ['burst', 'sustained-dps'] },
-  { slug: 'sorcerer', name: 'Sorcerer', roles: ['burst', 'controller'] },
-  { slug: 'warlock', name: 'Warlock', roles: ['sustained-dps', 'controller'] },
-  { slug: 'wizard', name: 'Wizard', roles: ['controller', 'burst'] },
+  {
+    slug: 'barbarian',
+    name: 'Barbarian',
+    roles: ['tank', 'sustained-dps'],
+    orders: { tank: STRENGTH, 'sustained-dps': STRENGTH },
+    weapons: WEAPONS,
+  },
+  {
+    slug: 'bard',
+    name: 'Bard',
+    roles: ['buffer', 'healer', 'controller'],
+    orders: { buffer: CHARISMA, healer: CHARISMA, controller: CHARISMA },
+  },
+  {
+    slug: 'cleric',
+    name: 'Cleric',
+    roles: ['healer'],
+    orders: { healer: [2, 3, 1, 5, 0, 4] },
+  },
+  {
+    slug: 'druid',
+    name: 'Druid',
+    roles: ['healer'],
+    orders: { healer: [5, 2, 1, 3, 0, 4] },
+  },
+  {
+    slug: 'fighter',
+    name: 'Fighter',
+    roles: ['tank', 'sustained-dps'],
+    orders: { tank: STRENGTH, 'sustained-dps': STRENGTH },
+    weapons: WEAPONS,
+  },
+  {
+    slug: 'monk',
+    name: 'Monk',
+    roles: ['burst', 'controller'],
+    orders: { burst: [3, 0, 2, 4, 1, 5], controller: [3, 0, 2, 4, 1, 5] },
+  },
+  {
+    slug: 'paladin',
+    name: 'Paladin',
+    roles: ['tank', 'burst', 'buffer'],
+    orders: { tank: [0, 4, 1, 5, 3, 2], burst: [0, 4, 1, 5, 3, 2], buffer: [0, 4, 1, 5, 3, 2] },
+    weapons: WEAPONS,
+  },
+  {
+    slug: 'ranger',
+    name: 'Ranger',
+    roles: ['sustained-dps', 'tank'],
+    orders: { 'sustained-dps': [3, 0, 1, 4, 2, 5], tank: [3, 0, 1, 4, 2, 5] },
+    weapons: WEAPONS,
+  },
+  {
+    slug: 'rogue',
+    name: 'Rogue',
+    roles: ['burst', 'sustained-dps'],
+    orders: { burst: [5, 0, 1, 3, 2, 4], 'sustained-dps': [5, 0, 1, 3, 2, 4] },
+    weapons: ROGUE_WEAPONS,
+  },
+  {
+    slug: 'sorcerer',
+    name: 'Sorcerer',
+    roles: ['burst', 'controller'],
+    orders: { burst: CHARISMA, controller: CHARISMA },
+  },
+  {
+    slug: 'warlock',
+    name: 'Warlock',
+    roles: ['sustained-dps', 'controller'],
+    orders: { 'sustained-dps': [5, 2, 1, 4, 3, 0], controller: [5, 2, 1, 4, 3, 0] },
+  },
+  {
+    slug: 'wizard',
+    name: 'Wizard',
+    roles: ['controller', 'burst'],
+    orders: { controller: [5, 2, 1, 0, 3, 4], burst: [5, 2, 1, 0, 3, 4] },
+  },
 ];
 
 export function classOf(slug: string): PartyClass {
@@ -54,6 +146,45 @@ export interface Hero {
   level: number;
   /** Spells the person picked; left out while the class's standard list is played. */
   spells?: SpellPicks;
+  /** Left out until somebody chooses; the role gives the scores then. */
+  scores?: ScoreChoice;
+  /** The weapon the person named; left out while the role picks it. */
+  weapon?: string;
+}
+
+/** Strength to Charisma: the order of every list of six on this page. */
+export const ABILITIES = [
+  { key: 'str', name: 'Strength' },
+  { key: 'dex', name: 'Dexterity' },
+  { key: 'con', name: 'Constitution' },
+  { key: 'int', name: 'Intelligence' },
+  { key: 'wis', name: 'Wisdom' },
+  { key: 'cha', name: 'Charisma' },
+] as const;
+
+export type AbilityKey = (typeof ABILITIES)[number]['key'];
+export type AbilityScores = Record<AbilityKey, number>;
+
+export const STANDARD_ARRAY: readonly number[] = [15, 14, 13, 12, 10, 8];
+export const MIN_SHEET_SCORE = 1;
+export const MAX_SHEET_SCORE = 30;
+
+/** The ways to choose the ability scores, in the order the page offers them. */
+export const SCORE_WAYS = [
+  { value: 'role', label: 'By the role' },
+  { value: 'array', label: 'Standard array' },
+  { value: 'sheet', label: 'From my sheet' },
+] as const;
+
+export type ScoreWay = (typeof SCORE_WAYS)[number]['value'];
+
+/** Every way keeps its own while another one is chosen. */
+export interface ScoreChoice {
+  way: ScoreWay;
+  /** The six fields of the sheet as typed; '' while empty. */
+  sheet: readonly string[];
+  /** The standard array as arranged by hand; left out while the role's order stands. */
+  order?: ScoreOrder;
 }
 
 export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries';
@@ -159,7 +290,10 @@ export interface Member {
   level: number;
   name: string;
   role: PartyRole;
-  genome: { classSlug: string };
+  /** `abilityAssignment` is a `ScoreOrder` of the standard array. */
+  genome: { classSlug: string; abilityAssignment?: number[]; weaponName?: string };
+  /** The scores as they are played; never beside an `abilityAssignment`. */
+  abilityScores?: AbilityScores;
   /** One entry for the one class. */
   spells?: SpellPicks[];
 }
