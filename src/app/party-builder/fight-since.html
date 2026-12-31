@@ -1,0 +1,27 @@
+<h3 id="results-since">{{ compared() ? 'Since the fight before' : 'What now?' }}</h3>
+@if (compared(); as c) {
+  <p class="since__sum">
+    <strong>{{ c.verdict }}</strong>: {{ c.then }} then, {{ c.now }} now.
+    @if (c.chance) {
+      The two ranges overlap, so this may be chance.
+    }
+  </p>
+  @if (between(); as b) {
+    @if (b.changes.length) {
+      <p class="hint">What you changed in between:</p>
+      <ul class="since__changes">
+        @for (change of b.changes; track $index) {
+          <li>{{ change }}</li>
+        }
+      </ul>
+    } @else {
+      <p class="hint since__otherwise">{{ b.otherwise }}</p>
+    }
+  }
+} @else {
+  <p>Change one thing, play again, and the two results stand side by side here.</p>
+}
+<p class="since__go">
+  <a class="btn btn--ghost" [routerLink]="partyLink">Change the party</a>
+  <a class="btn btn--ghost" [routerLink]="encounterLink">Change the encounter</a>
+</p>
