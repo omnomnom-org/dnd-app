@@ -242,7 +242,7 @@
             <p class="hint">{{ limit }}</p>
           }
           @if (row.present) {
-            <button type="button" class="btn member__change" (click)="changeHero.emit(row.id)">
+            <button type="button" class="member__change" (click)="changeHero.emit(row.id)">
               Change {{ row.name || 'this character' }}
             </button>
           }

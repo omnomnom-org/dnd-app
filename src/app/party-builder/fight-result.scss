@@ -55,10 +55,20 @@ h3 {
   align-self: flex-start;
   justify-self: start;
 }
-.how__gather {
-  display: inline-flex;
-  align-items: center;
+// A step out of the list, looking like the link it works as.
+.member__change {
   min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--link);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.how__gather {
+  text-decoration: none;
 }
 
 .chance {
