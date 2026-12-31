@@ -35,17 +35,24 @@ describe('chanceOf', () => {
     expect([chance.lo, chance.point, chance.hi]).toEqual([74, 78, 81]);
   });
 
-  it('never says a bare 100 % when every fight was won', () => {
+  it('says 100% when every fight was won, and below it what that shows', () => {
     const chance = chanceOf(500, 500);
-    expect(chance.headline).toBe('at least 99%');
-    expect(chance.sentence).toBe('The party won all 500 fights.');
-    expect(chanceOf(50, 50).headline).toBe('at least 92%');
+    expect(chance.headline).toBe('100%');
+    expect(chance.sentence).toBe(
+      'The party won all 500 fights. With this many fights the true number is most likely above 99%.',
+    );
+    expect([chance.lo, chance.point, chance.hi]).toEqual([99, 100, 100]);
+    expect(chanceOf(50, 50).sentence).toContain('above 92%.');
   });
 
-  it('never says a bare 0 % when every fight was lost', () => {
-    expect(chanceOf(0, 500).headline).toBe('at most 1%');
-    expect(chanceOf(0, 50).headline).toBe('at most 8%');
-    expect(chanceOf(0, 50).sentence).toBe('The party won none of the 50 fights.');
+  it('says 0% when every fight was lost, and below it what that shows', () => {
+    const chance = chanceOf(0, 500);
+    expect(chance.headline).toBe('0%');
+    expect(chance.sentence).toBe(
+      'The party won none of the 500 fights. With this many fights the true number is most likely below 1%.',
+    );
+    expect([chance.lo, chance.point, chance.hi]).toEqual([0, 0, 1]);
+    expect(chanceOf(0, 50).sentence).toContain('below 8%.');
   });
 
   it('does not round one lost or one won fight away', () => {
