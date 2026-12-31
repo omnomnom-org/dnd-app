@@ -148,6 +148,15 @@ b {
     contain: inline-size;
   }
 }
+// Large text in a window wide enough for the icons: the lines wrap until the places would hide
+// what has the focus below them, so they scroll with the page.
+@media (min-width: 600px) {
+  @container sim (max-width: 32rem) {
+    :host {
+      position: static;
+    }
+  }
+}
 // Very large text: the places stand below each other and scroll with the page.
 @container sim (max-width: 17rem) {
   :host {
