@@ -244,7 +244,8 @@ export class PartyPlay {
 
   /** The result on the page says what this character did. */
   toldOf(hero: Hero): boolean {
-    return !!this.standing() && this.fought().has(hero.id);
+    // While a fight is under way, Results shows its progress and nothing of a character.
+    return !this.playing() && !!this.standing() && this.fought().has(hero.id);
   }
 
   /** What the last fight said of a character's items, while they are as they were. */
