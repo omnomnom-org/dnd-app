@@ -1,16 +1,17 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FEAT_REFUSALS, featList, spellList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { SPELLS_URL } from '../core/party/spell-lists';
 import { HERO_PARTS, HeroPart, PARTS, PartId } from './hero-parts';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
-describe('what stands in the way of a fight on the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('what stands in the way of a fight in the Encounter Simulator', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -22,8 +23,7 @@ describe('what stands in the way of a fight on the Party Builder', () => {
   ];
   const settle = async () => {
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await fixture.settle();
     TestBed.tick();
   };
   const click = async (element: HTMLElement) => {
@@ -53,7 +53,11 @@ describe('what stands in the way of a fight on the Party Builder', () => {
     await click(card(index).querySelector<HTMLElement>(`[data-part="${part}"]`)!);
   };
   const close = () => click(find('.editor__done'));
-  const play = () => click(find('.bar__play'));
+  // "Play" leads to the results; what is looked at here is on the party's own sub-page.
+  const play = async () => {
+    await click(find('.bar__play'));
+    await fixture.go('party');
+  };
   const list = () => all('.errors__list li').map(clean);
   const links = () => all('.errors__go').map(clean);
   const follow = (text: string) => click(all('.errors__go').find((link) => clean(link) === text)!);
@@ -98,23 +102,21 @@ describe('what stands in the way of a fight on the Party Builder', () => {
   beforeEach(async () => {
     parts = [...PARTS];
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
       providers: [
+        provideRouter(simulatorRoutes()),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: HERO_PARTS, useValue: parts },
       ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
-    document.body.append(page);
     await settle();
   });
 
   afterEach(() => {
     fixture.destroy();
-    page.remove();
     http.match((r) => r.url.startsWith('/api/party/content') || r.url === SPELLS_URL);
     http.verify();
   });
@@ -126,21 +128,25 @@ describe('what stands in the way of a fight on the Party Builder', () => {
     await sheetWithoutCharisma(0);
     await unnamed(2);
     // No monster is picked.
+    await fixture.go('encounter');
     await click(find('input[name="fight-mode"][value="monsters"]'));
-    await play();
+    await fixture.go('party');
+    await click(find('.bar__play'));
 
     expect(clean(find('.errors__title'))).toBe('The fight cannot be played yet');
     expect(find('.errors').getAttribute('aria-labelledby')).toBe('errors-title');
     expect(list()).toEqual([
       'Fighter 1, ability scores: Charisma is missing.',
       'No name, name, class, level and role: Every character needs a name.',
+      'Pick at least one monster.',
     ]);
     expect(links()).toEqual(list());
+    expect(focused()).toBe(find('.errors'));
+    http.expectNone(SIMULATE_URL);
+    await fixture.go('encounter');
     expect(all('.fight [role="alert"] li, .fight [role="alert"]').map(clean).join(' ')).toContain(
       'Pick at least one monster.',
     );
-    expect(focused()).toBe(find('.errors'));
-    http.expectNone(SIMULATE_URL);
   });
 
   it('leaves a problem that does not block off the list, and plays', async () => {

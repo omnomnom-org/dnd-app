@@ -1,0 +1,52 @@
+@use 'party-parts';
+@include party-parts.sub-page;
+
+.party__level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.party__step {
+  display: flex;
+  gap: var(--space-1);
+}
+.party__step .field {
+  width: 5.5rem;
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+.party__step .btn {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+.party__step .btn[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.class-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-2);
+}
+.party__kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+.party__kept .btn {
+  color: var(--link);
+}
+.party__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

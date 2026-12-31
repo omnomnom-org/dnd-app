@@ -53,7 +53,7 @@ export const routes: Routes = [
     data: { name: 'Loot Splitter', icon: 'coins' } satisfies NavData,
   },
   // Only there while the `partyPage` switch is on.
-  ...(partyPage ? [partyPage.route] : []),
+  ...(partyPage ? partyPage.routes : []),
   {
     // Reached from the footer only, so it has no `data` and stays out of the nav menu.
     path: 'legal',

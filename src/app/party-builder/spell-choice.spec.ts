@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,12 +7,12 @@ import { simulate, spellList } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { SPELLS_URL } from '../core/party/spell-lists';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 import { LEVEL_DELAY_MS } from './hero-card';
 import { FOUND_DELAY_MS } from './spell-picker';
 
-describe('picking spells on the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('picking spells in the Encounter Simulator', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -52,7 +53,7 @@ describe('picking spells on the Party Builder', () => {
   };
   // The editor on one part of one character, opened from its row where it shows something else.
   const edit = (part: string, index = 0) => {
-    const at = fixture.componentInstance['editAt']();
+    const at = fixture.desk.editAt();
     if (at?.id !== Number(card(index).dataset['hero']) || at.part !== part) {
       row(part, index)?.click();
       fixture.detectChanges();
@@ -106,10 +107,17 @@ describe('picking spells on the Party Builder', () => {
   const count = (section: string, within: Element = editor()) =>
     clean(within.querySelector(`[data-section="${section}"] .count`)!);
   const notices = () => clean(editor().querySelector('.spells__notices')!);
-  const alert = () => clean(page.querySelector('.party .errors__list')!);
-  const play = () => {
+  const alert = () => clean(page.querySelector('.blocks .errors__list')!);
+  // What became of a fight is shown on the results' own sub-page.
+  const results = async () => {
+    await fixture.go('results');
+    return page.querySelector('app-fight-result')!;
+  };
+  // "Play" leads to the results; the test goes on at the party.
+  const play = async () => {
     page.querySelector<HTMLButtonElement>('.bar__play')!.click();
     fixture.detectChanges();
+    await fixture.go('party');
   };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
@@ -131,13 +139,15 @@ describe('picking spells on the Party Builder', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
-    document.body.append(page);
     fixture.detectChanges();
   });
 
@@ -148,20 +158,20 @@ describe('picking spells on the Party Builder', () => {
     http.verify();
   });
 
-  it('asks for no list until somebody opens the choice', () => {
+  it('asks for no list until somebody opens the choice', async () => {
     addWizard();
     expect(clean(row('spells')!)).toContain('The class’s standard list');
     expect(asked()).toEqual([]);
     expect(open()).toEqual(['wizard 5']);
   });
 
-  it('shows nothing for a class without spells', () => {
+  it('shows nothing for a class without spells', async () => {
     add('Fighter');
     expect(row('spells')).toBeNull();
     expect(editor().querySelector('.spells')).toBeNull();
   });
 
-  it('starts with the standard list and says how many places are left', () => {
+  it('starts with the standard list and says how many places are left', async () => {
     addWizard();
     open();
     expect(count('cantrips')).toBe('Cantrips: 2 of 4 chosen');
@@ -171,7 +181,7 @@ describe('picking spells on the Party Builder', () => {
     expect(clean(row('spells')!)).toContain('The class’s standard list');
   });
 
-  it('closes again, and keeps the list for the visit', () => {
+  it('closes again, and keeps the list for the visit', async () => {
     addWizard();
     open();
     done();
@@ -180,7 +190,7 @@ describe('picking spells on the Party Builder', () => {
     expect(editor().querySelector('app-spell-picker')).not.toBeNull();
   });
 
-  it('shows the spells it does not play only when asked', () => {
+  it('shows the spells it does not play only when asked', async () => {
     addWizard();
     open();
     const unplayed = spellList('wizard', 5)!.spells.filter(
@@ -205,7 +215,7 @@ describe('picking spells on the Party Builder', () => {
     expect(box(unplayed[1].slug)).toBeNull();
   });
 
-  it('keeps the focus on the spell that was ticked', () => {
+  it('keeps the focus on the spell that was ticked', async () => {
     addWizard();
     open();
     const fireball = box('fireball');
@@ -215,7 +225,7 @@ describe('picking spells on the Party Builder', () => {
     expect(box('fireball')).toBe(fireball);
   });
 
-  it('finds a spell by its name', () => {
+  it('finds a spell by its name', async () => {
     addWizard();
     edit('spells');
     // The made-up list is short; the simulator's are long enough for the search.
@@ -233,12 +243,12 @@ describe('picking spells on the Party Builder', () => {
     expect(text()).toContain('No spell of that name.');
   });
 
-  it('sends the whole of every list once something is picked', () => {
+  it('sends the whole of every list once something is picked', async () => {
     addWizard();
     open();
     tick('fireball');
     expect(clean(row('spells')!)).toContain('Your own list');
-    play();
+    await play();
     const body = answerAll();
 
     const { standard } = spellList('wizard', 5)!;
@@ -253,14 +263,14 @@ describe('picking spells on the Party Builder', () => {
     ]);
   });
 
-  it('sends no list for a character that only looked', () => {
+  it('sends no list for a character that only looked', async () => {
     addWizard();
     open();
-    play();
+    await play();
     expect(answerAll().party[0]).not.toHaveProperty('spells');
   });
 
-  it('goes back to the standard list, with the focus on the button that stays', () => {
+  it('goes back to the standard list, with the focus on the button that stays', async () => {
     addWizard();
     open();
     tick('fireball');
@@ -268,11 +278,11 @@ describe('picking spells on the Party Builder', () => {
     TestBed.tick();
     expect(clean(row('spells')!)).toContain('The class’s standard list');
     expect(document.activeElement).toBe(editor().querySelector('#ed-title'));
-    play();
+    await play();
     expect(answerAll().party[0]).not.toHaveProperty('spells');
   });
 
-  it('says at once that there are too many, and only the fight refuses them', () => {
+  it('says at once that there are too many, and only the fight refuses them', async () => {
     addWizard();
     edit('spells');
     // Two places for cantrips, both taken by the standard list.
@@ -294,7 +304,7 @@ describe('picking spells on the Party Builder', () => {
       '3 cantrips chosen, there are 2 places.',
     );
 
-    play();
+    await play();
     expect(alert()).toContain('Wizard 1, spells: 3 cantrips chosen, there are 2 places');
     http.expectNone(SIMULATE_URL);
 
@@ -302,12 +312,12 @@ describe('picking spells on the Party Builder', () => {
     expect(clean(row('spells')!)).toContain('3 cantrips chosen, there are 2 places');
   });
 
-  it('shows a refusal of the simulator at its character, with the spell’s name', () => {
+  it('shows a refusal of the simulator at its character, with the spell’s name', async () => {
     add('Fighter');
     add('Wizard');
     open(1);
     tick('fireball');
-    play();
+    await play();
     const request = http.expectOne(SIMULATE_URL);
     const sentSpells = (request.request.body as SimulateRequest).party[1].spells![0];
     request.flush(
@@ -330,7 +340,7 @@ describe('picking spells on the Party Builder', () => {
     expect(alert()).toContain(`Wizard 1, spells, ${name}: is not for this wizard`);
   });
 
-  it('brings a list that is led to into view from its top, where its faults are', () => {
+  it('brings a list that is led to into view from its top, where its faults are', async () => {
     // jsdom lays nothing out, so it has no scrolling of its own.
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
@@ -351,7 +361,7 @@ describe('picking spells on the Party Builder', () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
-  it('heads each level one step below the title of the editor', () => {
+  it('heads each level one step below the title of the editor', async () => {
     addWizard();
     open();
     const levels = [...editor().querySelectorAll('h2, h3, h4')].map((h) => h.tagName);
@@ -359,7 +369,7 @@ describe('picking spells on the Party Builder', () => {
     expect(levels).not.toContain('H4');
   });
 
-  it('says once what the simulator and the page both find', () => {
+  it('says once what the simulator and the page both find', async () => {
     addWizard();
     open();
     // The wizard's own list now, with Fireball from the standard one still in it.
@@ -371,7 +381,7 @@ describe('picking spells on the Party Builder', () => {
     // The list of this level is still on its way, so the simulator is the first to judge.
     // Not answered yet, so the page cannot judge the picks itself.
     const [{ request: listOfOne }] = asked();
-    play();
+    await play();
     const request = http.expectOne(SIMULATE_URL);
     const sent = (request.request.body as SimulateRequest).party[0].spells![0];
     const reason = 'Fireball is a level 3 spell; a wizard of level 1 has slots up to level 1';
@@ -392,7 +402,7 @@ describe('picking spells on the Party Builder', () => {
     expect(times(editor().querySelector('.spells')!)).toBe(1);
   });
 
-  it('asks for a level only once it stands', () => {
+  it('asks for a level only once it stands', async () => {
     addWizard();
     open();
     tick('fire-bolt');
@@ -407,7 +417,7 @@ describe('picking spells on the Party Builder', () => {
     expect(serve()).toEqual(['wizard 12']);
   });
 
-  it('keeps the picks over another level and names what no longer fits', () => {
+  it('keeps the picks over another level and names what no longer fits', async () => {
     addWizard();
     open();
     tick('fire-bolt');
@@ -431,7 +441,7 @@ describe('picking spells on the Party Builder', () => {
     expect(notices()).toContain(
       'Fireball is a level 3 spell; a wizard of level 1 has slots up to level 1',
     );
-    play();
+    await play();
     expect(alert()).toContain('Wizard 1, spells: ');
     expect(alert()).toContain('slots up to level 1');
     http.expectNone(SIMULATE_URL);
@@ -447,7 +457,7 @@ describe('picking spells on the Party Builder', () => {
     expect(document.activeElement).toBe(next);
   });
 
-  it('never lets the answer for an old level take the place of the newer one', () => {
+  it('never lets the answer for an old level take the place of the newer one', async () => {
     addWizard();
     edit('spells');
     const [old] = asked();
@@ -462,7 +472,7 @@ describe('picking spells on the Party Builder', () => {
     expect(count('prepared')).toBe('Prepared spells: 7 of 9 chosen');
   });
 
-  it('forgets the picks with another class, and says so', () => {
+  it('forgets the picks with another class, and says so', async () => {
     addWizard();
     open();
     tick('fireball');
@@ -473,24 +483,24 @@ describe('picking spells on the Party Builder', () => {
     expect(clean(row('spells')!)).toContain('The class’s standard list');
     expect(editor().querySelector('app-spell-picker')).toBeNull();
     expect(asked()).toEqual([]);
-    play();
+    await play();
     expect(answerAll().party[0]).not.toHaveProperty('spells');
   });
 
-  it('gives copies the picks, and reads their list once', () => {
+  it('gives copies the picks, and reads their list once', async () => {
     addWizard();
     open();
     tick('fireball');
     act('Copy Wizard 1');
     expect(clean(row('spells', 1)!)).toContain('Your own list');
     expect(asked()).toEqual([]);
-    play();
+    await play();
     const [first, copy] = answerAll().party;
     expect(first.spells![0].prepared).not.toContain('fireball');
     expect(copy.spells).toEqual(first.spells);
   });
 
-  it('says that the list did not load and asks again on the button', () => {
+  it('says that the list did not load and asks again on the button', async () => {
     addWizard();
     edit('spells');
     expect(text()).toContain('Looking for spells.');
@@ -503,7 +513,7 @@ describe('picking spells on the Party Builder', () => {
     expect(editor().querySelector('app-spell-picker')).not.toBeNull();
   });
 
-  it('says what happened with the picked spells, and keeps the unplayed ones folded', () => {
+  it('says what happened with the picked spells, and keeps the unplayed ones folded', async () => {
     addWizard();
     open();
     editor().querySelector<HTMLButtonElement>('[data-section="cantrips"] .behind')!.click();
@@ -512,10 +522,10 @@ describe('picking spells on the Party Builder', () => {
       (s) => s.level === 0 && s.grade === 'not-played',
     )!;
     tick(unplayed.slug);
-    play();
+    await play();
     answerAll();
 
-    const row = page.querySelector('app-fight-result .members > li')!;
+    const row = (await results()).querySelector('.members > li')!;
     expect(clean(row)).toMatch(/\d+ of these \d+ are played\./);
     const details = [...row.querySelectorAll('details')].find((d) =>
       clean(d.querySelector('summary')!).includes('not played'),
@@ -538,7 +548,7 @@ describe('picking spells on the Party Builder', () => {
     return { ...list, spells: [...list.spells, ...more] };
   };
 
-  it('says to a screen reader that it looks, and what came', () => {
+  it('says to a screen reader that it looks, and what came', async () => {
     addWizard();
     edit('spells');
     expect(status()).toBe('Looking for spells.');
@@ -549,7 +559,7 @@ describe('picking spells on the Party Builder', () => {
     expect(status()).toBe(`${spellList('wizard', 5)!.spells.length} spells to choose from.`);
   });
 
-  it('says how many a search found, once the typing stops', () => {
+  it('says how many a search found, once the typing stops', async () => {
     // Before the picker is there: its first wait must run on these clocks.
     vi.useFakeTimers();
     addWizard();
@@ -583,7 +593,7 @@ describe('picking spells on the Party Builder', () => {
     expect(found()).toBe('');
   });
 
-  it('has the counts read out as they change', () => {
+  it('has the counts read out as they change', async () => {
     addWizard();
     open();
     const counts = [...editor().querySelectorAll('app-spell-picker .count')];
@@ -594,7 +604,7 @@ describe('picking spells on the Party Builder', () => {
     }
   });
 
-  it('keeps what is always prepared out of the hands, and says so of the list', () => {
+  it('keeps what is always prepared out of the hands, and says so of the list', async () => {
     add('Cleric');
     open();
     const [always] = spellList('cleric', 5)!.alwaysPrepared;
@@ -605,7 +615,7 @@ describe('picking spells on the Party Builder', () => {
     );
   });
 
-  it('says of a list without any spell that there is none', () => {
+  it('says of a list without any spell that there is none', async () => {
     addWizard();
     edit('spells');
     const list = spellList('wizard', 5)!;
@@ -614,7 +624,7 @@ describe('picking spells on the Party Builder', () => {
     expect(text()).toContain('The simulator names no spells here.');
   });
 
-  it('keeps the list at the level on screen when it is opened right after typing', () => {
+  it('keeps the list at the level on screen when it is opened right after typing', async () => {
     addWizard();
     vi.useFakeTimers();
     setLevel(9);
@@ -622,7 +632,7 @@ describe('picking spells on the Party Builder', () => {
     expect(asked().map((r) => r.key)).toEqual(['wizard 9']);
   });
 
-  it('gives the focus back once the list that had failed is there', () => {
+  it('gives the focus back once the list that had failed is there', async () => {
     addWizard();
     edit('spells');
     asked()[0].request.flush('', { status: 503, statusText: 'No' });
@@ -634,13 +644,13 @@ describe('picking spells on the Party Builder', () => {
     expect(document.activeElement).toBe(editor().querySelector('.spells'));
   });
 
-  it('says why the list did not load', () => {
+  it('says why the list did not load', async () => {
     addWizard();
     edit('spells');
     asked()[0].request.flush({ code: 'closed' }, { status: 503, statusText: 'No' });
     fixture.detectChanges();
     expect(clean(editor())).toContain(
-      'The party builder is switched off for now. Nothing is lost.',
+      'The encounter simulator is switched off for now. Nothing is lost.',
     );
   });
 
@@ -672,15 +682,15 @@ describe('picking spells on the Party Builder', () => {
     edit('spells');
     serve();
   };
-  const refuse = (code: string, field: string, message: string) => {
-    play();
+  const refuse = async (code: string, field: string, message: string) => {
+    await play();
     http
       .expectOne(SIMULATE_URL)
       .flush({ code, errors: [{ field, message, code }] }, { status: 422, statusText: 'No' });
     fixture.detectChanges();
   };
 
-  it('has a section for the Mystic Arcanum only where the list names one', () => {
+  it('has a section for the Mystic Arcanum only where the list names one', async () => {
     addWarlock(10);
     expect(arcanum()).toBeNull();
     toLevel(11);
@@ -693,7 +703,7 @@ describe('picking spells on the Party Builder', () => {
     expect([...arcanum()!.querySelectorAll('h3')].map(clean)).toEqual(['Level 6']);
   });
 
-  it('takes one Mystic Arcanum of each level, a second in the place of the first', () => {
+  it('takes one Mystic Arcanum of each level, a second in the place of the first', async () => {
     addWarlock(17);
     showAll();
     tick('circle-of-death');
@@ -714,7 +724,7 @@ describe('picking spells on the Party Builder', () => {
       'Your own list: 1 cantrip, 4 prepared spells, 2 Mystic Arcanum spells',
     );
 
-    play();
+    await play();
     expect(answerAll().party[0].spells![0].mysticArcanum).toEqual(['finger-of-death', 'eyebite']);
     tap('Undo', page.querySelector('app-party-bar')!);
     edit('spells');
@@ -722,19 +732,19 @@ describe('picking spells on the Party Builder', () => {
     expect(box('eyebite').checked).toBe(false);
   });
 
-  it('sends no Mystic Arcanum once the last one is taken out again', () => {
+  it('sends no Mystic Arcanum once the last one is taken out again', async () => {
     addWarlock(11);
     tick('circle-of-death');
     tick('circle-of-death');
     expect(said()).toBe('Warlock 1: Circle of Death is removed.');
-    play();
+    await play();
     expect(answerAll().party[0].spells![0]).not.toHaveProperty('mysticArcanum');
   });
 
-  it('says of both when two of one level were kept, and plays no fight with them', () => {
+  it('says of both when two of one level were kept, and plays no fight with them', async () => {
     add('Warlock');
     setLevel(11);
-    fixture.componentInstance['heroes'].update((heroes) =>
+    fixture.editing.heroes.update((heroes) =>
       heroes.map((h) => ({
         ...h,
         spells: { prepared: [], mysticArcanum: ['circle-of-death', 'eyebite'] },
@@ -746,11 +756,11 @@ describe('picking spells on the Party Builder', () => {
     expect(byLevel()).toEqual(['Mystic Arcanum, Level 6: Circle of Death, Eyebite']);
     expect(arcanum()!.querySelector('.count--over')).not.toBeNull();
     expect(faults()).toBe('2 level 6 spells for Mystic Arcanum chosen, there is 1 place.');
-    play();
+    await play();
     http.expectNone(SIMULATE_URL);
   });
 
-  it('keeps the Mystic Arcanum of a level that is gone, and sends it nowhere', () => {
+  it('keeps the Mystic Arcanum of a level that is gone, and sends it nowhere', async () => {
     addWarlock(17);
     tick('circle-of-death');
     tick('weird');
@@ -760,7 +770,7 @@ describe('picking spells on the Party Builder', () => {
       'Weird is a level 9 spell; a warlock of level 12 has Mystic Arcanum up to level 6';
     expect(notices()).toBe(`${reason} Remove Weird`);
     expect(byLevel()).toEqual(['Mystic Arcanum, Level 6: Circle of Death']);
-    play();
+    await play();
     expect(alert()).toContain(reason);
     http.expectNone(SIMULATE_URL);
 
@@ -773,21 +783,25 @@ describe('picking spells on the Party Builder', () => {
     expect(box('weird').checked).toBe(true);
   });
 
-  it('names the refused Mystic Arcanum, and says what is wrong with the list of them', () => {
+  it('names the refused Mystic Arcanum, and says what is wrong with the list of them', async () => {
     addWarlock(17);
     tick('circle-of-death');
-    refuse('spell-not-on-list', 'party[0].spells[0].mysticArcanum[0]', 'is not for this warlock');
+    await refuse(
+      'spell-not-on-list',
+      'party[0].spells[0].mysticArcanum[0]',
+      'is not for this warlock',
+    );
     expect(alert()).toContain('Warlock 1, spells, Circle of Death: is not for this warlock');
     expect(faults()).toBe('Circle of Death: is not for this warlock');
 
     tick('weird');
     const reason = 'only a warlock of level 11 or higher has Mystic Arcanum';
-    refuse('arcanum-not-available', 'party[0].spells[0].mysticArcanum', reason);
+    await refuse('arcanum-not-available', 'party[0].spells[0].mysticArcanum', reason);
     expect(alert()).toContain(`Warlock 1, spells: ${reason}`);
     expect(faults()).toBe(reason);
   });
 
-  it('tells a screen reader of as many spells as the sections offer', () => {
+  it('tells a screen reader of as many spells as the sections offer', async () => {
     const offered = () => {
       showAll();
       const boxes = editor().querySelectorAll<HTMLInputElement>('app-spell-picker input[value]');
@@ -810,7 +824,7 @@ describe('picking spells on the Party Builder', () => {
     check();
   });
 
-  it('does not count a spell of a list it has no section for', () => {
+  it('does not count a spell of a list it has no section for', async () => {
     add('Warlock');
     edit('spells');
     const [{ request }] = asked();

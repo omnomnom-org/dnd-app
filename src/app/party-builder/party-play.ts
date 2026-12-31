@@ -69,11 +69,14 @@ export class PartyPlay {
   // By id, from the last fight that came back: it stays while the next one is played.
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
   private readonly percentageBefore = signal<number | null>(null);
+  private readonly waiting = signal(false);
 
   /** The party and the fight as they were sent. */
   readonly played = this.sent.asReadonly();
   /** The percentage of the result that the newest one replaces. */
   readonly before = this.percentageBefore.asReadonly();
+  /** A fight has ended with a result that has not been looked at. */
+  readonly unseen = this.waiting.asReadonly();
 
   // Why the last Play was not played. An error goes away when what it is about changes.
   private readonly errors = computed<Reason[]>(() => {
@@ -236,6 +239,11 @@ export class PartyPlay {
     );
   }
 
+  /** The result is in front of the visitor. */
+  look(): void {
+    this.waiting.set(false);
+  }
+
   private keepPercentage(): void {
     const result = this.state()?.result;
     if (result) this.percentageBefore.set(chanceOf(result.wins, result.runs).point);
@@ -246,12 +254,14 @@ export class PartyPlay {
     this.held.set(null);
     this.asked.set(asked);
     this.sent.set(played);
+    this.waiting.set(false);
     let answered = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
       const arrived = !answered && !!state.result;
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
+      if (state.result && !state.playing) this.waiting.set(true);
       this.told.next({ state, arrived });
     });
   }

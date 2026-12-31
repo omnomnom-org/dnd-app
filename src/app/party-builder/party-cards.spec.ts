@@ -1,14 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { simulate } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
 describe('the closed cards of the party', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -68,26 +69,29 @@ describe('the closed cards of the party', () => {
   const answerAll = async () => {
     for (let step = 0; step < 3; step++) await answer((i) => `Sentence ${i + 1}.`);
   };
-  const play = async () => click('.bar__play');
+  // "Play" leads to the results; the cards are looked at from their own sub-page.
+  const play = async () => {
+    await click('.bar__play');
+    await fixture.go('party');
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
-    document.body.append(page);
     await redraw();
     await add('Fighter');
     await add('Rogue');
   });
 
-  afterEach(() => {
-    fixture.destroy();
-    page.remove();
-  });
+  afterEach(() => fixture.destroy());
 
   it('says once that numbers come with the first fight, and then shows them', async () => {
     const hint = 'Hit Points, Armor Class and scores stand on each card after the first fight.';

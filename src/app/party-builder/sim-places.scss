@@ -1,0 +1,111 @@
+// The band reaches from one edge of the window to the other, its lines with it.
+$band: color-mix(in srgb, var(--surface) 45%, var(--bg));
+
+:host {
+  position: sticky;
+  top: var(--header-h);
+  z-index: 20;
+  display: block;
+  border-image: linear-gradient(
+      var(--border) 1px,
+      $band 1px calc(100% - 1px),
+      var(--border) calc(100% - 1px)
+    )
+    fill 0 / 0 / 0 100vw;
+}
+ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  height: 100%;
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 3px solid transparent;
+  color: var(--text);
+  text-decoration: none;
+}
+a:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+a[aria-current] {
+  border-bottom-color: var(--primary);
+  background: var(--surface);
+}
+app-icon {
+  color: var(--text-muted);
+}
+a[aria-current] app-icon {
+  color: var(--primary);
+}
+b {
+  font-family: var(--font-display);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.short {
+  display: none;
+}
+
+// On a phone, or a window that is not high, the header of the site scrolls away.
+@media (max-width: 599px), (max-height: 500px) {
+  :host {
+    top: 0;
+  }
+}
+@media (max-height: 500px) {
+  :host {
+    position: static;
+  }
+}
+@media (max-width: 599px) {
+  ul {
+    gap: 0;
+  }
+  a {
+    display: flex;
+    justify-content: center;
+    min-height: 3rem;
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+  }
+  app-icon {
+    display: none;
+  }
+  b {
+    font-size: 0.9375rem;
+  }
+  // Read out in full, seen short.
+  .long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .short {
+    display: inline;
+  }
+}
+// Very large text: the places stand below each other and scroll with the page.
+@container sim (max-width: 17rem) {
+  :host {
+    position: static;
+  }
+  ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  a {
+    min-height: 2.75rem;
+  }
+}

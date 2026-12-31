@@ -771,7 +771,7 @@ describe('the page reading what comes back', () => {
     [
       'closed',
       () => post(FIGHT, { unbound: true }),
-      'The party builder is switched off for now. Nothing is lost.',
+      'The encounter simulator is switched off for now. Nothing is lost.',
     ],
   ];
   for (const [code, refused, sentence] of refusals) {

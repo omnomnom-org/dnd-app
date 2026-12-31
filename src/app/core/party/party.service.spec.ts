@@ -226,7 +226,7 @@ describe('PartyService', () => {
     fail(503, { code: 'closed' }, { 'Retry-After': '1' });
     expect(last()).toMatchObject({
       playing: false,
-      failure: { message: 'The party builder is switched off for now. Nothing is lost.' },
+      failure: { message: 'The encounter simulator is switched off for now. Nothing is lost.' },
     });
   });
 

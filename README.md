@@ -32,7 +32,8 @@ Cloudflare backend. Only `src/environments/environment.ts` imports the sample da
 `npm run build` fails if anything from `src/dev/` is in the production build
 (`scripts/check-no-sample-data.mjs`).
 
-The Party Builder (`/party`) sits behind the `partyPage` switch in `src/environments/`,
+The Encounter Simulator (`/encounter-simulator`, with the sub-pages `party`, `encounter` and
+`results`; `/party` leads there too) sits behind the `partyPage` switch in `src/environments/`,
 which is on in development and in production. In development `src/dev/party.fixture.ts`
 answers for the simulator with made-up numbers; a production build carries no fixture and
 asks the simulator (see below).
@@ -105,7 +106,7 @@ project, so nothing else deploys.
 
 After each deployment the `play-party` job runs `scripts/play-party.sh` against that deployment's
 own address: it searches a monster and plays one party over the Functions to the real simulator.
-If that job is red, the site is deployed all the same, but the Party Builder would not work.
+If that job is red, the site is deployed all the same, but the Encounter Simulator would not work.
 
 `npm run pages:deploy` still deploys from your machine, but that build's footer shows `_dev`.
 
@@ -113,7 +114,7 @@ The `functions/api/items.ts` Pages Function proxies `GET /api/items` to the
 `dnd-db-rest` Worker over a service binding, attaching the bearer token server-side so
 the secret never reaches the browser.
 
-### The Party Builder's way to the simulator
+### The Encounter Simulator's way to the simulator
 
 Six Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
 `PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in

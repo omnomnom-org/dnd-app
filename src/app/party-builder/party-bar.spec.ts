@@ -1,14 +1,15 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { simulate } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
-describe('the bar and the old result of the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('the bar and the old result of the Encounter Simulator', () => {
+  let fixture: Simulator;
   let page: HTMLElement;
   let http: HttpTestingController;
 
@@ -27,9 +28,11 @@ describe('the bar and the old result of the Party Builder', () => {
     http.match((r) => r.url === '/api/party/monsters');
   };
   const playButton = () => find<HTMLButtonElement>('.bar__play');
-  const play = () => {
+  // "Play" leads to the results, so this is waited for.
+  const play = async () => {
     playButton().click();
     fixture.detectChanges();
+    await fixture.settle();
   };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
@@ -51,7 +54,7 @@ describe('the bar and the old result of the Party Builder', () => {
   // The editor on the name, class, level and role of one character.
   const basics = (index = 0) => {
     const id = Number(page.querySelectorAll<HTMLElement>('app-hero-card')[index].dataset['hero']);
-    const at = fixture.componentInstance['editAt']();
+    const at = fixture.desk.editAt();
     if (at?.id !== id || at.part !== 'basics') {
       openCard(index);
       const card = page.querySelectorAll('app-hero-card')[index];
@@ -66,23 +69,31 @@ describe('the bar and the old result of the Party Builder', () => {
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
-  const level = (value: string) => type(find<HTMLInputElement>('.party__level input'), value);
+  // The party is changed on its own sub-page; the result is looked at on another.
+  const change = async (what: () => void) => {
+    await fixture.go('party');
+    what();
+    await fixture.go('results');
+  };
+  const level = (value: string) =>
+    change(() => type(find<HTMLInputElement>('.party__level input'), value));
 
-  beforeEach(() => {
+  beforeEach(async () => {
     TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
-    document.body.append(page);
-    fixture.detectChanges();
   });
 
-  afterEach(() => page.remove());
+  afterEach(() => fixture.destroy());
 
-  it('has the only "Play" and says what it would play', () => {
+  it('has the only "Play" and says what it would play', async () => {
     expect(barText()).toBe('Add a character first.');
     expect(clean(playButton())).toBe('Play');
     expect(
@@ -94,72 +105,77 @@ describe('the bar and the old result of the Party Builder', () => {
     expect(barText()).toBe('Add a character first.');
   });
 
-  it('asks for a character when "Play" is tapped without one', () => {
-    play();
-    expect(find('.party .errors')).toBeTruthy();
+  it('asks for a character when "Play" is tapped without one', async () => {
+    await play();
+    expect(find('.blocks')).toBeTruthy();
     http.expectNone(SIMULATE_URL);
   });
 
-  it('says "Playing…" and takes no second tap while the fight plays', () => {
+  it('says "Playing…" and takes no second tap while the fight plays', async () => {
     add('Rogue');
-    play();
+    await play();
     expect(clean(playButton())).toBe('Playing…');
     expect(playButton().getAttribute('aria-disabled')).toBe('true');
-    play();
+    await play();
     answerAll();
     expect(clean(playButton())).toBe('Play again');
     expect(playButton().getAttribute('aria-disabled')).toBeNull();
   });
 
-  it('moves the focus to the result when it arrives and the focus is still on "Play"', () => {
+  it('moves the focus to the result when it arrives and the focus is still on "Play"', async () => {
     add('Rogue');
+    await fixture.go('results');
     playButton().focus();
-    play();
+    await play();
     answer();
     TestBed.tick();
     expect(document.activeElement).toBe(find('.result-title'));
   });
 
-  it('calls a result old from a change until that change is undone', () => {
+  it('calls a result old from a change until that change is undone', async () => {
     add('Rogue');
     add('Bard');
-    play();
+    await play();
     answerAll();
     expect(old()).toBe('');
-    level('7');
+    await level('7');
     expect(old()).toBe('This fight was played before you changed Rogue 1 and Bard 1.');
     undo();
     expect(old()).toBe('');
   });
 
-  it('keeps a result current through a new name', () => {
+  it('keeps a result current through a new name', async () => {
     add('Rogue');
-    play();
+    await play();
     answerAll();
-    type(nameField(), 'Wren');
+    await change(() => type(nameField(), 'Wren'));
     expect(old()).toBe('');
   });
 
-  it('calls a result old after another order and after another fight', () => {
+  it('calls a result old after another order and after another fight', async () => {
     add('Rogue');
     add('Bard');
-    play();
+    await play();
     answerAll();
     const sentence = 'This fight was played before you changed the party or the fight.';
-    openCard(0);
-    tap('Copy Rogue 1');
+    await change(() => {
+      openCard(0);
+      tap('Copy Rogue 1');
+    });
     expect(old()).toBe(sentence);
     undo();
+    await fixture.go('encounter');
     find<HTMLInputElement>('input[name="fight-mode"][value="cr"]').click();
     fixture.detectChanges();
+    await fixture.go('results');
     expect(old()).toBe(sentence);
   });
 
-  it('says in the bar that the result is old when no change is left to take back', () => {
+  it('says in the bar that the result is old when no change is left to take back', async () => {
     add('Rogue');
-    play();
+    await play();
     answerAll();
-    level('7');
+    await level('7');
     expect(barText()).toBe('The whole party is level 7.');
     undo();
     undo();
@@ -167,22 +183,22 @@ describe('the bar and the old result of the Party Builder', () => {
     expect(find('.bar__undo')).toBeNull();
   });
 
-  it('shows the percentage of the fight before this one after the next result', () => {
+  it('shows the percentage of the fight before this one after the next result', async () => {
     add('Rogue');
-    play();
+    await play();
     answerAll();
     expect(find('.result-before')).toBeNull();
     const first = clean(find('.chance')).match(/\d+%/)![0];
-    level('7');
-    play();
+    await level('7');
+    await play();
     answerAll();
     expect(old()).toBe('');
     expect(clean(find('.result-before'))).toBe(`The fight before this one: ${first}.`);
   });
 
-  it('gives each character of the result a place to be found', () => {
+  it('gives each character of the result a place to be found', async () => {
     add('Rogue');
-    play();
+    await play();
     answerAll();
     const name = find('#did-1');
     expect(clean(name)).toBe('Rogue 1');

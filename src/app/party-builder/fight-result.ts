@@ -27,7 +27,7 @@ export interface Played {
   fight: Fight;
 }
 
-const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
+export const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
 /** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
 const count = (value: number) => value.toLocaleString('en-US');
@@ -168,9 +168,6 @@ export class FightResult {
     // The sentence with the feats in it speaks for whoever named none.
     return notes.find((text) => text.startsWith('Feats')) ?? notes[0] ?? '';
   });
-
-  /** For screen readers: one short line when something changes. */
-  protected readonly announcement = computed(() => announced(this.state()));
 }
 
 /** One short line on how the fight stands, for those who do not see it. */

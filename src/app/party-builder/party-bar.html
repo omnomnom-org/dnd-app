@@ -1,16 +1,25 @@
 <section class="bar" aria-label="Last change and play">
-  <p class="bar__text">{{ text() }}</p>
+  <p class="bar__text" tabindex="-1">
+    {{ text() }}
+    @if (results(); as link) {
+      <a [routerLink]="link">See the results</a>
+    }
+  </p>
   @if (canUndo()) {
     <button type="button" class="btn btn--ghost bar__undo" (click)="undone.emit()">
       <app-icon name="undo" [size]="18" /> Undo
     </button>
   }
-  <button
-    type="button"
-    class="btn btn--primary bar__play"
-    [attr.aria-disabled]="playing() || null"
-    (click)="playing() || playAsked.emit()"
-  >
-    <app-icon name="d20" [size]="18" /> {{ playing() ? 'Playing…' : label() }}
-  </button>
+  @if (stoppable()) {
+    <button type="button" class="btn bar__cancel" (click)="cancelled.emit()">Cancel</button>
+  } @else {
+    <button
+      type="button"
+      class="btn btn--primary bar__play"
+      [attr.aria-disabled]="playing() || null"
+      (click)="playing() || playAsked.emit()"
+    >
+      <app-icon name="d20" [size]="18" /> {{ playing() ? 'Playing…' : label() }}
+    </button>
+  }
 </section>

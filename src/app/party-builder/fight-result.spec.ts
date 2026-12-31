@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FightFacts, PartyResult, readAnswer } from '../core/party/party-result';
 import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
-import { FightResult } from './fight-result';
+import { FightResult, announced } from './fight-result';
 import { FEAT_HERO } from '../../dev/party.fixture';
 import { ITEM_HEROES } from '../../dev/party-items.fixture';
 
@@ -39,13 +39,16 @@ describe('FightResult', () => {
     failure: null,
     ...change,
   });
+  let shown: PlayState;
   const show = (change: Partial<PlayState> = {}, fight = byDifficulty(0), party = heroes) => {
-    fixture.componentRef.setInput('state', state(change));
+    shown = state(change);
+    fixture.componentRef.setInput('state', shown);
     fixture.componentRef.setInput('played', { heroes: party, fight });
     fixture.detectChanges();
   };
   const text = () => page.textContent!.replace(/\s+/g, ' ');
-  const said = () => page.querySelector('[role="status"]')!.textContent!.trim();
+  // The page's one live region says it; this is the sentence it is given.
+  const said = () => announced(shown);
   const row = (i: number) =>
     page.querySelectorAll('.members li')[i].textContent!.replace(/\s+/g, ' ');
 

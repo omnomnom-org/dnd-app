@@ -1,0 +1,58 @@
+@use 'party-parts';
+
+:host {
+  display: block;
+  // Room for the bar that lies over the foot of the page.
+  padding-bottom: 5rem;
+}
+.frame {
+  container: sim / inline-size;
+}
+.simhead {
+  padding-bottom: var(--space-4);
+}
+.simhead p {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-lg);
+  font-style: italic;
+}
+// One column of a comfortable width.
+.sub {
+  max-width: 46rem;
+  margin-inline: auto;
+  padding-top: var(--space-5);
+}
+
+// No bullets here, so no room is kept for them.
+.blocks {
+  margin-bottom: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-width: 2px;
+  border-radius: var(--radius-lg);
+}
+.errors__title {
+  margin: 0;
+  font: 600 1rem var(--font-body);
+  color: var(--danger);
+}
+.errors__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.errors__go {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}

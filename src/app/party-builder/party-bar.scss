@@ -1,4 +1,5 @@
 :host {
+  container-type: inline-size;
   position: fixed;
   inset: auto 0 0;
   z-index: 20;
@@ -23,6 +24,10 @@
   font-size: var(--text-sm);
   line-height: 1.35;
 }
+.bar__text a {
+  color: var(--link);
+  font-weight: 600;
+}
 .btn {
   flex: none;
   min-height: 2.75rem;
@@ -36,4 +41,14 @@
 .bar__play[aria-disabled='true'] {
   cursor: default;
   opacity: 0.7;
+}
+// Very large text: the sentence stands above its buttons.
+@container (max-width: 17rem) {
+  .bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .bar__text {
+    flex-basis: 100%;
+  }
 }

@@ -1,17 +1,23 @@
 import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Event as RouterEvent, NavigationEnd, Router, Scroll } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import {
+  Event as RouterEvent,
+  NavigationEnd,
+  provideRouter,
+  Router,
+  Scroll,
+} from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { itemList, speciesList } from '../../dev/party.fixture';
 import { ITEMS_URL } from '../core/party/item-lists';
 import { SPECIES_URL } from '../core/party/species-lists';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
 describe('the editor of one part of a character', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+  let fixture: Simulator;
   let page: HTMLElement;
 
   const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
@@ -27,8 +33,7 @@ describe('the editor of one part of a character', () => {
   const row = (part: string) => find(`[data-part="${part}"]`);
   const state = () => TestBed.inject(Location).getState() as { partyEditor?: boolean } | null;
   const settle = async () => {
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await fixture.settle();
     TestBed.tick();
   };
   const openOn = async (part: string) => {
@@ -46,13 +51,14 @@ describe('the editor of one part of a character', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     page = fixture.nativeElement;
-    document.body.append(page);
-    fixture.detectChanges();
     click('.add-hero');
     TestBed.inject(HttpTestingController).match(() => true);
     [...page.querySelectorAll('button')].find((b) => clean(b) === 'Fighter')!.click();
@@ -63,7 +69,6 @@ describe('the editor of one part of a character', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     fixture.destroy();
-    page.remove();
   });
 
   it('opens on the part of the row, names it and whose it is, and takes the focus', async () => {
@@ -281,7 +286,7 @@ describe('the editor of one part of a character', () => {
     click('.editor__undo');
     await settle();
     expect(find<HTMLSelectElement>('.editor app-weapon-choice select').value).toBe('Rapier');
-    expect(clean(find('.editor__said'))).toBe('Undone.');
+    expect(clean(find('.editor__said'))).toBe('Undone: Fighter 1: The weapon is the role’s again.');
     expect(document.activeElement).toBe(find('#ed-title'));
   });
 
@@ -301,7 +306,7 @@ describe('the editor of one part of a character', () => {
 
   it('goes to the first part when another class has taken this one away', async () => {
     await openOn('weapon');
-    fixture.componentInstance['changeClass']('monk');
+    fixture.shell['changeClass']('monk');
     fixture.detectChanges();
     await settle();
     expect(title()).toBe('Name, class, level and role');

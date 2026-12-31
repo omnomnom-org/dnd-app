@@ -5,7 +5,7 @@ import { beforeEach } from 'vitest';
 
 getTestBed().initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 
-// The Party Builder keeps the party in the browser; no test starts with another test's party.
+// The Encounter Simulator keeps the party in the browser; no test starts with another test's party.
 // Specs of the Pages Functions run in Node, which has no window.
 beforeEach(() => globalThis.window?.localStorage.clear());
 

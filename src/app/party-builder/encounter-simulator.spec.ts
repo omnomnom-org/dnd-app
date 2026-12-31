@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -10,10 +11,11 @@ import { FEATS_URL } from '../core/party/feat-lists';
 import { STORAGE_KEY } from '../core/party/party-draft';
 import { SPECIES_URL } from '../core/party/species-lists';
 import { SIMULATE_URL } from '../core/party/party.service';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
+import { SimPage } from './sim-pages';
 
-describe('PartyBuilder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('the Encounter Simulator', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -35,7 +37,12 @@ describe('PartyBuilder', () => {
     fixture.detectChanges();
   };
   const names = () => [...page.querySelectorAll('.hero__name')].map((e) => e.textContent!.trim());
-  const addRogue = () => {
+  // Each of the three sub-pages holds its own part of what one page held.
+  const on = async (sub: SimPage) => {
+    if (fixture.desk.page() !== sub) await fixture.go(sub);
+  };
+  const addRogue = async () => {
+    await on('party');
     if (!page.querySelector('.class-choice')) tap('Add a character');
     tap('Rogue');
     http.match((r) => r.method === 'GET');
@@ -65,28 +72,37 @@ describe('PartyBuilder', () => {
     http.expectOne(SIMULATE_URL).flush(body, { status, statusText: 'No' });
     fixture.detectChanges();
   };
-  const play = () => {
+  const play = async () => {
     page.querySelector<HTMLButtonElement>('.bar__play')!.click();
-    fixture.detectChanges();
+    await fixture.settle();
   };
   const select = (selector: string) => page.querySelector<HTMLElement>(selector);
   const alert = (where: 'party' | 'fight') =>
-    select(where === 'party' ? '.party .errors' : '.fight [role="alert"]');
+    select(where === 'party' ? '.blocks' : '.fight [role="alert"]');
   const errorList = () =>
     [...page.querySelectorAll('.errors__list li')].map((li) => li.textContent!.trim());
   const choose = (selector: string) => {
     select(selector)!.click();
     fixture.detectChanges();
   };
-  const way = (mode: string) => choose(`input[name="fight-mode"][value="${mode}"]`);
-  const pickRating = (cr: string) => type(page.querySelector('.fight select')!, cr, 'change');
+  const way = async (mode: string) => {
+    await on('encounter');
+    choose(`input[name="fight-mode"][value="${mode}"]`);
+  };
+  const pickRating = async (cr: string) => {
+    await on('encounter');
+    type(page.querySelector('.fight select')!, cr, 'change');
+  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     page = fixture.nativeElement;
@@ -97,21 +113,23 @@ describe('PartyBuilder', () => {
     http.verify();
   });
 
-  it('asks the server for nothing when it opens', () => {
+  it('asks the server for nothing when it opens', async () => {
     http.expectNone(() => true);
     expect(text()).toContain('No characters yet');
+    await on('results');
     expect(text()).toContain('Play a fight to see how it goes.');
+    http.expectNone(() => true);
   });
 
-  it('wakes the simulator on the first "Add a character"', () => {
+  it('wakes the simulator on the first "Add a character"', async () => {
     tap('Add a character');
     expect(http.match((r) => r.method === 'GET').map((r) => r.request.urlWithParams)).toEqual([
       '/api/party/monsters?limit=1',
     ]);
   });
 
-  it('says that a name is changed once, when its field is left', () => {
-    addRogue();
+  it('says that a name is changed once, when its field is left', async () => {
+    await addRogue();
     openCard(0);
     select('.row[data-part="basics"]')!.click();
     fixture.detectChanges();
@@ -129,16 +147,13 @@ describe('PartyBuilder', () => {
   });
 
   it('takes "Add a character" with nobody to the first class', async () => {
-    // Only what is in the document can have the focus.
-    document.body.append(page);
     tap('Add a character');
     http.match((r) => r.method === 'GET');
     await fixture.whenStable();
     expect(document.activeElement).toBe(select('.class-choice button'));
-    page.remove();
   });
 
-  it('gives six rogues in three taps', () => {
+  it('gives six rogues in three taps', async () => {
     tap('Rogue');
     http.match((r) => r.method === 'GET');
     openCard(0);
@@ -158,8 +173,8 @@ describe('PartyBuilder', () => {
     ]);
   });
 
-  it('copies and removes a character', () => {
-    addRogue();
+  it('copies and removes a character', async () => {
+    await addRogue();
     openCard(0);
     tap('Copy Rogue 1');
     expect(names()).toEqual(['Rogue 1', 'Rogue 2']);
@@ -168,28 +183,28 @@ describe('PartyBuilder', () => {
     expect(names()).toEqual(['Rogue 2']);
   });
 
-  it('sets the level of the whole party, also for who comes later', () => {
-    addRogue();
+  it('sets the level of the whole party, also for who comes later', async () => {
+    await addRogue();
     const level = page.querySelector<HTMLInputElement>('.party__level input')!;
     type(level, '9');
-    addRogue();
+    await addRogue();
     expect([...page.querySelectorAll('.hero__sub')].map((e) => e.textContent!.trim())).toEqual([
       'Rogue 9, burst damage',
       'Rogue 9, burst damage',
     ]);
   });
 
-  it('says what is missing and sends nothing', () => {
-    play();
+  it('says what is missing and sends nothing', async () => {
+    await play();
     expect(errorList()).toEqual(['Add a character first.']);
     http.expectNone(SIMULATE_URL);
   });
 
-  it('plays a fight and shows the result', () => {
-    addRogue();
+  it('plays a fight and shows the result', async () => {
+    await addRogue();
     openCard(0);
     tap('Fill the party with copies of Rogue 1');
-    play();
+    await play();
 
     const body = answer();
     expect(body.party).toHaveLength(6);
@@ -208,11 +223,11 @@ describe('PartyBuilder', () => {
     expect(text()).not.toContain('Cancel');
   });
 
-  it('says once, not on every card, that a role is incomplete', () => {
-    addRogue();
+  it('says once, not on every card, that a role is incomplete', async () => {
+    await addRogue();
     openCard(0);
     tap('Copy Rogue 1');
-    play();
+    await play();
     const request = http.expectOne(SIMULATE_URL);
     const note = simulate(request.request.body as SimulateRequest).members[0].hero.notes[0];
     expect(note.code).toBe('role-incomplete');
@@ -223,9 +238,9 @@ describe('PartyBuilder', () => {
     expect(text()).not.toContain('Species are not played');
   });
 
-  it('keeps a result it has when cancelled, and lets no late answer in', () => {
-    addRogue();
-    play();
+  it('keeps a result it has when cancelled, and lets no late answer in', async () => {
+    await addRogue();
+    await play();
     answer();
     const second = http.expectOne(SIMULATE_URL);
     tap('Cancel');
@@ -233,22 +248,24 @@ describe('PartyBuilder', () => {
     expect(text()).toContain('Based on 50 fights.');
   });
 
-  it('starts no second fight while one is under way', () => {
-    addRogue();
-    play();
+  it('starts no second fight while one is under way', async () => {
+    await addRogue();
+    await play();
     const first = http.expectOne(SIMULATE_URL);
-    play();
+    await play();
     expect(first.cancelled).toBe(false);
     http.expectNone(SIMULATE_URL);
   });
 
-  it('keeps the party when the simulator does not answer, and tries again', () => {
-    addRogue();
-    play();
+  it('keeps the party when the simulator does not answer, and tries again', async () => {
+    await addRogue();
+    await play();
     http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
     fixture.detectChanges();
     expect(text()).toContain('The simulator did not answer. Nothing is lost.');
+    await on('party');
     expect(names()).toEqual(['Rogue 1']);
+    await on('results');
     tap('Try again');
     answerAll();
     expect(page.querySelector('.chance')).toBeTruthy();
@@ -256,11 +273,12 @@ describe('PartyBuilder', () => {
 
   // Behind the open editor nothing of the page is read out, so the editor says it.
   const editorSaid = () => select('.editor__said')!.textContent!.trim();
-  const resultSaid = () => select('app-fight-result [role="status"]')!.textContent!.trim();
+  const resultSaid = () => select('.frame > [role="status"]')!.textContent!.trim();
 
-  it('says the result inside the editor that is open when the fight ends', () => {
-    addRogue();
-    play();
+  it('says the result inside the editor that is open when the fight ends', async () => {
+    await addRogue();
+    await play();
+    await on('party');
     editBasics(0);
     answer();
     // Not every step of the way, only how it ended.
@@ -271,21 +289,28 @@ describe('PartyBuilder', () => {
     expect(editorSaid()).toBe(resultSaid());
   });
 
-  it('says a failure inside the editor that is open when it arrives', () => {
-    addRogue();
-    play();
+  it('says a failure inside the editor that is open when it arrives', async () => {
+    await addRogue();
+    await play();
+    await on('party');
     editBasics(0);
     fail(500);
     expect(editorSaid()).toBe('The simulator did not answer. Nothing is lost.');
   });
 
-  it('keeps a refusal of "Try again" off a character that has changed since', () => {
-    addRogue();
-    play();
+  it('keeps a refusal of "Try again" off a character that has changed since', async () => {
+    await addRogue();
+    await play();
     fail(500);
+    await on('party');
     editBasics(0);
     type(nameField(), 'Wren');
+    // "Try again" stands with the results, so the editor is closed for it and opened again.
+    choose('.editor__x');
+    await on('results');
     tap('Try again');
+    await on('party');
+    editBasics(0);
     // The same fight as before, so the refusal is about the rogue as they were.
     fail(422, { errors: [{ field: 'party[0].level', message: 'Bad level.' }] });
     expect(alert('party')).toBeNull();
@@ -293,9 +318,9 @@ describe('PartyBuilder', () => {
     expect(select('.editor')!.textContent).not.toContain('Bad level.');
   });
 
-  it('shows errors about the fight there and all others above the cards', () => {
-    addRogue();
-    play();
+  it('shows errors about the fight there and all others above the cards', async () => {
+    await addRogue();
+    await play();
     fail(422, {
       errors: [
         { field: 'party[0].level', message: 'Bad level.' },
@@ -303,92 +328,109 @@ describe('PartyBuilder', () => {
         { field: 'challenge.shape', message: 'No such group.' },
       ],
     });
-    expect(errorList()).toEqual(['Rogue 1, name, class, level and role: Bad level.']);
-    expect(alert('fight')!.textContent).toContain('Bad monster.');
-    expect(alert('fight')!.textContent).toContain('No such group.');
+    expect(errorList()).toEqual([
+      'Rogue 1, name, class, level and role: Bad level.',
+      'Bad monster.',
+      'No such group.',
+    ]);
     expect(document.activeElement).toBe(alert('party'));
     expect(text()).toContain('The fight was not played. The reason stands above.');
+    await on('encounter');
+    expect(alert('fight')!.textContent).toContain('Bad monster.');
+    expect(alert('fight')!.textContent).toContain('No such group.');
   });
 
-  it('says whose name was refused, in words', () => {
-    addRogue();
+  it('says whose name was refused, in words', async () => {
+    await addRogue();
     openCard(0);
     tap('Copy Rogue 1');
     editBasics(1);
     type(nameField(), 'Bo 🗡');
-    play();
+    await play();
     fail(422, { errors: [{ field: 'party[1].name', message: 'must match "[\\p{L}]"' }] });
     expect(alert('party')!.textContent).toContain('“Bo 🗡” cannot be used as a name.');
     expect(alert('party')!.textContent).not.toContain('must match');
   });
 
-  it('says at the fight that a monster is missing, and moves the focus there', () => {
-    addRogue();
-    way('monsters');
-    play();
-    expect(alert('party')).toBeNull();
+  it('says at the fight that a monster is missing, and moves the focus there', async () => {
+    await addRogue();
+    await way('monsters');
+    await play();
+    expect(errorList()).toEqual(['Pick at least one monster.']);
     expect(alert('fight')!.textContent!.trim()).toBe('Pick at least one monster.');
-    expect(document.activeElement).toBe(alert('fight'));
+    expect(document.activeElement).toBe(alert('party'));
   });
 
-  it('takes an error away when what it is about changes', () => {
-    play();
+  it('takes an error away when what it is about changes', async () => {
+    await play();
     expect(document.activeElement).toBe(alert('party'));
-    addRogue();
+    await addRogue();
     expect(alert('party')).toBeNull();
 
-    way('monsters');
-    play();
+    await way('monsters');
+    await play();
+    await on('party');
     type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
+    await on('encounter');
     expect(alert('fight')).toBeTruthy();
-    way('difficulty');
+    await way('difficulty');
     expect(alert('fight')).toBeNull();
   });
 
-  it('takes a refusal away with its reason, and keeps the other', () => {
-    addRogue();
-    play();
+  it('takes a refusal away with its reason, and keeps the other', async () => {
+    await addRogue();
+    await play();
     fail(422, {
       errors: [
         { field: 'party[0].level', message: 'Bad level.' },
         { field: 'challenge', message: 'No such fight.' },
       ],
     });
+    await on('encounter');
     choose('input[name="difficulty"][value="high"]');
     expect(alert('fight')).toBeNull();
     expect(alert('party')!.textContent).toContain('Bad level.');
+    expect(alert('party')!.textContent).not.toContain('No such fight.');
+    await on('party');
     type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
     expect(alert('party')).toBeNull();
+    await on('results');
     expect(text()).toContain('Play a fight to see how it goes.');
     expect(text()).not.toContain('The reason stands above');
   });
 
   it.each([
-    ['the fight', () => choose('input[name="shape"][value="swarm"]')],
+    [
+      'the fight',
+      async () => {
+        await on('encounter');
+        choose('input[name="shape"][value="swarm"]');
+      },
+    ],
     ['the party', () => addRogue()],
-  ])('takes a refusal without a field away when %s changes', (_, change) => {
-    addRogue();
-    play();
+  ])('takes a refusal without a field away when %s changes', async (_, change) => {
+    await addRogue();
+    await play();
     fail(422, { detail: 'Too large for one fight.' });
     expect(alert('party')!.textContent).toContain('Too large for one fight.');
-    change();
+    await change();
     expect(alert('party')).toBeNull();
   });
 
-  it('sends the name, role and level typed in a card', () => {
-    addRogue();
+  it('sends the name, role and level typed in a card', async () => {
+    await addRogue();
     editBasics(0);
     type(nameField(), 'Vex');
     type(page.querySelector<HTMLSelectElement>('.editor .hero-level')!, '11', 'change');
     choose('.editor input[value="sustained-dps"]');
-    play();
+    await play();
     expect(answer().party[0]).toMatchObject({ name: 'Vex', level: 11, role: 'sustained-dps' });
     answer();
     answer();
   });
 
-  it('puts the level of the whole party into range', () => {
-    addRogue();
+  it('puts the level of the whole party into range', async () => {
+    await addRogue();
     const level = page.querySelector<HTMLInputElement>('.party__level input')!;
     type(level, '99');
     type(level, '99', 'change');
@@ -400,8 +442,8 @@ describe('PartyBuilder', () => {
     expect(level.value).toBe('20');
   });
 
-  it('keeps one card open at a time', () => {
-    addRogue();
+  it('keeps one card open at a time', async () => {
+    await addRogue();
     openCard(0);
     tap('Copy Rogue 1');
     const expanded = () =>
@@ -411,9 +453,9 @@ describe('PartyBuilder', () => {
     expect(expanded()).toEqual(['true', 'false']);
   });
 
-  it('follows a new and a removed character with the focus', () => {
+  it('follows a new and a removed character with the focus', async () => {
     const summary = (i: number) => page.querySelectorAll('.card__toggle')[i];
-    addRogue();
+    await addRogue();
     // Another of the same class is one tap away, so the focus stays on it.
     button('Rogue').focus();
     tap('Rogue');
@@ -432,17 +474,17 @@ describe('PartyBuilder', () => {
     expect(document.activeElement).toBe(select('.add-hero'));
   });
 
-  it('moves the focus to the result when "Cancel" goes away', () => {
+  it('moves the focus to the result when "Cancel" goes away', async () => {
     const heading = () => select('.result-title');
-    addRogue();
-    play();
+    await addRogue();
+    await play();
     button('Cancel').focus();
     tap('Cancel');
     http.expectOne(SIMULATE_URL);
     expect(document.activeElement).toBe(heading());
-    expect(select('app-fight-result [role="status"]')!.textContent).toBe('Cancelled.');
+    expect(select('.frame > [role="status"]')!.textContent).toBe('Cancelled.');
 
-    play();
+    await play();
     answer();
     button('Cancel').focus();
     answer();
@@ -451,29 +493,35 @@ describe('PartyBuilder', () => {
     expect(document.activeElement).toBe(heading());
   });
 
-  it('leaves the focus alone when the fight ends elsewhere', () => {
-    addRogue();
-    play();
+  it('leaves the focus alone when the fight ends elsewhere', async () => {
+    await addRogue();
+    await play();
+    await on('party');
     button('Add a character').focus();
     answerAll();
     expect(document.activeElement).toBe(button('Add a character'));
   });
 
-  it('stops asking when the page is left', () => {
-    addRogue();
-    play();
+  it('goes on with the fight when the page is left', async () => {
+    await addRogue();
+    await play();
     answer();
     const second = http.expectOne(SIMULATE_URL);
     fixture.destroy();
-    expect(second.cancelled).toBe(true);
+    // The fight is kept with the route, for as long as the site is open.
+    expect(second.cancelled).toBe(false);
+    second.flush(simulate(second.request.body as SimulateRequest));
+    http.expectOne(SIMULATE_URL).flush(simulate(second.request.body as SimulateRequest));
   });
 
-  it('tries again with the fight as it was asked, and moves the focus to the result', () => {
-    addRogue();
-    play();
+  it('tries again with the fight as it was asked, and moves the focus to the result', async () => {
+    await addRogue();
+    await play();
     fail(500);
-    addRogue();
+    await addRogue();
+    await on('encounter');
     choose('input[name="difficulty"][value="high"]');
+    await on('results');
     tap('Try again');
     expect(document.activeElement).toBe(select('.result-title'));
     const body = answer();
@@ -483,24 +531,24 @@ describe('PartyBuilder', () => {
     answer();
   });
 
-  it('keeps the picked monsters for the later steps', () => {
-    addRogue();
-    way('monsters');
-    fixture.componentInstance['fight'].update((fight) => ({
+  it('keeps the picked monsters for the later steps', async () => {
+    await addRogue();
+    await way('monsters');
+    fixture.editing.fight.update((fight) => ({
       ...fight,
       picks: [{ ...MONSTERS[0], count: 2 }],
     }));
     fixture.detectChanges();
-    play();
+    await play();
     for (let step = 0; step < 3; step++) {
       expect(answer().enemies).toEqual([{ monsterSlug: 'bandit', count: 2 }]);
     }
   });
 
-  it('plays a Challenge Rating and sends the found monsters on', () => {
-    addRogue();
-    way('cr');
-    play();
+  it('plays a Challenge Rating and sends the found monsters on', async () => {
+    await addRogue();
+    await way('cr');
+    await play();
     expect(answer().challenge).toStrictEqual({ cr: 5, shape: 'single' });
     for (let step = 1; step < 3; step++) {
       const body = answer();
@@ -512,15 +560,16 @@ describe('PartyBuilder', () => {
     expect(text()).not.toContain('You asked for');
   });
 
-  it('tries a Challenge Rating again as it was asked', () => {
-    addRogue();
-    way('cr');
-    pickRating('3');
+  it('tries a Challenge Rating again as it was asked', async () => {
+    await addRogue();
+    await way('cr');
+    await pickRating('3');
     choose('input[name="shape"][value="mixed"]');
-    play();
+    await play();
     fail(500);
-    pickRating('8');
-    way('difficulty');
+    await pickRating('8');
+    await way('difficulty');
+    await on('results');
     tap('Try again');
     expect(answer().challenge).toStrictEqual({ cr: 3, shape: 'mixed' });
     answer();
@@ -531,28 +580,29 @@ describe('PartyBuilder', () => {
     );
   });
 
-  it('shows a refused Challenge Rating at the fight, until it changes', () => {
-    addRogue();
-    way('cr');
-    play();
+  it('shows a refused Challenge Rating at the fight, until it changes', async () => {
+    await addRogue();
+    await way('cr');
+    await play();
     fail(422, { errors: [{ field: 'challenge.cr', message: 'No monster of that rating.' }] });
-    expect(alert('party')).toBeNull();
+    expect(errorList()).toEqual(['No monster of that rating.']);
+    expect(document.activeElement).toBe(alert('party'));
+    await on('encounter');
     expect(alert('fight')!.textContent!.trim()).toBe('No monster of that rating.');
-    expect(document.activeElement).toBe(alert('fight'));
-    pickRating('6');
+    await pickRating('6');
     expect(alert('fight')).toBeNull();
   });
 
   it.each([
     ['Ranger', 'The simulator does not play the ranger’s spell slots yet.', false],
     ['Wizard', 'The standard list has no spell above level 3', true],
-  ])('says what is missing for a %s', (className, sentence, onlyHigh) => {
+  ])('says what is missing for a %s', async (className, sentence, onlyHigh) => {
     const level = () => page.querySelector<HTMLInputElement>('.party__level input')!;
     tap('Add a character');
     http.match((r) => r.method === 'GET');
     tap(className);
     type(level(), onlyHigh ? '7' : '3');
-    play();
+    await play();
     // Without the simulator's own word on it.
     for (let step = 0; step < 3; step++) {
       const request = http.expectOne(SIMULATE_URL);
@@ -565,8 +615,8 @@ describe('PartyBuilder', () => {
   });
 });
 
-describe('PartyBuilder with magic items', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('the Encounter Simulator with magic items', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -602,7 +652,11 @@ describe('PartyBuilder with magic items', () => {
     click('.editor .add');
     click(`.editor .pick[data-value="${slug}"]`);
   };
-  const play = () => click('.bar__play');
+  // "Play" leads to the results; the test goes on at the party.
+  const play = async () => {
+    click('.bar__play');
+    await fixture.go('party');
+  };
   /** Answers all steps, and gives back what the last one asked. */
   const answer = (items: object[]) => {
     let asked!: SimulateRequest;
@@ -623,10 +677,13 @@ describe('PartyBuilder with magic items', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     page = fixture.nativeElement;
@@ -649,11 +706,11 @@ describe('PartyBuilder with magic items', () => {
   const bag = { of: 'item', name: 'cloak-of-protection', grade: 'no-effect', text: 'Outdone.' };
   const row = () => page.querySelector('.editor .item');
 
-  it('shows the answer’s word on an item until the character changes', () => {
+  it('shows the answer’s word on an item until the character changes', async () => {
     openItems();
     take('cloak-of-protection');
     click('.editor__x');
-    play();
+    await play();
     answer([bag]);
 
     openItems();
@@ -665,12 +722,12 @@ describe('PartyBuilder with magic items', () => {
     expect(clean(row()!.querySelector('.item__text'))).not.toBe('Outdone.');
   });
 
-  it('puts a refusal at the item it names', () => {
+  it('puts a refusal at the item it names', async () => {
     openItems();
     take('cloak-of-protection');
     take('ring-of-protection');
     click('.editor__x');
-    play();
+    await play();
     refuse({
       errors: [
         { field: 'party[0].items[1].item', message: 'no such ring here', code: 'item-attunement' },
@@ -682,11 +739,11 @@ describe('PartyBuilder with magic items', () => {
     expect(clean(ring.querySelector('.faults'))).toContain('no such ring here');
   });
 
-  it('puts too many attuned items at the head of the part', () => {
+  it('puts too many attuned items at the head of the part', async () => {
     openItems();
     take('cloak-of-protection');
     click('.editor__x');
-    play();
+    await play();
     refuse(ITEM_REFUSALS.tooManyAttuned);
     expect(clean(page.querySelector('app-hero-card'))).toContain('leave 1 out');
     openItems();
@@ -694,12 +751,12 @@ describe('PartyBuilder with magic items', () => {
     expect(row()!.querySelector('.faults')).toBeNull();
   });
 
-  it('copies a character with their items', () => {
+  it('copies a character with their items', async () => {
     openItems();
     take('cloak-of-protection');
     click('.editor__x');
     click('.card__copy');
-    play();
+    await play();
     const { party } = answer([]);
     expect(party.map((member) => ('items' in member ? member.items : undefined))).toEqual([
       [{ item: 'cloak-of-protection' }],
@@ -707,7 +764,7 @@ describe('PartyBuilder with magic items', () => {
     ]);
   });
 
-  it('keeps the items when the class changes, and does not send what it cannot use', () => {
+  it('keeps the items when the class changes, and does not send what it cannot use', async () => {
     openItems();
     // An item with a bonus opens its kinds first.
     click('.editor .add');
@@ -731,7 +788,7 @@ describe('PartyBuilder with magic items', () => {
     ]);
     expect(clean(row()!.querySelector('.item__unused'))).toContain('Not used:');
     click('.editor__x');
-    play();
+    await play();
     const request = http.expectOne(SIMULATE_URL);
     const { party } = request.request.body as SimulateRequest;
     expect('items' in party[0] ? party[0].items : undefined).toEqual([
@@ -748,8 +805,8 @@ describe('PartyBuilder with magic items', () => {
   });
 });
 
-describe('PartyBuilder with a kept party that was edited, or whose lists did not load', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('the Encounter Simulator with a kept party that was edited, or whose lists did not load', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -759,10 +816,13 @@ describe('PartyBuilder with a kept party that was edited, or whose lists did not
   const hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
   const start = async (lists: boolean) => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
     fixture.detectChanges();
@@ -775,9 +835,9 @@ describe('PartyBuilder with a kept party that was edited, or whose lists did not
     }
     fixture.detectChanges();
   };
-  const play = () => {
+  const play = async () => {
     page.querySelector<HTMLElement>('.bar__play')!.click();
-    fixture.detectChanges();
+    await fixture.go('party');
     return http.expectOne(SIMULATE_URL);
   };
 
@@ -799,7 +859,7 @@ describe('PartyBuilder with a kept party that was edited, or whose lists did not
       { ...hero, id: 2, name: 'Bo', species: { species: 'dwarf', option: 'elven-lineage-drow' } },
     ]);
     await start(true);
-    const request = play();
+    const request = await play();
     const { party } = request.request.body as SimulateRequest;
     const sent = party as { species?: unknown; feats?: unknown[] }[];
     expect(sent[0].feats).toEqual([{ feat: 'savage-attacker', from: 'other' }]);
@@ -808,7 +868,7 @@ describe('PartyBuilder with a kept party that was edited, or whose lists did not
     const error = { field: 'party[0].feats[0].feat', message: 'not this feat' };
     request.flush({ errors: [error] }, { status: 422, statusText: 'No' });
     fixture.detectChanges();
-    expect(clean(page.querySelector('.errors')!)).toContain(
+    expect(clean(page.querySelector('.blocks')!)).toContain(
       'Ash, background and feats: not this feat',
     );
     // What is kept is left as it is.
@@ -818,7 +878,7 @@ describe('PartyBuilder with a kept party that was edited, or whose lists did not
   it('says a missing choice in its own words where the list did not load', async () => {
     kept([{ ...hero, species: { species: 'elf' } }]);
     await start(false);
-    const request = play();
+    const request = await play();
     const message = 'an elf has a lineage: name elven-lineage-drow or elven-lineage-wood-elf';
     request.flush(
       { errors: [{ field: 'party[0].species.option', message }] },

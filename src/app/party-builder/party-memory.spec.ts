@@ -1,21 +1,29 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEY } from '../core/party/party-draft';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 import { WRITE_DELAY_MS } from './party-editing';
 
-describe('undo and memory of the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('undo and memory of the Party Builder', async () => {
+  let fixture: Simulator | null;
   let page: HTMLElement;
 
   const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
-  const open = () => {
-    fixture = TestBed.createComponent(PartyBuilder);
+  // Opened once more in the same test, the site is loaded anew, with what a route keeps.
+  const open = async () => {
+    if (fixture) TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    fixture = await mountSimulator();
     page = fixture.nativeElement;
-    document.body.append(page);
-    fixture.detectChanges();
   };
   const button = (name: string, within: Element = page) => {
     const found = [...within.querySelectorAll('button')].find((b) => clean(b) === name);
@@ -24,12 +32,12 @@ describe('undo and memory of the Party Builder', () => {
   };
   const tap = (name: string, within?: Element) => {
     button(name, within).click();
-    fixture.detectChanges();
+    fixture!.detectChanges();
   };
   const type = (field: HTMLInputElement, value: string) => {
     field.value = value;
     field.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    fixture!.detectChanges();
   };
   const add = (className: string) => {
     if (!page.querySelector('.class-choice')) tap('Add a character');
@@ -43,17 +51,17 @@ describe('undo and memory of the Party Builder', () => {
     const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
     if (toggle.getAttribute('aria-expanded') === 'true') return;
     toggle.click();
-    fixture.detectChanges();
+    fixture!.detectChanges();
   };
   // The editor on the name, class, level and role of one character.
   const basics = (index = 0) => {
     const id = Number(page.querySelectorAll<HTMLElement>('app-hero-card')[index].dataset['hero']);
-    const at = fixture.componentInstance['editAt']();
+    const at = fixture!.desk.editAt();
     if (at?.id !== id || at.part !== 'basics') {
       openCard(index);
       const card = page.querySelectorAll('app-hero-card')[index];
       card.querySelector<HTMLElement>('.row[data-part="basics"]')!.click();
-      fixture.detectChanges();
+      fixture!.detectChanges();
     }
     return page.querySelector<HTMLElement>('dialog.editor')!;
   };
@@ -70,31 +78,26 @@ describe('undo and memory of the Party Builder', () => {
     (JSON.parse(stored()!) as { heroes: { name: string }[] }).heroes.map((h) => h.name);
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    });
+    fixture = null;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   });
 
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    page.remove();
   });
 
-  it('writes the party a moment after a change and finds it again', () => {
-    open();
+  it('writes the party a moment after a change and finds it again', async () => {
+    await open();
     add('Rogue');
     expect(stored()).toBeNull();
     vi.advanceTimersByTime(WRITE_DELAY_MS);
     expect(storedNames()).toEqual(['Rogue 1']);
     type(levelOfAll(), '11');
     vi.advanceTimersByTime(WRITE_DELAY_MS);
-    fixture.destroy();
-    page.remove();
+    fixture!.destroy();
 
-    open();
+    await open();
     expect(names()).toEqual(['Rogue 1']);
     expect(subs()[0]).toContain('Rogue 11,');
     expect(levelOfAll().value).toBe('11');
@@ -102,19 +105,19 @@ describe('undo and memory of the Party Builder', () => {
     expect(undoButton()).toBeNull();
   });
 
-  it('writes what is waiting when the window goes away or the page is left', () => {
-    open();
+  it('writes what is waiting when the window goes away or the page is left', async () => {
+    await open();
     add('Rogue');
     window.dispatchEvent(new Event('pagehide'));
     expect(storedNames()).toEqual(['Rogue 1']);
     add('Bard');
-    fixture.destroy();
+    fixture!.destroy();
     expect(storedNames()).toEqual(['Rogue 1', 'Bard 1']);
   });
 
-  it('says that the stored party cannot be read, and leaves it until something changes', () => {
+  it('says that the stored party cannot be read, and leaves it until something changes', async () => {
     localStorage.setItem(STORAGE_KEY, '{broken');
-    open();
+    await open();
     expect(notice()).toBe('The saved party could not be read. Start a new one.');
     window.dispatchEvent(new Event('pagehide'));
     expect(stored()).toBe('{broken');
@@ -124,34 +127,34 @@ describe('undo and memory of the Party Builder', () => {
     expect(storedNames()).toEqual(['Rogue 1']);
   });
 
-  it('says that another class forgot the feats of the class levels, and undoes it', () => {
+  it('says that another class forgot the feats of the class levels, and undoes it', async () => {
     const feats = [{ feat: 'grappler', from: 'class', level: 4, choices: { raise: ['str'] } }];
     const heroes = [{ name: 'Wren', classSlug: 'fighter', role: 'tank', level: 5, feats }];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
-    open();
+    await open();
     const select = basics(0).querySelector<HTMLSelectElement>('.hero-class')!;
     select.value = 'monk';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    fixture!.detectChanges();
 
     expect(status()).toBe(
       'Wren is now a monk. The feats picked at class levels were for another class and are forgotten.',
     );
-    expect(fixture.componentInstance['heroes']()[0].feats).toBeUndefined();
+    expect(fixture!.editing.heroes()[0].feats).toBeUndefined();
     undo();
-    expect(fixture.componentInstance['heroes']()[0].feats).toEqual(feats);
+    expect(fixture!.editing.heroes()[0].feats).toEqual(feats);
   });
 
   it.each([
     [1, '1 saved character could not be read and is left out.'],
     [2, '2 saved characters could not be read and are left out.'],
-  ])('says how many of the stored characters it left out: %i', (lost, sentence) => {
+  ])('says how many of the stored characters it left out: %i', async (lost, sentence) => {
     const heroes = [
       { name: 'Wren', classSlug: 'rogue', role: 'burst', level: 3 },
       ...Array.from({ length: lost }, () => ({ classSlug: 'artificer' })),
     ];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
-    open();
+    await open();
     expect(names()).toEqual(['Wren']);
     expect(notice()).toBe(sentence);
   });
@@ -167,28 +170,31 @@ describe('undo and memory of the Party Builder', () => {
       [unreadable],
       '1 saved character could not be read and is left out. 1 saved character is left out: only six characters fit.',
     ],
-  ])('says that only six fit, of %i readable characters and %j', (fit, broken, sentence) => {
+  ])('says that only six fit, of %i readable characters and %j', async (fit, broken, sentence) => {
     const heroes = [...Array.from({ length: fit }, () => wren), ...broken];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
-    open();
+    await open();
     expect(names()).toHaveLength(6);
     expect(notice()).toBe(sentence);
   });
 
-  it.each(['getItem', 'setItem'] as const)('works without storage when %s is refused', (method) => {
-    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
-      throw new DOMException('no', 'SecurityError');
-    });
-    open();
-    add('Rogue');
-    vi.advanceTimersByTime(WRITE_DELAY_MS);
-    fixture.detectChanges();
-    expect(names()).toEqual(['Rogue 1']);
-    expect(clean(page)).toContain('This browser does not keep the party.');
-  });
+  it.each(['getItem', 'setItem'] as const)(
+    'works without storage when %s is refused',
+    async (method) => {
+      vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+        throw new DOMException('no', 'SecurityError');
+      });
+      await open();
+      add('Rogue');
+      vi.advanceTimersByTime(WRITE_DELAY_MS);
+      fixture!.detectChanges();
+      expect(names()).toEqual(['Rogue 1']);
+      expect(clean(page)).toContain('This browser does not keep the party.');
+    },
+  );
 
-  it('clears the party with "Start afresh" and brings it back with "Undo"', () => {
-    open();
+  it('clears the party with "Start afresh" and brings it back with "Undo"', async () => {
+    await open();
     add('Rogue');
     add('Bard');
     tap('Start afresh');
@@ -198,12 +204,12 @@ describe('undo and memory of the Party Builder', () => {
     expect(storedNames()).toEqual([]);
     undo();
     expect(names()).toEqual(['Rogue 1', 'Bard 1']);
-    expect(status()).toBe('Undone.');
+    expect(status()).toBe('Undone: The party is cleared.');
     expect(document.activeElement!.id).toBe('party-title');
   });
 
-  it('undoes adding, copying, filling, removing and a change of class, one at a time', () => {
-    open();
+  it('undoes adding, copying, filling, removing and a change of class, one at a time', async () => {
+    await open();
     add('Rogue');
     add('Bard');
     expect(lastChange()).toBe('Bard 1 is added. 2 of 6.');
@@ -219,7 +225,7 @@ describe('undo and memory of the Party Builder', () => {
     const select = basics(0).querySelector<HTMLSelectElement>('.hero-class')!;
     select.value = 'monk';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    fixture!.detectChanges();
     expect(status()).toBe('Monk 1 is now a monk.');
 
     undo();
@@ -238,8 +244,8 @@ describe('undo and memory of the Party Builder', () => {
     expect(undoButton()).toBeNull();
   });
 
-  it('takes what is typed into one field for one step', () => {
-    open();
+  it('takes what is typed into one field for one step', async () => {
+    await open();
     add('Rogue');
     add('Bard');
     type(nameField(0), 'W');
@@ -253,8 +259,8 @@ describe('undo and memory of the Party Builder', () => {
     expect(names()).toEqual(['Rogue 1', 'Bard 1']);
   });
 
-  it('has nothing to undo where the typing ends as it began', () => {
-    open();
+  it('has nothing to undo where the typing ends as it began', async () => {
+    await open();
     add('Rogue');
     type(nameField(), 'Rogue 1x');
     type(nameField(), 'Rogue 1');
@@ -263,8 +269,8 @@ describe('undo and memory of the Party Builder', () => {
     expect(names()).toEqual([]);
   });
 
-  it('undoes the level of the whole party, however it was typed', () => {
-    open();
+  it('undoes the level of the whole party, however it was typed', async () => {
+    await open();
     add('Rogue');
     add('Bard');
     type(levelOfAll(), '1');
@@ -276,17 +282,18 @@ describe('undo and memory of the Party Builder', () => {
     expect(names()).toHaveLength(2);
   });
 
-  it('undoes a change of the fight', () => {
-    open();
+  it('undoes a change of the fight', async () => {
+    await open();
     add('Rogue');
+    await fixture!.go('encounter');
     const mode = () =>
       page.querySelector<HTMLInputElement>('app-fight-picker input:checked')!.value;
     const before = mode();
     const other = page.querySelector<HTMLInputElement>('app-fight-picker input[value="cr"]')!;
     other.click();
-    fixture.detectChanges();
+    fixture!.detectChanges();
     expect(mode()).toBe('cr');
-    expect(status()).toBe('The fight is changed.');
+    expect(status()).toBe('The encounter is changed.');
     undo();
     expect(mode()).toBe(before);
   });

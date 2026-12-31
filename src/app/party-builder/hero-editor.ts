@@ -31,7 +31,7 @@ import { WeaponChoice } from './weapon-choice';
 
 /**
  * One part of one character, in a sheet over the page: the only dialog of the
- * Party Builder. It is open while it has a character. The Back button closes it,
+ * Encounter Simulator. It is open while it has a character. The Back button closes it,
  * so every way of closing it goes back one entry of the history.
  */
 @Component({
