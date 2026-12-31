@@ -1,5 +1,6 @@
 import { sameHero } from '../core/party/party-draft';
 import { FightSettings, Hero, crText, fightOf, DIFFICULTIES } from '../core/party/party.model';
+import { Change } from './party-editing';
 
 /** The form as it was when a result was asked for. */
 export interface Asked {
@@ -8,6 +9,12 @@ export interface Asked {
 }
 
 export const called = (hero: Hero) => hero.name.trim() || 'A character';
+
+/** A change of one character, said with their name where its own words leave it out. */
+export function namedChange({ text, heroId }: Change, heroes: readonly Hero[]): string {
+  const name = heroes.find((hero) => hero.id === heroId)?.name.trim();
+  return name && !text.includes(name) ? `${name}: ${text}` : text;
+}
 
 /** "Wren", "Wren and Odile", "Wren, Odile and Mira". */
 export const listed = (words: readonly string[]) =>

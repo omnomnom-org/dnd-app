@@ -25,7 +25,7 @@ import {
   injectHeroLists,
   injectKnow,
 } from './hero-parts';
-import { called, readyText } from './old-result';
+import { called, namedChange, readyText } from './old-result';
 import { PartyBar } from './party-bar';
 import { PartyEditing } from './party-editing';
 import { PartyPlay, PlayNews } from './party-play';
@@ -112,12 +112,7 @@ export class EncounterSimulator {
   // A sentence that names nobody is read with the name of whose change it was.
   private readonly lastChange = computed(() => {
     const last = this.editing.last();
-    if (!last) return '';
-    const name = this.editing
-      .heroes()
-      .find((hero) => hero.id === last.heroId)
-      ?.name.trim();
-    return name && !last.text.includes(name) ? `${name}: ${last.text}` : last.text;
+    return last ? namedChange(last, this.editing.heroes()) : '';
   });
   /** The foot of the editor offers to undo what was done in the part it shows. */
   protected readonly lastHere = computed(() => {

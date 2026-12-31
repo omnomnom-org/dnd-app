@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import {
   PartyDraft,
   ReadDraft,
@@ -65,6 +65,8 @@ export class PartyEditing {
 
   private readonly steps = signal<Step[]>([]);
   readonly last = computed<Change | null>(() => this.steps().at(-1) ?? null);
+  /** The steps of "Undo", the newest last: the very objects `last` has been. */
+  readonly changes: Signal<readonly Change[]> = this.steps.asReadonly();
   readonly canUndo = computed(() => this.steps().length > 0);
 
   /** False once the browser refused to read or write the party. */

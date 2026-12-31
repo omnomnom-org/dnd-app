@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FIGHT, FightSettings, Hero } from '../core/party/party.model';
-import { listed, oldSentence, readyText } from './old-result';
+import { listed, namedChange, oldSentence, readyText } from './old-result';
 
 const hero = (id: number, name: string, change: Partial<Hero> = {}): Hero => ({
   id,
@@ -80,5 +80,15 @@ describe('what the bar says before a play', () => {
   it('counts one character, and asks for the first', () => {
     expect(readyText([wren], fight())).toBe('1 character against a moderate fight.');
     expect(readyText([], fight())).toBe('Add a character first.');
+  });
+});
+
+describe('namedChange', () => {
+  const heroes = [hero(2, ' Wren ')];
+
+  it('says whose change it was, unless the words name them', () => {
+    expect(namedChange({ text: 'Level 6.', heroId: 2 }, heroes)).toBe('Wren: Level 6.');
+    expect(namedChange({ text: 'Wren is added.', heroId: 2 }, heroes)).toBe('Wren is added.');
+    expect(namedChange({ text: 'The party is cleared.' }, heroes)).toBe('The party is cleared.');
   });
 });
