@@ -225,6 +225,31 @@ describe('PartyBuilder', () => {
     expect(page.querySelector('.chance')).toBeTruthy();
   });
 
+  // Behind the open editor nothing of the page is read out, so the editor says it.
+  const editorSaid = () => select('.editor__said')!.textContent!.trim();
+  const resultSaid = () => select('app-fight-result [role="status"]')!.textContent!.trim();
+
+  it('says the result inside the editor that is open when the fight ends', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    answer();
+    // Not every step of the way, only how it ended.
+    expect(editorSaid()).toBe('');
+    answer();
+    answer();
+    expect(resultSaid()).toContain('fights');
+    expect(editorSaid()).toBe(resultSaid());
+  });
+
+  it('says a failure inside the editor that is open when it arrives', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    fail(500);
+    expect(editorSaid()).toBe('The simulator did not answer. Nothing is lost.');
+  });
+
   it('shows errors about the fight there and all others above the cards', () => {
     addRogue();
     play();

@@ -43,7 +43,7 @@ import { SpellLists } from '../core/party/spell-lists';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { FightPicker } from './fight-picker';
-import { FightResult, Played } from './fight-result';
+import { FightResult, Played, announced } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { CardNumbers, HeroCard } from './hero-card';
 import { HeroEditor } from './hero-editor';
@@ -542,6 +542,8 @@ export class PartyBuilder {
       arrived ||= !!state.result;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
+      // Behind an open editor the result's own status line is not read out.
+      if (!state.playing && this.editAt()) this.say(announced(state));
       if (state.failure?.kind === 'refused' && !state.result) this.showErrors();
       else if (onCancel || onPlay) this.focusResult();
     });
