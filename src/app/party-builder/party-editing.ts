@@ -4,6 +4,7 @@ import {
   ReadDraft,
   STORAGE_KEY,
   readDraft,
+  sameHero,
   writeDraft,
 } from '../core/party/party-draft';
 import { DEFAULT_FIGHT, DEFAULT_LEVEL, FightSettings, Hero } from '../core/party/party.model';
@@ -32,7 +33,37 @@ interface Step extends Change {
   key?: string;
 }
 
-const same = (a: PartyDraft, b: PartyDraft) => JSON.stringify(a) === JSON.stringify(b);
+const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Alike in all that is read of them, the name too; the id says nothing. */
+const sameAsRead = (a: Hero, b: Hero) => same({ ...a, id: 0 }, { ...b, id: 0 });
+
+/**
+ * The characters of a party read again, with the ids they go by here. What a fight said of a
+ * character is kept by id: one of ours stays that object, one that plays the same under
+ * another name keeps the id, and everybody else gets an id nobody had. `asRead` is ours as
+ * they would be read, place by place.
+ */
+function numbered(
+  read: readonly Hero[],
+  mine: readonly Hero[],
+  asRead: readonly Hero[],
+  takenId: number,
+): Hero[] {
+  const left = mine.map((hero, i) => ({ hero, as: asRead[i] }));
+  const found: (Hero | undefined)[] = [];
+  // In two turns, so that nobody of another name takes the place of one who is still there.
+  for (const alike of [sameAsRead, sameHero]) {
+    read.forEach((theirs, i) => {
+      const at = found[i] ? -1 : left.findIndex(({ as }) => alike(as, theirs));
+      if (at < 0) return;
+      const [{ hero, as }] = left.splice(at, 1);
+      found[i] = sameAsRead(as, theirs) ? hero : { ...theirs, id: hero.id };
+    });
+  }
+  let last = Math.max(takenId, ...mine.map((hero) => hero.id));
+  return read.map((theirs, i) => found[i] ?? { ...theirs, id: ++last });
+}
 
 const savedCharacters = (count: number) =>
   count === 1 ? '1 saved character' : `${count} saved characters`;
@@ -150,9 +181,9 @@ export class PartyEditing {
   /**
    * Reads the kept party again: another tab may have changed it. Not while this page has
    * something the browser does not have yet. There is no way from another party back to
-   * this one, so "Undo" then starts anew.
+   * this one, so "Undo" then starts anew. `takenId` is the highest id a fight knows.
    */
-  reread(): void {
+  reread(takenId: number): void {
     if (this.writing !== null || !this.kept()) return;
     let stored: string | null;
     try {
@@ -167,9 +198,10 @@ export class PartyEditing {
     // Both as they would be read, so that only what they hold can differ.
     const ours = readDraft(mine) as ReadDraft;
     if (same(theirs.draft, ours.draft)) return;
-    this.put(theirs.draft);
+    const heroes = numbered(theirs.draft.heroes, this.heroes(), ours.draft.heroes, takenId);
+    this.put({ ...theirs.draft, heroes });
     this.steps.set([]);
-    // The ids are given anew.
+    // It is another party: it starts with no card open.
     this.openId.set(null);
     this.notice.set(theirs.lost ? lostText(theirs) : '');
   }

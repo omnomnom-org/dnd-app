@@ -42,8 +42,8 @@
   cursor: default;
   opacity: 0.7;
 }
-// The sentence stands above its buttons with very large text, and on a narrow phone once
-// "Undo" is there too: beside both it would be a few letters wide.
+// The sentence stands above its buttons with very large text, and on every phone once
+// "Undo" is there too: beside both it would be a few words wide and up to six lines high.
 @mixin stacked {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -52,7 +52,7 @@
     flex-basis: 100%;
   }
 }
-@container (max-width: 22rem) {
+@container (max-width: 30rem) {
   .bar:has(.bar__undo) {
     @include stacked;
   }
