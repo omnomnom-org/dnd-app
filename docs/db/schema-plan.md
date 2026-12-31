@@ -1,10 +1,12 @@
 # Game data schema plan
 
-Status: **migration written, not yet applied to production.**
+Status: **migration applied to production.** The class data (`03-classes.sql`) was
+checked there on 2026-12-31.
 
 - The schema is migration `0003_game_data_tables.sql` and the data is
-  `seed/srd/*.sql`, both in [Zr0AM/dnd-db-rest](https://github.com/Zr0AM/dnd-db-rest)
-  (branch `game-data-tables`). Its README has the commands to apply them.
+  `seed/srd/*.sql`, both in
+  [omnomnom-org/dnd-db-rest](https://github.com/omnomnom-org/dnd-db-rest). Its README
+  has the commands to apply them.
 - [`schema-draft.sql`](./schema-draft.sql) here is the same SQL. Keep the two
   identical: change the migration with a new numbered migration, then copy it
   here.
