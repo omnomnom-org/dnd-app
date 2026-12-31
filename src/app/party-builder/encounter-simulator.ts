@@ -9,11 +9,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { FieldError } from '../core/party/party-errors';
-import { ItemReport, chanceOf } from '../core/party/party-result';
+import { ItemReport } from '../core/party/party-result';
 import { withClass } from '../core/party/party-roster';
 import { withChange } from '../core/party/party-scores';
 import { classOf, Hero } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { undoneText, wonText } from './bar-text';
 import { ALL_RUNS } from './fight-result';
 import { HeroEditor } from './hero-editor';
 import {
@@ -137,16 +138,18 @@ export class EncounterSimulator {
     const state = this.plays.shown();
     if (state?.playing) return progressText(state);
     const unseen = this.unseen();
-    if (unseen) {
-      return `${chanceOf(unseen.wins, unseen.runs).headline} of ${unseen.runs} fights won.`;
-    }
-    const last = this.lastChange();
+    if (unseen) return wonText(unseen);
+    // After a fight the bar speaks of it, not of what was changed before it.
+    const fought = this.plays.justFought();
+    const last = fought ? '' : this.lastChange();
     if (last) return last;
     if (this.plays.old()) return 'The result is from before your changes.';
-    return readyText(this.editing.heroes(), this.editing.fight());
+    return fought ? wonText(fought) : readyText(this.editing.heroes(), this.editing.fight());
   });
 
   constructor() {
+    // Another tab may have changed the party since this page was last here.
+    this.editing.reread();
     // The party and its fights stay as the page is left. What was typed last is written down,
     // and the reasons against a fight are dropped.
     inject(DestroyRef).onDestroy(() => {
@@ -224,7 +227,7 @@ export class EncounterSimulator {
     // The change may be on another sub-page, so it is said what was undone.
     const undone = this.lastChange();
     this.editing.undo();
-    this.desk.say(undone ? `Undone: ${undone}` : 'Undone.');
+    this.desk.say(undone ? undoneText(undone) : 'Undone.');
     const at = this.desk.editAt();
     if (at) {
       const hero = this.edited();
