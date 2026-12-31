@@ -135,6 +135,14 @@ describe('choosing magic items', () => {
     expect(names()).not.toContain('Bag of Holding');
   });
 
+  it('heads the groups of the list, so that no level of heading is left out', () => {
+    open();
+    expect(all('h3, h4').map((h) => `${h.tagName} ${clean(h)}`)).toEqual([
+      'H3 Magic items to add',
+      'H4 Played',
+    ]);
+  });
+
   it('searches names and texts in every group, and says how many it found', async () => {
     open();
     type('saving throws');

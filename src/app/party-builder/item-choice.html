@@ -129,6 +129,8 @@
       Add an item
     </button>
     @if (open()) {
+      <!-- The groups of the list are headed one level below. -->
+      <h3 class="visually-hidden">Magic items to add</h3>
       <app-pick-list
         label="Magic items to add"
         noun="item"

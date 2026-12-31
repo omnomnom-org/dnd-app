@@ -35,6 +35,10 @@ p {
   justify-content: space-between;
   gap: var(--space-2);
 }
+.item__remove {
+  // Stays at the end of the line where a long name takes it to the next.
+  margin-inline-start: auto;
+}
 .item__name,
 .item__mark {
   font-weight: 700;
