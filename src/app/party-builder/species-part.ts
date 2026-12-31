@@ -3,12 +3,15 @@
 
 import { sentFeats } from '../core/party/party-feats';
 import {
+  DEFAULT_CANTRIP,
   HUMAN,
   Species,
   asPlayed,
+  cantripsOf,
   optionAsk,
   optionMissing,
   speciesFeat,
+  strayCantrip,
   strayFeat,
   strayOption,
   withoutSpeciesFeat,
@@ -32,6 +35,13 @@ export function optionName({ species, option }: SpeciesPick, know: Know): string
   return found?.name ?? nameOfSlug(option);
 }
 
+/** The name of a high elf's cantrip; empty where their pick names none. */
+function cantripName(hero: Hero, know: Know, slug = hero.species?.cantrip): string {
+  if (!slug) return '';
+  const offered = cantripsOf(hero.species!, know.species.listOf(hero));
+  return offered.find((entry) => entry.slug === slug)?.name ?? nameOfSlug(slug);
+}
+
 const featSaid = (hero: Hero, know: Know) => {
   const pick = speciesFeat(hero);
   return pick ? pickName(pick.feat, pick, know) : '';
@@ -40,6 +50,7 @@ const featSaid = (hero: Hero, know: Know) => {
 /** The id of the control that a path of the request belongs to. */
 function speciesControl(hero: Hero, path: string): string {
   if (path.startsWith('feats')) return `human-${hero.id}`;
+  if (path === 'species.cantrip') return `cantrip-${hero.id}`;
   return path === 'species.option' ? `option-${hero.id}` : `species-${hero.id}`;
 }
 
@@ -57,11 +68,15 @@ export function strays(hero: Hero, know: Know): Issue[] {
     field,
   });
   const option = strayOption(hero, know.species.listOf(hero));
+  const cantrip = strayCantrip(hero, know.species.listOf(hero));
   const feat = strayFeat(hero, know.feats.listOf(hero));
   const species = () => speciesName(hero.species!.species, know);
   return [
     ...(option
       ? [said(nameOfSlug(option), `is no choice of the species ${species()}`, `species-${hero.id}`)]
+      : []),
+    ...(cantrip
+      ? [said(nameOfSlug(cantrip), 'is no cantrip they can choose', `species-${hero.id}`)]
       : []),
     ...(feat
       ? [said(pickName(feat.feat, feat, know), 'is no Origin feat', `human-${hero.id}`)]
@@ -98,19 +113,27 @@ function featIssues(hero: Hero, know: Know): Issue[] {
     .map(({ text }) => ({ text, blocks: true, field }));
 }
 
-/** What a new species takes with it, as the end of a sentence; empty when it takes nothing. */
-function takenOff(before: Hero, know: Know): string {
-  const option = before.species ? optionName(before.species, know) : '';
-  const gone = [option, featSaid(before, know)].filter(Boolean);
+/** What goes with a change, as the end of its sentence; empty when nothing does. */
+function goneSaid(names: readonly string[]): string {
+  const gone = names.filter(Boolean);
   if (!gone.length) return '';
   return `, and ${listed(gone)} ${gone.length === 1 ? 'is' : 'are'} taken off`;
 }
 
-/** The sentence for a change within one species: its choice, or the feat of a human. */
+/** What a new species takes with it. */
+function takenOff(before: Hero, know: Know): string {
+  const option = before.species ? optionName(before.species, know) : '';
+  return goneSaid([option, cantripName(before, know), featSaid(before, know)]);
+}
+
+/** The sentence for a change within one species: its choice, a cantrip, or the feat of a human. */
 function withinSaid(before: Hero, after: Hero, know: Know): string {
   const chosen = after.species!;
   if (chosen.option !== before.species!.option) {
-    return `${optionName(chosen, know)} is chosen.`;
+    return `${optionName(chosen, know)} is chosen${goneSaid([cantripName(before, know)])}.`;
+  }
+  if (chosen.cantrip !== before.species!.cantrip) {
+    return `${cantripName(after, know, chosen.cantrip ?? DEFAULT_CANTRIP)} is chosen.`;
   }
   const was = speciesFeat(before);
   const now = speciesFeat(after);
@@ -130,7 +153,8 @@ export const speciesPart: HeroPart = {
     const pick = played.species;
     if (!pick) return { text: `Not chosen. ${NO_SPECIES}`, yours: false, act: 'Choose' };
     const name = speciesName(pick.species, know);
-    const rest = [optionName(pick, know), featSaid(played, know)].filter(Boolean);
+    const theirs = [optionName(pick, know), cantripName(played, know), featSaid(played, know)];
+    const rest = theirs.filter(Boolean);
     return { text: [name, ...rest].join(', '), yours: true, short: name };
   },
   issues(hero, know) {

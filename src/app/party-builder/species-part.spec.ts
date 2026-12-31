@@ -116,6 +116,45 @@ describe('the row "Species"', () => {
     expect(said(human, bare)).toBe('Alert is taken off.');
   });
 
+  const highElf = (cantrip?: string): Hero => ({
+    ...fighter,
+    species: { species: 'elf', option: 'elven-lineage-high-elf', ...(cantrip && { cantrip }) },
+  });
+
+  it('names the cantrip of a high elf, and says each change of it', () => {
+    expect(speciesPart.line(highElf(), know).text).toBe('Elf, High Elf');
+    expect(speciesPart.line(highElf('fire-bolt'), know).text).toBe('Elf, High Elf, Fire Bolt');
+    expect(said(highElf(), highElf('fire-bolt'))).toBe('Fire Bolt is chosen.');
+    expect(said(highElf('fire-bolt'), highElf())).toBe('Prestidigitation is chosen.');
+    expect(said(highElf('fire-bolt'), woodElf)).toBe(
+      'Wood Elf is chosen, and Fire Bolt is taken off.',
+    );
+    expect(said(highElf('fire-bolt'), { ...fighter, species: { species: 'orc' } })).toBe(
+      'Orc is chosen, and High Elf and Fire Bolt are taken off.',
+    );
+    expect(said(highElf('fire-bolt'), fighter)).toBe(
+      'No species, and High Elf and Fire Bolt are taken off.',
+    );
+  });
+
+  it('leads a refused cantrip to its field', () => {
+    const hero = highElf('fire-bolt');
+    expect(partAt(PARTS, hero, 'species.cantrip').id).toBe('species');
+    expect(speciesPart.control!(hero, 'species.cantrip')).toBe('cantrip-1');
+  });
+
+  it('says of a kept cantrip that nobody offers that it is not used', () => {
+    const hero = highElf('eldritch-blast');
+    expect(speciesPart.line(hero, know).text).toBe('Elf, High Elf');
+    expect(issues(hero)).toEqual([
+      {
+        text: 'Eldritch Blast is no cantrip they can choose, so it is not used.',
+        blocks: false,
+        field: 'species-1',
+      },
+    ]);
+  });
+
   it('holds back a feat of a human that the simulator does not know', () => {
     const hero: Hero = { ...human, feats: [{ feat: 'no-such-feat', from: 'species' }] };
     expect(issues(hero)).toEqual([

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { featList, speciesList } from '../../../dev/party.fixture';
 import {
   asPlayed,
+  cantripsOf,
   inFight,
   optionAskIn,
   optionMissing,
   readSpeciesList,
   sortedTraits,
   speciesFeat,
+  strayCantrip,
   withoutSpeciesFeat,
 } from './party-species';
 import { readFeatList } from './party-feats';
@@ -90,6 +92,8 @@ describe('the list of species', () => {
       ],
     })!.species;
     expect(elf.options.map((option) => option.speedFt)).toEqual([35, undefined]);
+    const speeds = species('elf').options.map((option) => option.speedFt);
+    expect(speeds).toEqual([undefined, undefined, 35]);
   });
 
   it('knows an option that is missing or of another species', () => {
@@ -135,6 +139,56 @@ describe('what a kept party holds and the choice never offers', () => {
     const elf = { ...human, species: { species: 'elf', option: 'nothing' } };
     const unknown = { ...human, feats: [{ feat: 'no-such', from: 'species' as const }] };
     for (const hero of [human, elf, unknown]) expect(asPlayed(hero, species, feats)).toBe(hero);
+  });
+});
+
+describe('the cantrip of a high elf', () => {
+  const highElf = (cantrip?: string, option = 'elven-lineage-high-elf'): Hero => ({
+    ...human,
+    species: { species: 'elf', option, ...(cantrip && { cantrip }) },
+    feats: undefined,
+  });
+  const offered = (hero: Hero) => cantripsOf(hero.species!, list).map((entry) => entry.slug);
+  /** The list of an older simulator, which names no cantrip. */
+  const older = readSpeciesList({
+    ...speciesList('fighter', 5),
+    species: speciesList('fighter', 5).species.map((one) => ({
+      ...one,
+      options: one.options.map((option) => ({ ...option, cantrips: undefined })),
+    })),
+  })!;
+
+  it('is one of those the list offers with that lineage, and no other choice has any', () => {
+    expect(offered(highElf())).toHaveLength(15);
+    expect(offered(highElf())).toContain('prestidigitation');
+    expect(offered(highElf(undefined, 'elven-lineage-drow'))).toEqual([]);
+    expect(cantripsOf(highElf().species!, null)).toEqual([]);
+    expect(cantripsOf(highElf().species!, older)).toEqual([]);
+  });
+
+  it('counts where it is offered, and is left out anywhere else', () => {
+    const bolt = highElf('fire-bolt');
+    expect(asPlayed(bolt, list, null)).toBe(bolt);
+    expect(asPlayed(bolt, null, null)).toBe(bolt);
+    expect(strayCantrip(bolt, list)).toBeUndefined();
+    expect(strayCantrip(highElf(), list)).toBeUndefined();
+
+    for (const [hero, from] of [
+      [highElf('eldritch-blast'), list],
+      [highElf('fire-bolt', 'elven-lineage-drow'), list],
+      [bolt, older],
+    ] as const) {
+      expect(strayCantrip(hero, from)).toBe(hero.species!.cantrip);
+      const { species, option } = hero.species!;
+      expect(asPlayed(hero, from, null).species).toEqual({ species, option });
+    }
+  });
+
+  it('goes with the choice that a species without one was kept with', () => {
+    const dwarf = { species: 'dwarf', option: 'elven-lineage-high-elf', cantrip: 'fire-bolt' };
+    expect(asPlayed({ ...highElf(), species: dwarf }, list, null).species).toEqual({
+      species: 'dwarf',
+    });
   });
 });
 

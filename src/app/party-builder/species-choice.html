@@ -102,6 +102,12 @@
                     }
                   </fieldset>
                 }
+                @if (cantrip(); as theirs) {
+                  <ng-container
+                    [ngTemplateOutlet]="highElfCantrip"
+                    [ngTemplateOutletContext]="{ $implicit: theirs }"
+                  />
+                }
                 @if (row.slug === HUMAN) {
                   <ng-container [ngTemplateOutlet]="humanFeat" />
                 }
@@ -153,6 +159,61 @@
   </li>
 </ng-template>
 
+<ng-template #pickRow let-title="title" let-value="value" let-mark="mark" let-act="act">
+  <button
+    type="button"
+    class="pick-row"
+    [attr.aria-expanded]="picking()"
+    (click)="picking.set(!picking())"
+  >
+    <span class="pick-row__title">{{ title }}</span>
+    <span class="visually-hidden">, </span>
+    <span class="pick-row__value">
+      {{ value }}
+      @if (mark) {
+        <span class="pick-row__mark"><span class="visually-hidden">, </span>{{ mark }}</span>
+      }
+    </span>
+    <span class="visually-hidden">, </span>
+    <span class="pick-row__act">{{ act }}</span>
+  </button>
+</ng-template>
+
+<ng-template #highElfCantrip let-theirs>
+  <div
+    class="cantrip"
+    tabindex="-1"
+    role="group"
+    aria-label="Their cantrip"
+    [id]="'cantrip-' + hero().id"
+    [attr.aria-describedby]="
+      refused().has('cantrip-' + hero().id) ? 'cantrip-' + hero().id + '-faults' : null
+    "
+  >
+    <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'cantrip-' + hero().id }" />
+    <ng-container
+      *ngTemplateOutlet="
+        pickRow;
+        context: {
+          title: 'Their cantrip',
+          value: theirs.value,
+          mark: theirs.mark,
+          act: picking() ? 'Close' : 'Change',
+        }
+      "
+    />
+    @if (picking()) {
+      <app-pick-list
+        label="Their cantrip"
+        noun="cantrip"
+        [groups]="theirs.groups"
+        [chosen]="theirs.chosen"
+        (picked)="chooseCantrip($event)"
+      />
+    }
+  </div>
+</ng-template>
+
 <ng-template #humanFeat>
   <div
     class="human"
@@ -175,18 +236,12 @@
       @if (theirs.full) {
         <p class="hint">At most 20 feats can be named.</p>
       } @else {
-        <button
-          type="button"
-          class="human__row"
-          [attr.aria-expanded]="picking()"
-          (click)="picking.set(!picking())"
-        >
-          <span class="human__title">Their Origin feat</span>
-          <span class="visually-hidden">, </span>
-          <span class="human__value">{{ theirs.value }}</span>
-          <span class="visually-hidden">, </span>
-          <span class="human__act">{{ act() }}</span>
-        </button>
+        <ng-container
+          *ngTemplateOutlet="
+            pickRow;
+            context: { title: 'Their Origin feat', value: theirs.value, act: act() }
+          "
+        />
         @if (picking()) {
           <app-pick-list
             label="Their Origin feat"

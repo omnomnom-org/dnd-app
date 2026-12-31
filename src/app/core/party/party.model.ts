@@ -189,6 +189,8 @@ export interface Hero {
 export interface SpeciesPick {
   species: string;
   option?: string;
+  /** The cantrip of a high elf; none is Prestidigitation. */
+  cantrip?: string;
 }
 
 export interface BackgroundPick {

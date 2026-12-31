@@ -26,6 +26,8 @@ export interface Item {
   place?: string;
   /** Why it does not fit, in words. */
   needs?: string;
+  /** Who can attune to it beside those it fits: of these species, or with one of these items. */
+  alsoFor?: { species: string[]; items: string[] };
   /** Empty for an item that is taken as it stands. */
   kinds: ItemKind[];
   /** Where a magic weapon can be held: `main`, or also `second`. */
@@ -63,11 +65,19 @@ function readKind(value: unknown): ItemKind {
   };
 }
 
+function readAlsoFor(value: unknown): Item['alsoFor'] {
+  const also = obj(value);
+  const species = strings(also['species']);
+  const items = strings(also['items']);
+  return species.length || items.length ? { species, items } : undefined;
+}
+
 function readItem(value: unknown): Item {
   const item = obj(value);
   const choices = obj(item['choices']);
   const place = str(item['place']);
   const needs = str(item['needs']);
+  const alsoFor = readAlsoFor(item['alsoFor']);
   return {
     slug: str(item['slug']),
     name: str(item['name']) || str(item['slug']),
@@ -77,6 +87,7 @@ function readItem(value: unknown): Item {
     text: str(item['text']),
     ...(place && { place }),
     ...(needs && { needs }),
+    ...(alsoFor && { alsoFor }),
     kinds: arr(item['kinds'])
       .map((entry) => readKind(entry))
       .filter((kind) => kind.slug),
@@ -129,8 +140,10 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   if (!found) return '';
   const { item } = found;
   if (item.fits) return '';
+  const why = item.needs ?? 'another class or level';
   // Some reasons begin with the name, which the sentence has already.
-  return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
+  const named = `${item.name}: `;
+  return why.startsWith(named) ? why.slice(named.length) : why;
 }
 
 /**
@@ -151,24 +164,60 @@ export function unoffered(list: ItemList, { item: slug, choices }: ItemPick): bo
 }
 
 /**
- * The list of items is asked by class and level, and knows of no species; the
- * simulator lets a dwarf attune to this one all the same.
+ * The lineage and legacies whose spell makes a Spellcaster of anybody, from this level on.
+ * The list of items is asked by class alone and cannot say it, though the simulator goes by it.
  */
-const OF_A_SPECIES: Record<string, string> = { 'dwarven-thrower': 'dwarf' };
+const CASTS_FROM: Record<string, number> = {
+  'elven-lineage-high-elf': 5,
+  'fiendish-legacy-infernal': 3,
+  'fiendish-legacy-chthonic': 3,
+};
+/** The one item for a Spellcaster that the simulator plays: a bonus to hit with spells. */
+const WAND = 'wand-of-the-war-mage';
 
-const forSpeciesOf = new WeakMap<ItemList, Map<string, ItemList>>();
+/** Whether the list asks for a Spellcaster, in the simulator's words. */
+const asksSpellcaster = ({ needs }: Item) => !!needs?.startsWith('only a Spellcaster ');
 
-/** The list as it stands for somebody of this species. */
-export function forSpecies(list: ItemList, species: string | undefined): ItemList {
-  const theirs = (item: Item) => !item.fits && OF_A_SPECIES[item.slug] === species;
-  if (!species || !list.items.some((item) => theirs(item))) return list;
-  const known = forSpeciesOf.get(list) ?? new Map<string, ItemList>();
-  forSpeciesOf.set(list, known);
-  const items = list.items.map((item) =>
-    theirs(item) ? { ...item, fits: true, needs: undefined } : item,
-  );
-  const made = known.get(species) ?? { ...list, items };
-  known.set(species, made);
+const castsBySpecies = (hero: Hero) =>
+  hero.level >= (CASTS_FROM[hero.species?.option ?? ''] ?? Infinity);
+
+/** Whether this character can attune to an item that the list of their class bars. */
+function opens(list: ItemList, item: Item, hero: Hero): boolean {
+  if (item.fits) return false;
+  if (asksSpellcaster(item)) return castsBySpecies(hero);
+  if (!item.alsoFor) return false;
+  const { species, items } = item.alsoFor;
+  const holds = (pick: ItemPick) => items.includes(findItem(list, pick.item)?.item.slug ?? '');
+  return species.includes(hero.species?.species ?? '') || !!hero.items?.some(holds);
+}
+
+/**
+ * An item as it stands once it is open. Only a class without spells is opened the wand, so it does
+ * nothing for them; said as the list says it for a class whose spells have no attack roll.
+ */
+function opened(item: Item): Item {
+  const open = { ...item, fits: true, needs: undefined };
+  if (item.slug !== WAND) return open;
+  const [name] = item.name.split(', +1');
+  const text = `${name} changes nothing for them: they cast no spell with an attack roll.`;
+  const kinds = item.kinds.map((kind) => ({ ...kind, text }));
+  return { ...open, grade: 'no-effect', text, kinds };
+}
+
+const openedOf = new WeakMap<ItemList, Map<string, ItemList>>();
+
+/** The list as it stands for this character: the same one for all it opens the same to. */
+export function forHero(list: ItemList, hero: Hero): ItemList {
+  const slugs = list.items.filter((item) => opens(list, item, hero)).map((item) => item.slug);
+  if (!slugs.length) return list;
+  const known = openedOf.get(list) ?? new Map<string, ItemList>();
+  openedOf.set(list, known);
+  const key = slugs.join();
+  const made = known.get(key) ?? {
+    ...list,
+    items: list.items.map((item) => (slugs.includes(item.slug) ? opened(item) : item)),
+  };
+  known.set(key, made);
   return made;
 }
 

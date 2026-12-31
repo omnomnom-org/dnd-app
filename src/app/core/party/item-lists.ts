@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ClassLevelLists } from './class-level-lists';
-import { Found, ItemList, findItem, forSpecies, readItemList } from './party-items';
+import { Found, ItemList, findItem, forHero, readItemList } from './party-items';
 import { Hero } from './party.model';
 
 export const ITEMS_URL = '/api/party/items';
@@ -20,10 +20,10 @@ export class ItemLists extends ClassLevelLists<ItemList> {
     return super.problem(error);
   }
 
-  /** The list of a character's class and level, as it stands for their species. */
+  /** The list of a character's class and level, as it stands for them. */
   override readonly listOf = (hero: Hero): ItemList | null => {
     const list = this.list(hero.classSlug, hero.level);
-    return list && forSpecies(list, hero.species?.species);
+    return list && forHero(list, hero);
   };
 
   /** An item of any list that has been loaded: its name stands at every class and level. */
