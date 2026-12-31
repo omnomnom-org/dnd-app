@@ -46,9 +46,34 @@ function usedFeats(hero: Hero, know: Know): { slug: string; pick?: FeatPick }[] 
 }
 
 // An improvement is better named by what it raises.
-function pickName(slug: string, pick: FeatPick | undefined, know: Know): string {
+export function pickName(slug: string, pick: FeatPick | undefined, know: Know): string {
   const raise = pick?.choices?.raise;
   return slug === ASI && raise?.length ? raisePhrase(raise) : featName(slug, know);
+}
+
+const classPick = (hero: Hero, level: number) =>
+  hero.feats?.find((pick) => pick.from === 'class' && pick.level === level);
+
+/** The sentence for a change at one level of the class; empty when it is something else. */
+function levelSaid(before: Hero, after: Hero, know: Know): string {
+  const levels = new Set(
+    [...(before.feats ?? []), ...(after.feats ?? [])]
+      .filter((pick) => pick.from === 'class')
+      .map((pick) => pick.level!),
+  );
+  const changed = [...levels].filter(
+    (level) => JSON.stringify(classPick(before, level)) !== JSON.stringify(classPick(after, level)),
+  );
+  if (changed.length !== 1) return '';
+  const [level] = changed;
+  const was = classPick(before, level);
+  const now = classPick(after, level);
+  if (!now) return `Level ${level}: by the rules.`;
+  if (now.feat !== was?.feat) return `Level ${level}: ${featName(now.feat, know)}.`;
+  if (String(now.choices?.raise) !== String(was.choices?.raise)) {
+    return `Level ${level}: ${raisePhrase(now.choices?.raise ?? [])}.`;
+  }
+  return `Level ${level}: ${featName(now.feat, know)} is changed.`;
 }
 
 export const featsPart: HeroPart = {
@@ -76,15 +101,33 @@ export const featsPart: HeroPart = {
   },
   issues(hero, know) {
     const list = know.feats.listOf(hero);
+    if (!list) return [];
+    const unknown = (text: string, field: string) => ({ text, blocks: true, field });
     const slug = hero.background?.slug;
-    if (!list || !slug || list.backgrounds.some((entry) => entry.slug === slug)) return [];
-    return [
-      {
-        text: `${nameOfSlug(slug)} is not a background the simulator knows.`,
-        blocks: true,
-        field: `background-${hero.id}`,
-      },
-    ];
+    const issues =
+      slug && !list.backgrounds.some((entry) => entry.slug === slug)
+        ? [
+            unknown(
+              `${nameOfSlug(slug)} is not a background the simulator knows.`,
+              `background-${hero.id}`,
+            ),
+          ]
+        : [];
+    for (const pick of hero.feats ?? []) {
+      // The background's feat is the list's own.
+      if (pick.from === 'background') continue;
+      const field = `feats-${hero.id}`;
+      if (pick.from === 'class' && pick.level! > hero.level) {
+        issues.push({
+          text: `${featName(pick.feat, know)} is not used: they get a feat at level ${pick.level}, and they are level ${hero.level}.`,
+          blocks: false,
+          field,
+        });
+      } else if (!list.feats.some((feat) => feat.slug === pick.feat)) {
+        issues.push(unknown(`${nameOfSlug(pick.feat)} is not a feat the simulator knows.`, field));
+      }
+    }
+    return issues;
   },
   notPlayed(hero, know) {
     const feats = usedFeats(hero, know);
@@ -98,6 +141,9 @@ export const featsPart: HeroPart = {
     apply: () => ({ background: undefined, feats: undefined }),
   },
   said(before, after, know) {
+    const atLevel =
+      after.background?.slug === before.background?.slug && levelSaid(before, after, know);
+    if (atLevel) return atLevel;
     if (!after.background && !after.feats && before.feats?.length) return AGAIN;
     const was = before.background;
     const now = after.background;

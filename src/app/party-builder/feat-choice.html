@@ -120,6 +120,50 @@
         </div>
       }
     }
+
+    @if (levels().length || kept().length) {
+      <div class="levels" role="group" [attr.aria-labelledby]="'levels-' + hero().id">
+        <h3 [id]="'levels-' + hero().id">Feats at their levels</h3>
+        @for (row of levels(); track row.level) {
+          <div class="level" [id]="'level-' + hero().id + '-' + row.level">
+            <button
+              type="button"
+              class="level__row"
+              [attr.aria-expanded]="open() === row.level"
+              (click)="toggle(row.level)"
+            >
+              <span class="level__title">Level {{ row.level }}</span>
+              <span class="level__value">{{ row.value }}</span>
+              <span class="level__act">{{ open() === row.level ? 'Close' : 'Choose' }}</span>
+            </button>
+            @if (open() === row.level) {
+              <app-pick-list
+                [label]="'Feat at level ' + row.level"
+                noun="feat"
+                [groups]="row.groups"
+                [none]="byTheRules()"
+                [chosen]="row.pick?.feat ?? ''"
+                (picked)="take(row.level, $event)"
+              />
+            } @else if (row.feat) {
+              <app-feat-detail
+                [hero]="hero()"
+                [feat]="row.feat"
+                [choices]="row.pick!.choices"
+                [name]="'level-' + hero().id + '-' + row.level"
+                [forIncrease]="true"
+                (changed)="chooseWith(row.pick!, $event)"
+              />
+            } @else if (row.pick) {
+              <p class="hint">The simulator does not know this feat.</p>
+            }
+          </div>
+        }
+        @for (line of kept(); track line) {
+          <p class="hint kept">{{ line }}</p>
+        }
+      </div>
+    }
   }
   <p class="visually-hidden feats__news" role="status">{{ news() }}</p>
 </div>

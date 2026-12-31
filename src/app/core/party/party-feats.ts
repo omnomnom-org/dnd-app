@@ -12,6 +12,8 @@ export interface Feat {
   category: string;
   /** Whether the class and level asked for can take it. */
   fits: boolean;
+  /** The level from which anybody can take it. */
+  minLevel: number;
   /** What it raises: this many points, among these abilities. */
   raise?: { points: number; of: AbilityKey[] };
   /** What is chosen with it: `swap` or `list`. */
@@ -52,6 +54,7 @@ function readFeat(value: unknown): Feat {
     name: str(feat['name']) || str(feat['slug']),
     category: str(feat['category']),
     fits: feat['fits'] === true,
+    minLevel: num(feat['minLevel']),
     ...(points > 0 && { raise: { points, of: abilityKeys(raise['of']) } }),
     choices: strings(feat['choices']),
     grade: str(feat['grade']),
@@ -100,6 +103,15 @@ export function bestFirst(hero: Hero, among: readonly AbilityKey[]): AbilityKey[
 export function backgroundRaise(hero: Hero, abilities: readonly AbilityKey[]): AbilityKey[] {
   const [first, second] = bestFirst(hero, abilities);
   return [first, first, second];
+}
+
+/**
+ * What a feat raises until somebody says otherwise: all its points to the
+ * ability that the hero arranges highest among those it names.
+ */
+export function featRaise(hero: Hero, raise: NonNullable<Feat['raise']>): AbilityKey[] {
+  const [first] = bestFirst(hero, raise.of);
+  return Array<AbilityKey>(raise.points).fill(first);
 }
 
 // ---- What is sent --------------------------------------------------------

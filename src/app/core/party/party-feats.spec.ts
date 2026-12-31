@@ -45,6 +45,7 @@ describe('reading the list of feats', () => {
         name: 'a',
         category: '',
         fits: false,
+        minLevel: 0,
         raise: { points: 1, of: ['str'] },
         choices: [],
         grade: '',

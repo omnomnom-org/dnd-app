@@ -11,7 +11,7 @@ import { PartyBuilder } from './party-builder';
 const fighter: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
 const fromSheet = { way: 'sheet', sheet: ['16', '14', '14', '8', '10', '10'] } as const;
 
-describe('choosing a background', () => {
+describe('choosing a background and feats', () => {
   let fixture: ComponentFixture<FeatChoice>;
   let http: HttpTestingController;
   let page: HTMLElement;
@@ -157,6 +157,222 @@ describe('choosing a background', () => {
     page.querySelector<HTMLButtonElement>('app-load-error button')!.click();
     serve();
     expect(backgrounds()).toHaveLength(5);
+  });
+
+  const row = (level: number) =>
+    page.querySelector<HTMLButtonElement>(`#level-1-${level} .level__row`)!;
+  const rows = () => [...page.querySelectorAll('.level__row')];
+  const values = () => [...page.querySelectorAll('.level__value')].map(clean);
+  const touch = (button: HTMLElement) => {
+    button.click();
+    fixture.detectChanges();
+  };
+  const option = (value: string) =>
+    page.querySelector<HTMLButtonElement>(`button[data-value="${value}"]`)!;
+  const offered = () =>
+    [...page.querySelectorAll<HTMLElement>('button[data-value]')].map((b) => b.dataset['value']);
+  const behind = () => page.querySelector<HTMLButtonElement>('button.behind')!;
+  const take = (level: number, value: string) => {
+    touch(row(level));
+    if (!option(value)) touch(behind());
+    touch(option(value));
+  };
+  const field = (selector: string, value: string) => {
+    const box = page.querySelector<HTMLSelectElement>(selector)!;
+    box.value = value;
+    box.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const raised = () => hero.feats![0].choices!.raise;
+  const shape = (value: string) =>
+    page.querySelector<HTMLInputElement>(`input[name$="-shape"][value="${value}"]`)!;
+  const warning = () => page.querySelector('.warning');
+
+  it('has a row for each level at which the class gives a feat, one list open at a time', () => {
+    show({ ...fighter, level: 8 });
+    serve();
+    expect(rows().map((r) => clean(r.querySelector('.level__title')!))).toEqual([
+      'Level 4',
+      'Level 6',
+      'Level 8',
+    ]);
+    expect(values()).toEqual(Array(3).fill('By the rules: raises the best score'));
+    expect(offered()).toEqual([]);
+
+    touch(row(4));
+    expect(row(4).getAttribute('aria-expanded')).toBe('true');
+    expect([...page.querySelectorAll('h4')].map(clean)).toEqual([
+      'Improvement',
+      'General',
+      'Origin',
+      'Fighting Style',
+    ]);
+    // Boons do not fit yet; what is not played waits behind its button.
+    expect(offered()).not.toContain('boon-of-fate');
+    expect(offered()).not.toContain('two-weapon-fighting');
+    expect(clean(behind())).toBe('Show the 2 feats the simulator does not play yet');
+    touch(behind());
+    expect(clean(option('two-weapon-fighting'))).toContain('is not played yet');
+
+    touch(row(8));
+    expect(row(4).getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelectorAll('app-pick-list')).toHaveLength(1);
+    touch(row(8));
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    expect(changes).toEqual([]);
+  });
+
+  it('takes an improvement with the best score raised, to be shared out, and gives it back', async () => {
+    show(fighter);
+    serve();
+    take(4, 'ability-score-improvement');
+    await fixture.whenStable();
+    expect(changes).toEqual([
+      {
+        feats: [
+          {
+            feat: 'ability-score-improvement',
+            from: 'class',
+            level: 4,
+            choices: { raise: ['str', 'str'] },
+          },
+        ],
+      },
+    ]);
+    expect(values()).toEqual(['+2 Strength']);
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    expect(document.activeElement).toBe(row(4));
+
+    touch(shape('two'));
+    expect(raised()).toEqual(['str', 'con']);
+    field('select[data-place="1"]', 'str');
+    expect(raised()).toEqual(['con', 'str']);
+    field('select[data-place="0"]', 'wis');
+    expect(raised()).toEqual(['wis', 'str']);
+    expect(shape('two').checked).toBe(true);
+    touch(shape('one'));
+    expect(raised()).toEqual(['str', 'str']);
+    field('select[data-place="0"]', 'cha');
+    expect(raised()).toEqual(['cha', 'cha']);
+
+    touch(row(4));
+    expect(option('ability-score-improvement').getAttribute('aria-pressed')).toBe('true');
+    // Taking the same one again changes nothing.
+    const before = changes.length;
+    touch(option('ability-score-improvement'));
+    expect(changes).toHaveLength(before);
+    touch(row(4));
+    touch(page.querySelector<HTMLButtonElement>('app-pick-list button.pick')!);
+    expect(hero.feats).toBeUndefined();
+  });
+
+  it('shows what a feat does and the one score it raises', () => {
+    show({ ...fighter, level: 8 });
+    serve();
+    take(4, 'archery');
+    take(8, 'grappler');
+    expect(hero.feats).toEqual([
+      { feat: 'archery', from: 'class', level: 4 },
+      { feat: 'grappler', from: 'class', level: 8, choices: { raise: ['str'] } },
+    ]);
+    const detail = page.querySelector('#level-1-8 app-feat-detail')!;
+    expect(clean(detail)).toContain('Grappler: only the +1 to Strength or Dexterity is played');
+    expect(shape('one')).toBeNull();
+    field('#level-1-8 select', 'dex');
+    expect(hero.feats![1].choices).toEqual({ raise: ['dex'] });
+    take(4, 'defense');
+    expect(hero.feats!.map((pick) => pick.feat)).toEqual(['defense', 'grappler']);
+  });
+
+  it('says once that a feat without effect costs the increase of the level', () => {
+    show(fighter);
+    serve();
+    take(4, 'savage-attacker');
+    expect(warning()).toBeNull();
+    take(4, 'skilled');
+    expect(clean(warning()!)).toBe('This takes the place of +2 to their best score.');
+    take(4, 'two-weapon-fighting');
+    expect(warning()).toBeTruthy();
+    // What was taken stays in sight, though it is not played.
+    touch(row(4));
+    expect(offered()).toContain('two-weapon-fighting');
+    expect(clean(behind())).toBe('Show the 1 feat the simulator does not play yet');
+  });
+
+  it('asks for the swap of an alert character and the list of a magic initiate', () => {
+    show(fighter);
+    serve();
+    take(4, 'alert');
+    pick(swap());
+    expect(hero.feats![0].choices).toEqual({ swap: 'never' });
+    pick(swap());
+    expect(hero.feats![0].choices).toBeUndefined();
+    take(4, 'magic-initiate');
+    field('select[data-list]', 'druid');
+    expect(hero.feats![0].choices).toEqual({ list: 'druid' });
+    field('select[data-list]', '');
+    expect(hero.feats![0].choices).toBeUndefined();
+  });
+
+  it('offers a boon only from the level that may take it, and finds any feat by name', () => {
+    show({ ...fighter, level: 20 });
+    serve();
+    expect(rows()).toHaveLength(7);
+    touch(row(4));
+    expect(offered()).not.toContain('boon-of-fate');
+    touch(row(19));
+    expect(offered()).toContain('boon-of-fate');
+    expect(offered()).not.toContain('boon-of-spell-recall');
+
+    const search = (words: string) => {
+      const box = page.querySelector<HTMLInputElement>('app-search-box input')!;
+      box.value = words;
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    search('two-weapon');
+    expect(offered()).toEqual(['two-weapon-fighting']);
+    expect(behind()).toBeNull();
+    search('nothing of the kind');
+    expect(offered()).toEqual([]);
+    expect(clean(page.querySelector('app-pick-list .hint')!)).toBe('No feat of that name.');
+  });
+
+  it('names what waits for a level the character does not have, and what it does not know', () => {
+    show({
+      ...fighter,
+      level: 6,
+      feats: [
+        { feat: 'grappler', from: 'class', level: 8, choices: { raise: ['str'] } },
+        { feat: 'lucky', from: 'class', level: 5 },
+      ],
+    });
+    serve();
+    // Level 5 gives no feat: what stands there has a row, so that it can be taken back.
+    expect(values()).toEqual([
+      'By the rules: raises the best score',
+      'Lucky',
+      'By the rules: raises the best score',
+    ]);
+    expect(clean(page.querySelector('#level-1-5')!)).toContain(
+      'The simulator does not know this feat.',
+    );
+    expect(clean(page.querySelector('.kept')!)).toBe('Level 8: Grappler, from level 8 on');
+    // It can be taken back where it stands.
+    touch(row(5));
+    touch(page.querySelector<HTMLButtonElement>('app-pick-list button.pick')!);
+    expect(hero.feats!.map((p) => p.feat)).toEqual(['grappler']);
+  });
+
+  it('promises no raise and asks for none with scores from a sheet', () => {
+    show({ ...fighter, scores: fromSheet });
+    serve();
+    expect(values()).toEqual(['By the rules: your scores stay as they are']);
+    take(4, 'ability-score-improvement');
+    expect(values()).toEqual(['Ability Score Improvement']);
+    expect(page.querySelector('app-feat-detail select, app-feat-detail input')).toBeNull();
+    take(4, 'two-weapon-fighting');
+    expect(warning()).toBeNull();
   });
 });
 

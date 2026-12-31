@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { featList } from '../../dev/party.fixture';
 import { readFeatList } from '../core/party/party-feats';
-import { Hero } from '../core/party/party.model';
+import { FeatPick, Hero } from '../core/party/party.model';
 import { featsPart, raisePhrase } from './feats-part';
 import { Know } from './hero-parts';
 
@@ -103,5 +103,48 @@ describe('one change of background and feats, as a sentence', () => {
     expect(raisePhrase(['con', 'dex', 'dex'])).toBe('+2 Dexterity and +1 Constitution');
     expect(raisePhrase(['str', 'str'])).toBe('+2 Strength');
     expect(raisePhrase(['str', 'con'])).toBe('+1 Strength and Constitution');
+  });
+});
+
+describe('the feats of a class level on the card', () => {
+  const grappler: FeatPick = {
+    feat: 'grappler',
+    from: 'class',
+    level: 4,
+    choices: { raise: ['str'] },
+  };
+  const withFeats = (...feats: NonNullable<Hero['feats']>): Hero => ({ ...fighter, feats });
+  const said = (before: Hero, after: Hero) => featsPart.said(before, after, loaded);
+
+  it('says of a feat that waits for a level that it is not used, without blocking', () => {
+    const young: Hero = { ...fighter, level: 3, feats: [{ ...grappler }] };
+    expect(featsPart.issues(young, loaded)).toEqual([
+      {
+        text: 'Grappler is not used: they get a feat at level 4, and they are level 3.',
+        blocks: false,
+        field: 'feats-1',
+      },
+    ]);
+    expect(featsPart.line(young, loaded)).toEqual({ text: 'By the rules', yours: true });
+  });
+
+  it('blocks on a feat that the list does not know', () => {
+    expect(featsPart.issues(withFeats({ feat: 'lucky', from: 'other' }), loaded)).toEqual([
+      { text: 'Lucky is not a feat the simulator knows.', blocks: true, field: 'feats-1' },
+    ]);
+    expect(featsPart.issues(withFeats({ ...grappler }), loaded)).toEqual([]);
+  });
+
+  it('says what changed at a level', () => {
+    const one = withFeats({ ...grappler });
+    expect(said(fighter, one)).toBe('Level 4: Grappler.');
+    expect(said(one, withFeats({ ...grappler, choices: { raise: ['dex'] } }))).toBe(
+      'Level 4: +1 Dexterity.',
+    );
+    expect(said(one, { ...fighter, feats: undefined })).toBe('Level 4: by the rules.');
+    const alert = { feat: 'alert', from: 'class', level: 4 } as const;
+    expect(said(withFeats(alert), withFeats({ ...alert, choices: { swap: 'never' } }))).toBe(
+      'Level 4: Alert is changed.',
+    );
   });
 });

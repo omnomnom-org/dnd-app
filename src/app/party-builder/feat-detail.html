@@ -1,0 +1,78 @@
+<p>{{ feat().text }}</p>
+@if (warns()) {
+  <p class="warning">This takes the place of +2 to their best score.</p>
+}
+
+@if (raise(); as raised) {
+  @if (raised.points === 2) {
+    <div class="shape" role="group" aria-label="How the two points are shared">
+      <label class="option">
+        <input
+          type="radio"
+          value="one"
+          [name]="name() + '-shape'"
+          [checked]="!raised.second"
+          (change)="shareOut('one')"
+        />
+        <span>+2 to one</span>
+      </label>
+      <label class="option">
+        <input
+          type="radio"
+          value="two"
+          [name]="name() + '-shape'"
+          [checked]="!!raised.second"
+          (change)="shareOut('two')"
+        />
+        <span>+1 to two</span>
+      </label>
+    </div>
+  }
+  <div class="shares">
+    <label>
+      <span>{{ raised.points === 2 && !raised.second ? '+2 to' : '+1 to' }}</span>
+      <select #first class="field" data-place="0" (change)="give(0, $any(first.value))">
+        @for (ability of raised.abilities; track ability.key) {
+          <option [value]="ability.key" [selected]="ability.key === raised.first">
+            {{ ability.name }}
+          </option>
+        }
+      </select>
+    </label>
+    @if (raised.second) {
+      <label>
+        <span>+1 to</span>
+        <select #second class="field" data-place="1" (change)="give(1, $any(second.value))">
+          @for (ability of raised.abilities; track ability.key) {
+            <option [value]="ability.key" [selected]="ability.key === raised.second">
+              {{ ability.name }}
+            </option>
+          }
+        </select>
+      </label>
+    }
+  </div>
+}
+
+@if (feat().choices.includes('swap')) {
+  <label class="option">
+    <input #box type="checkbox" [checked]="swaps()" (change)="swap(box.checked)" />
+    <span>Trade places in the turn order with the ally who has the better opening</span>
+  </label>
+}
+
+@if (feat().choices.includes('list')) {
+  <div class="shares">
+    <label>
+      <span>Their spell list</span>
+      <select #list class="field" data-list (change)="take(list.value)">
+        <option value="" [selected]="!choices()?.list">Not named</option>
+        @for (entry of lists; track entry.slug) {
+          <option [value]="entry.slug" [selected]="entry.slug === choices()?.list">
+            {{ entry.name }}
+          </option>
+        }
+      </select>
+    </label>
+  </div>
+}

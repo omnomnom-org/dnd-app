@@ -755,6 +755,7 @@ const SLOTS: Record<string, number[]> = {
   fighter: [4, 6, 8, 12, 14, 16, 19],
   rogue: [4, 8, 10, 12, 16, 19],
 };
+const REPEATABLE = ['magic-initiate', 'skilled', 'ability-score-improvement'];
 const SPELLCASTING = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'wizard'];
 
 /** What a feat still needs at this class and level; empty when nothing. */
@@ -783,6 +784,8 @@ export function featList(classSlug: string, level: number) {
         slug,
         name,
         category: CATEGORIES[category],
+        minLevel: category === 'g' ? 4 : category === 'e' ? 19 : 1,
+        repeatable: REPEATABLE.includes(slug),
         fits: !lacks,
         ...(lacks && { needs: lacks }),
         ...(raise && { raise: { points: raise[0], of: raise[1].split(' ') } }),
