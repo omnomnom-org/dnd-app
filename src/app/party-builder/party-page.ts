@@ -43,7 +43,9 @@ export class PartyPage {
   /** Whether the class buttons are shown; with no character yet they always are. */
   private readonly choosing = signal(false);
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
-  protected readonly classesOpen = computed(() => this.choosing() || !this.heroes().length);
+  protected readonly classesOpen = computed(
+    () => !this.heroes().length || (this.choosing() && !this.full()),
+  );
   protected readonly commonLevel = computed(() => {
     const [first, ...rest] = this.heroes().map((hero) => hero.level);
     return first !== undefined && rest.every((level) => level === first) ? first : null;
@@ -51,9 +53,7 @@ export class PartyPage {
 
   protected startChoosing(): void {
     this.service.warmUp();
-    // With nobody the classes are open already: the press leads to them.
-    if (this.heroes().length) this.choosing.update((open) => !open);
-    else this.desk.focus('.class-choice button');
+    this.choosing.update((open) => !open);
   }
 
   protected add(classSlug: string): void {
@@ -87,7 +87,7 @@ export class PartyPage {
     this.desk.change(`${called(hero)} is removed.`, { heroes });
     const next = heroes[Math.min(index, heroes.length - 1)];
     if (next) this.focusCard(next.id);
-    else this.desk.focus('.add-hero');
+    else this.focusClasses();
   }
 
   protected move(hero: Hero, by: -1 | 1): void {
@@ -104,7 +104,8 @@ export class PartyPage {
   }
 
   protected seeStory(hero: Hero): void {
-    this.desk.open('results', () => this.desk.focus(`#did-${hero.id}`));
+    // Their name in the middle, so that what is said of them stands below it, clear of the bar.
+    this.desk.open('results', () => this.desk.focus(`#did-${hero.id}`, true));
   }
 
   // A card that closes because another one opened must not close that one.
@@ -138,7 +139,7 @@ export class PartyPage {
   protected startAfresh(): void {
     this.desk.change('The party is cleared.', { heroes: [], level: DEFAULT_LEVEL });
     this.editing.openId.set(null);
-    this.desk.focus('.add-hero');
+    this.focusClasses();
   }
 
   private setLevel(level: number): void {
@@ -153,6 +154,11 @@ export class PartyPage {
   private open(id: number): void {
     this.editing.openId.set(id);
     this.focusCard(id);
+  }
+
+  /** With nobody in the party there are only the classes. */
+  private focusClasses(): void {
+    this.desk.focus('.class-choice button');
   }
 
   private focusCard(id: number): void {
