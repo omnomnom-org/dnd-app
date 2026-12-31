@@ -188,14 +188,21 @@ export interface ScoreChoice {
   /** The six fields of the sheet as typed; '' while empty. */
   sheet: readonly string[];
   /** The standard array as arranged by hand; left out while the role's order stands. */
-  order?: ScoreOrder;
+  order?: HandOrder;
   /** Four dice for each of the six numbers, once rolled. */
   dice?: readonly (readonly number[])[];
   /** Numbers typed in, and whether they are the ones taken instead of the dice. */
   own?: readonly string[];
   typed?: boolean;
   /** The rolled numbers arranged by hand: places in the list from the highest down. */
-  rolledOrder?: ScoreOrder;
+  rolledOrder?: HandOrder;
+}
+
+/** An order set by hand belongs to the class and role it was set for. */
+export interface HandOrder {
+  places: ScoreOrder;
+  classSlug: string;
+  role: PartyRole;
 }
 
 export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries';

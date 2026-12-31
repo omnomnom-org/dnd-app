@@ -6,6 +6,7 @@ import { FieldError } from './party-errors';
 import {
   ABILITIES,
   AbilityScores,
+  HandOrder,
   Hero,
   MAX_ROLLED_SCORE,
   MAX_SHEET_SCORE,
@@ -29,21 +30,69 @@ export function roleOrder({ classSlug, role }: Hero): ScoreOrder {
   return classOf(classSlug).orders[role]!;
 }
 
-/** The order somebody set by hand in the way that is chosen, if they did. */
-export function handOrder(hero: Hero): ScoreOrder | undefined {
-  const { way, order, rolledOrder } = choiceOf(hero);
-  if (way === 'array') return order;
-  return way === 'rolled' ? rolledOrder : undefined;
+type OrderKey = 'order' | 'rolledOrder';
+const ORDER_KEYS: readonly OrderKey[] = ['order', 'rolledOrder'];
+/** For "Back to the role's scores". */
+export const NO_ORDERS: Pick<ScoreChoice, OrderKey> = {
+  order: undefined,
+  rolledOrder: undefined,
+};
+
+/** The order that the chosen way arranges by. */
+function orderKey({ way }: ScoreChoice): OrderKey | undefined {
+  if (way === 'array') return 'order';
+  return way === 'rolled' ? 'rolledOrder' : undefined;
 }
 
-export const orderOf = (hero: Hero): ScoreOrder => handOrder(hero) ?? roleOrder(hero);
+/** The order somebody set by hand for what is on screen, if they did. */
+function shownOrder(hero: Hero): HandOrder | undefined {
+  const choice = choiceOf(hero);
+  const key = orderKey(choice);
+  return key && choice[key];
+}
 
-/** Each way of arranging keeps its own order; none means as the role would. */
-export const orderChange = (way: ScoreWay, order?: ScoreOrder): Partial<ScoreChoice> =>
-  way === 'rolled' ? { rolledOrder: order } : { order };
+export const orderOf = (hero: Hero): ScoreOrder => shownOrder(hero)?.places ?? roleOrder(hero);
+
+export const handOrder = ({ classSlug, role }: Hero, places: ScoreOrder): HandOrder => ({
+  places,
+  classSlug,
+  role,
+});
+
+/** Sets the order of what is on screen; none means as the role would. */
+export function orderChange(hero: Hero, places?: ScoreOrder): Partial<ScoreChoice> {
+  const key = orderKey(choiceOf(hero));
+  return key ? { [key]: places && handOrder(hero, places) } : {};
+}
 
 /** The six typed numbers in place of dice, '' where none is typed. */
 export const ownOf = (hero: Hero): readonly string[] => choiceOf(hero).own ?? NO_CHOICE.sheet;
+
+const madeFor = (order: HandOrder, { classSlug, role }: Hero) =>
+  order.classSlug === classSlug && order.role === role;
+
+/** The order on screen stays as set for another class or role, where this one would differ. */
+export function orderKept(hero: Hero): boolean {
+  const order = shownOrder(hero);
+  if (!order || madeFor(order, hero) || !numbersOf(hero)) return false;
+  return roleOrder(hero).some((place, i) => place !== order.places[i]);
+}
+
+/** A change to a character. An order not on screen does not follow to another class or role. */
+export function withChange(hero: Hero, change: Partial<Hero>): Hero {
+  const next = { ...hero, ...change };
+  if (next.classSlug === hero.classSlug && next.role === hero.role) return next;
+  const choice = choiceOf(next);
+  const shown = orderKey(choice);
+  const forgotten = ORDER_KEYS.filter((key) => {
+    const order = choice[key];
+    return key !== shown && order && !madeFor(order, next);
+  });
+  if (!forgotten.length) return next;
+  const scores = { ...choice };
+  for (const key of forgotten) scores[key] = undefined;
+  return { ...next, scores };
+}
 
 /** Gives an ability another number; the one that had it takes the old one. */
 export function swapped(order: ScoreOrder, ability: number, place: number): number[] {
@@ -153,7 +202,9 @@ export function scoresLine(hero: Hero): string {
   }
   if (way === 'sheet') {
     const complete = sheet.every((raw) => raw.trim() !== '');
-    return `from the sheet, ${complete ? listed(sheet.map((raw) => raw.trim())) : 'not all filled in'}`;
+    // The number that is sent: "1e1" is 10.
+    const read = sheet.map((raw) => wholeIn(raw, MIN_SHEET_SCORE, MAX_SHEET_SCORE) ?? raw.trim());
+    return `from the sheet, ${complete ? listed(read) : 'not all filled in'}`;
   }
   return 'chosen by the role';
 }

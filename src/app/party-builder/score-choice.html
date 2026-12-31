@@ -62,7 +62,13 @@
               [max]="maxScore"
               [value]="field.raw"
               [attr.aria-invalid]="field.fault ? true : null"
-              [attr.aria-describedby]="'modifier-' + hero().id + '-' + field.key"
+              [attr.aria-describedby]="
+                'modifier-' +
+                hero().id +
+                '-' +
+                field.key +
+                (field.fault ? ' fault-' + hero().id + '-' + field.key : '')
+              "
               (input)="type(i, score.value)"
               (blur)="left()"
             />
@@ -109,12 +115,16 @@
         <p class="hint">Once there are six numbers, they are arranged here.</p>
       }
     }
-    <p class="visually-hidden scores__swap" role="status">{{ swap() }}</p>
+    <p class="visually-hidden scores__swap" role="status">
+      @for (press of [presses()]; track press) {
+        <span>{{ swap() }}</span>
+      }
+    </p>
   }
 
   <ul class="scores__notices" aria-live="polite">
-    @for (fault of faults(); track fault) {
-      <li>{{ fault }}</li>
+    @for (field of faults(); track field.key) {
+      <li [id]="'fault-' + hero().id + '-' + field.key">{{ field.fault }}</li>
     }
   </ul>
 </div>

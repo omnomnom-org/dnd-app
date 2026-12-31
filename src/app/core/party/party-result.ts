@@ -3,7 +3,7 @@
 // gap on the page and never break it.
 
 import { gradeNote } from './party-spells';
-import { ScoreWay } from './party.model';
+import { ScoreChoice } from './party.model';
 
 export interface Note {
   code: string;
@@ -332,15 +332,20 @@ const SOURCES: Record<string, string> = {
 };
 
 // How the scores that came back are introduced: only those of the sheet are unchanged.
-const GIVEN_SCORES: Partial<Record<ScoreWay, string>> = {
-  array: 'Your order of the standard array, with what the rules add',
-  rolled: 'Your own numbers, with what the rules add',
-  sheet: 'As you gave them',
-};
+function givenIntro({ way, order }: Choice): string {
+  if (way === 'rolled') return 'Your own numbers, with what the rules add';
+  if (way !== 'array') return 'As you gave them';
+  const whose = order
+    ? 'Your order of the standard array'
+    : 'The standard array in the role’s order';
+  return `${whose}, with what the rules add`;
+}
 
-export function givenLines({ scores, weapon }: MemberResult['given'], way: ScoreWay): string[] {
+type Choice = Pick<ScoreChoice, 'way' | 'order'>;
+
+export function givenLines({ scores, weapon }: MemberResult['given'], choice: Choice): string[] {
   return [
-    scores ? `${GIVEN_SCORES[way] ?? 'As you gave them'}: ${scores}.` : '',
+    scores ? `${givenIntro(choice)}: ${scores}.` : '',
     weapon ? `Your choice of weapon: ${weapon}.` : '',
   ].filter(Boolean);
 }

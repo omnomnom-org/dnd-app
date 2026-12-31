@@ -5,6 +5,12 @@
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
+// Three names no longer fit beside each other on the narrowest phones.
+@container (max-width: 17rem) {
+  .six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .score {
   display: flex;
   flex-direction: column;

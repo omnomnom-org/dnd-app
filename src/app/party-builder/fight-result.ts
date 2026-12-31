@@ -10,7 +10,7 @@ import {
   reachedPercent,
   sentence,
 } from '../core/party/party-result';
-import { choiceOf } from '../core/party/party-scores';
+import { NO_CHOICE, choiceOf } from '../core/party/party-scores';
 import { nameOfSlug } from '../core/party/party-spells';
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
@@ -176,8 +176,8 @@ export class FightResult {
 
 // What the person chose stands before what was filled in for them.
 function gearLine(hero: Hero | undefined, member: MemberResult): string {
-  const way = hero ? choiceOf(hero).way : 'role';
-  return [...givenLines(member.given, way), ...member.filled.map(filledLine)].join(' ');
+  const choice = hero ? choiceOf(hero) : NO_CHOICE;
+  return [...givenLines(member.given, choice), ...member.filled.map(filledLine)].join(' ');
 }
 
 function sheetLine({ maxHp, ac }: MemberResult): string {
