@@ -23,6 +23,7 @@ import { Icon } from '../shared/icon/icon';
 import { choiceText, counted, lastTimeText, levelText, xpText } from './encounter-words';
 import { focusAfterRender } from './focus-after-render';
 import { MonsterLine } from './monster-line';
+import { listed } from './old-result';
 import { LastFight } from './party-play';
 import { simLink } from './sim-pages';
 
@@ -54,15 +55,18 @@ export class EncounterSummary {
     this.settings().picks.reduce((sum, pick) => sum + pick.count, 0),
   );
   protected readonly totalText = computed(() => counted(this.total(), 'monster'));
-  /** The XP of all of them; '' unless the list knows every one. */
+  /** The XP of all of them that the list knows; '' while there is no list. */
   protected readonly sum = computed(() => {
+    const monsters = this.monsters();
+    if (!monsters.size) return '';
     let sum = 0;
-    for (const { slug, count } of this.settings().picks) {
-      const monster = this.monsters().get(slug);
-      if (!monster) return '';
-      sum += monster.xp * count;
+    const unknown: string[] = [];
+    for (const { slug, name, count } of this.settings().picks) {
+      const monster = monsters.get(slug);
+      if (monster) sum += monster.xp * count;
+      else unknown.push(name);
     }
-    return `${xpText(sum)} in all.`;
+    return `${xpText(sum)} ${unknown.length ? `without ${listed(unknown)}` : 'in all'}.`;
   });
   protected readonly choice = computed(() => {
     const words = choiceText(this.settings());

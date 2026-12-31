@@ -20,6 +20,16 @@ export const SHAPE_WORDS: Record<Shape, string> = {
 
 export const counted = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
 
+/** What a change of the fight was: of a picked monster it says its name. */
+export function changedText(before: FightSettings, after: FightSettings): string {
+  const counts = new Map(before.picks.map((pick) => [pick.slug, pick.count]));
+  const gone = before.picks.find((was) => !after.picks.some((pick) => pick.slug === was.slug));
+  if (gone) return `${gone.name} is removed.`;
+  const other = after.picks.find((pick) => counts.get(pick.slug) !== pick.count);
+  if (!other) return 'The encounter is changed.';
+  return counts.has(other.slug) ? `${other.count} × ${other.name}.` : `${other.name} is added.`;
+}
+
 /** "450 XP", with the number as the monster list writes it. */
 export const xpText = (xp: number) => `${xp.toLocaleString('en-US')} XP`;
 

@@ -1,5 +1,6 @@
 import { sameHero } from '../core/party/party-draft';
 import { FightSettings, Hero, crText, fightOf, DIFFICULTIES } from '../core/party/party.model';
+import { counted } from './encounter-words';
 
 /** The form as it was when a result was asked for. */
 export interface Asked {
@@ -25,9 +26,18 @@ export function oldSentence(then: Asked, now: Asked): string {
   return `This fight was played before you changed ${what}.`;
 }
 
+// With more kinds than this their names would make the bar half as high as a phone.
+const MAX_NAMED = 3;
+
 function against(settings: FightSettings): string {
   const fight = fightOf(settings);
   if (fight.kind === 'monsters') {
+    if (fight.picks.length > MAX_NAMED) {
+      return counted(
+        fight.picks.reduce((sum, pick) => sum + pick.count, 0),
+        'monster',
+      );
+    }
     const picks = fight.picks.map((pick) => `${pick.count} × ${pick.name}`);
     return picks.length ? listed(picks) : 'no monsters yet';
   }

@@ -77,6 +77,19 @@ describe('what the bar says before a play', () => {
     expect(readyText([wren, odile], settings)).toBe(sentence);
   });
 
+  it('names up to three kinds of monsters, and counts them from four on', () => {
+    const picks = ['Ogre', 'Troll', 'Wolf', 'Skeleton'].map((name, i) => ({
+      slug: name.toLowerCase(),
+      name,
+      cr: 1,
+      count: i + 1,
+    }));
+    const against = (kinds: number) =>
+      readyText([wren], fight({ mode: 'monsters', picks: picks.slice(0, kinds) }));
+    expect(against(3)).toBe('1 character against 1 × Ogre, 2 × Troll and 3 × Wolf.');
+    expect(against(4)).toBe('1 character against 10 monsters.');
+  });
+
   it('counts one character, and asks for the first', () => {
     expect(readyText([wren], fight())).toBe('1 character against a moderate fight.');
     expect(readyText([], fight())).toBe('Add a character first.');
