@@ -44,6 +44,8 @@ describe('the bar and the old result of the Encounter Simulator', () => {
   };
   const barText = () => clean(find('.bar__text'));
   const old = () => (find('.result-old') ? clean(find('.result-old')) : '');
+  const note = (what: string) =>
+    `This result is from before your changes. ${what} Play again to see what they do.`;
   const undo = () => tap('Undo', find('app-party-bar'));
   const openCard = (index: number) => {
     const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
@@ -139,7 +141,7 @@ describe('the bar and the old result of the Encounter Simulator', () => {
     answerAll();
     expect(old()).toBe('');
     await level('7');
-    expect(old()).toBe('This fight was played before you changed Rogue 1 and Bard 1.');
+    expect(old()).toBe(note('The whole party is level 7.'));
     undo();
     expect(old()).toBe('');
   });
@@ -157,18 +159,17 @@ describe('the bar and the old result of the Encounter Simulator', () => {
     add('Bard');
     await play();
     answerAll();
-    const sentence = 'This fight was played before you changed the party or the fight.';
     await change(() => {
       openCard(0);
       tap('Copy Rogue 1');
     });
-    expect(old()).toBe(sentence);
+    expect(old()).toBe(note('Rogue 2 is added.'));
     undo();
     await fixture.go('encounter');
     find<HTMLInputElement>('input[name="fight-mode"][value="cr"]').click();
     fixture.detectChanges();
     await fixture.go('results');
-    expect(old()).toBe(sentence);
+    expect(old()).toBe(note('The encounter is changed.'));
   });
 
   it('says in the bar that the result is old when no change is left to take back', async () => {
@@ -187,13 +188,13 @@ describe('the bar and the old result of the Encounter Simulator', () => {
     add('Rogue');
     await play();
     answerAll();
-    expect(find('.result-before')).toBeNull();
+    expect(find('.since__sum')).toBeNull();
     const first = clean(find('.chance')).match(/\d+%/)![0];
     await level('7');
     await play();
     answerAll();
     expect(old()).toBe('');
-    expect(clean(find('.result-before'))).toBe(`The fight before this one: ${first}.`);
+    expect(clean(find('.since__sum'))).toContain(`: ${first} then, `);
   });
 
   it('gives each character of the result a place to be found', async () => {

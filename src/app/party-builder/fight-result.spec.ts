@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FightFacts, PartyResult, readAnswer } from '../core/party/party-result';
 import { Fight, Hero, Shape } from '../core/party/party.model';
@@ -42,8 +43,10 @@ describe('FightResult', () => {
   let shown: PlayState;
   const show = (change: Partial<PlayState> = {}, fight = byDifficulty(0), party = heroes) => {
     shown = state(change);
+    const { result } = shown;
     fixture.componentRef.setInput('state', shown);
-    fixture.componentRef.setInput('played', { heroes: party, fight });
+    const standing = result && { played: { heroes: party, fight }, result };
+    fixture.componentRef.setInput('standing', standing);
     fixture.detectChanges();
   };
   const text = () => page.textContent!.replace(/\s+/g, ' ');
@@ -53,7 +56,10 @@ describe('FightResult', () => {
     page.querySelectorAll('.members li')[i].textContent!.replace(/\s+/g, ' ');
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [FightResult] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [FightResult],
+      providers: [provideRouter([])],
+    }).compileComponents();
     fixture = TestBed.createComponent(FightResult);
     fixture.detectChanges();
     page = fixture.nativeElement;
@@ -76,7 +82,7 @@ describe('FightResult', () => {
     show({ result: result({ xp: 3600, budget }) });
     expect(text()).toContain('come to 20% more than a plain Moderate fight.');
     expect(text()).toContain(
-      'By the book a Low fight for this party is worth 2,000 XP, a Moderate one 3,000 and a High one 4,400.',
+      'For this party: Low up to 2,000 Moderate up to 3,000 High up to 4,400',
     );
   });
 
@@ -102,8 +108,8 @@ describe('FightResult', () => {
       show({ result: result(facts) }, byRating(shape, cr));
       expect(text(), shape).toContain(`You asked for ${sentence}`);
     }
-    expect(text()).toContain('1,720 XP.');
-    expect(text()).toContain('a Low fight for this party is worth 2,000 XP');
+    expect(text()).toContain('1,720 XP, within Low.');
+    expect(text()).toContain('For this party: Low up to 2,000');
     expect(text()).not.toContain('This is the same fight.');
     expect(text()).not.toContain('plain');
   });
@@ -114,7 +120,7 @@ describe('FightResult', () => {
     ['an answer without the figure', byRating('pack'), null],
   ])('says nothing of the kind for %s', (_, fight, reached) => {
     show({ result: result({ xp: 1800, budget, reachedPercent: reached }) }, fight);
-    expect(text()).toContain('1,800 XP.');
+    expect(text()).toContain('1,800 XP, within Low.');
     expect(text()).not.toContain('You asked for');
   });
 
@@ -408,7 +414,8 @@ describe('FightResult', () => {
     expect(said()).toBe('Busy. Trying again shortly.');
     const waking = 'The simulator is waking up. This can take up to two minutes.';
     show({ playing: true, result: null, waking: true });
-    expect(page.querySelector('.flavor')!.textContent).toBe(waking);
+    expect(page.querySelector('.result-title')!.textContent).toBe('The simulator is waking up');
+    expect(page.querySelector('.flavor')!.textContent).toBe('This can take up to two minutes.');
     expect(said()).toBe(waking);
   });
 
@@ -439,6 +446,37 @@ describe('FightResult', () => {
 
   it('shows how to begin again after a cancel without a result', () => {
     show({ cancelled: true, result: null });
-    expect(text()).toContain('Play a fight to see how it goes.');
+    expect(text()).toContain('You cancelled the fight. Nothing was changed.');
+    expect(page.querySelector('.result-title')!.textContent).toBe('No fight yet');
+    expect(text()).toContain('then press Play to see how often they walk away.');
+  });
+
+  it('keeps the result of the fight before where the newest brought none', () => {
+    const news = (change: Partial<PlayState> | null) => {
+      fixture.componentRef.setInput('state', change && state(change));
+      fixture.detectChanges();
+    };
+    const cancelled = 'You cancelled the last fight. This is the one before it.';
+    const below = 'The result below is of the fight before.';
+    show();
+    news({ cancelled: true, result: null });
+    expect(text()).toContain(cancelled);
+    expect(text()).not.toContain('Play a fight');
+    expect(page.querySelector('.chance')).not.toBeNull();
+
+    news({ result: null, failure });
+    expect(text()).toContain('No answer.');
+    expect(text()).toContain(below);
+    expect(page.querySelector('.chance')).not.toBeNull();
+
+    news({ result: null, failure: { message: 'No.', kind: 'refused', errors: [] } });
+    expect(text()).toContain('The fight was not played. The reason stands above.');
+    expect(text()).toContain(below);
+
+    // A refusal whose reason is gone says nothing more of its fight.
+    news(null);
+    expect(page.querySelector('.chance')).not.toBeNull();
+    expect(text()).not.toContain('Play a fight');
+    expect(text()).not.toContain(below);
   });
 });
