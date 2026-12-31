@@ -5,3 +5,10 @@ pages_build_output_dir = "dist/dnd-app/browser"
 [[services]]
 binding = "DND_DB_REST_CONN"
 service = "dnd-db-rest"
+
+# The Party Builder's way to the simulator: a named entrypoint of the dnd-app-sim
+# Worker, which has no address on the Internet. See README.md.
+[[services]]
+binding = "SIM_PARTY"
+service = "dnd-app-sim"
+entrypoint = "PartyPage"

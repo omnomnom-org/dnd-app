@@ -77,8 +77,35 @@ Re-running an older run fails instead of putting its older build back over a new
 back from the Cloudflare Pages dashboard. Cloudflare's own Git builds are switched off for the
 project, so nothing else deploys.
 
+After each deployment the `play-party` job runs `scripts/play-party.sh` against that deployment's
+own address: it searches a monster and plays one party over the Functions to the real simulator.
+If that job is red, the site is deployed all the same, but the Party Builder would not work.
+
 `npm run pages:deploy` still deploys from your machine, but that build's footer shows `_dev`.
 
 The `functions/api/items.ts` Pages Function proxies `GET /api/items` to the
 `dnd-db-rest` Worker over a service binding, attaching the bearer token server-side so
 the secret never reaches the browser.
+
+### The Party Builder's way to the simulator
+
+Two Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
+`PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in
+`wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
+
+- `POST /api/party/simulate` plays a fight: JSON of at most 64 KB, from this site only, with
+  no field but `party`, `enemies`, `challenge`, `runs` (1 to 300) and `seed`.
+- `GET /api/party/monsters` searches the monster list (`q`, and `limit` up to 20), from this
+  site only. Adding the first character asks it for one monster, which wakes the simulator.
+
+Of the visitor only `X-Visitor-Key` goes on, a SHA-256 of the address (for IPv6, of its first
+four groups): no cookie, address or user agent. The Functions log a label and a status,
+nothing else. Without the binding they answer that the page is closed.
+
+**To shut it off**, first set `PARTY_PAGE` in `dnd-app-sim` to anything but `on` (see its
+README). A change in the Cloudflare dashboard acts at once, but only until the next deployment
+of the simulator puts the file's value back, so change the file too. Do that first: every
+earlier deployment of this site keeps its own `*.pages.dev` address, with its Functions and the
+binding, whatever this repository says afterwards. Setting `partyPage` to `null` in
+`src/environments/environment.prod.ts` then takes away the page only: the Functions stay
+open.

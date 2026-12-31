@@ -137,7 +137,8 @@ describe('PartyService', () => {
     fail(429, { code: 'rate-limited' }, { 'Retry-After': '60' });
     expect(last().wait).toEqual({
       seconds: 60,
-      message: 'Too many fights from your connection. Everybody on the same Wi-Fi counts together.',
+      // Without its advice: the countdown says when.
+      message: 'Too many fights in a short time, from your connection or from everybody together.',
     });
     expect(last().waking).toBe(false);
     vi.advanceTimersByTime(1000);
@@ -152,6 +153,12 @@ describe('PartyService', () => {
   });
 
   it.each([
+    [
+      'rate-limited',
+      429,
+      'Too many fights in a short time, from your connection or from everybody together.',
+      'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
+    ],
     [
       'busy',
       429,
@@ -275,10 +282,13 @@ describe('PartyService', () => {
     expect(req.cancelled).toBe(true);
   });
 
-  it('fetches weapons and armor once to wake the simulator, whatever they answer', () => {
+  it('asks for one monster, once, to wake the simulator, whatever it answers', () => {
     service.warmUp();
     service.warmUp();
-    http.expectOne('/api/party/weapons?level=5').flush({}, { status: 502, statusText: 'No' });
-    http.expectOne('/api/party/armors?level=5').flush({ items: [] });
+    const req = http.expectOne('/api/party/monsters?limit=1');
+    expect(req.request.method).toBe('GET');
+    // An answer from the browser's cache would leave the simulator asleep.
+    expect(req.request.cache).toBe('no-store');
+    req.flush({}, { status: 502, statusText: 'No' });
   });
 });
