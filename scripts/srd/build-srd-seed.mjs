@@ -1,5 +1,6 @@
 // Builds seed SQL for the draft game-data schema (docs/db/schema-draft.sql) from the
-// 2024 SRD ("5.5e") JSON in 5e-bits/5e-srd-api (packages/5e-database/src/2024/en).
+// 2024 SRD ("5.5e") JSON in 5e-bits/5e-srd-api (packages/5e-database/src/2024/en), plus
+// extra-monsters.json beside this script.
 //
 //   git clone https://github.com/5e-bits/5e-srd-api <dir>
 //   git -C <dir> checkout <PINNED_COMMIT>
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mergeMonsters } from './merge-monsters.mjs';
 
 const PINNED_COMMIT = '05c109ea1f6b5445960b645ded48ad9c6a8df7b0';
 const DATA_SUBDIR = 'packages/5e-database/src/2024/en';
@@ -156,7 +158,12 @@ const species = load('Species');
 const subspecies = load('Subspecies');
 const traits = load('Traits');
 const backgrounds = load('Backgrounds');
-const monsters = load('Monsters');
+// Stat blocks of the SRD that the source lacks, written by hand from the SRD 5.2.1 text in
+// the source's own shape.
+const extraMonsters = JSON.parse(
+  readFileSync(join(root, 'scripts/srd/extra-monsters.json'), 'utf8'),
+);
+const monsters = mergeMonsters(load('Monsters'), extraMonsters);
 const magicItems = load('Magic-Items');
 const poisons = load('Poisons');
 
