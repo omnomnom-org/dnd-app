@@ -61,7 +61,7 @@
 
 <ng-template #levelGroup let-group let-section="section">
   @if (section.id !== 'cantrips') {
-    <h4>{{ group.level ? 'Level ' + group.level : 'Cantrips' }}</h4>
+    <h3>{{ group.level ? 'Level ' + group.level : 'Cantrips' }}</h3>
   }
   <ul>
     @for (row of group.rows; track row.slug) {

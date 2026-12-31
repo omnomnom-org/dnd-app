@@ -65,7 +65,7 @@ export interface HeroPart {
   issues(hero: Hero, know: Know): Issue[];
   notPlayed?(hero: Hero, know: Know): { n: number; of: number };
   /** The way back to what the rules and the role choose. */
-  back?: { label: string; said: string; decided: string; apply(hero: Hero): Partial<Hero> };
+  back?: { label: string; decided: string; apply(hero: Hero): Partial<Hero> };
   /** One change of this part, as a sentence. */
   said(before: Hero, after: Hero, know: Know): string;
   /** A key: changes with the same key in a row are one step to undo. */
@@ -181,7 +181,6 @@ const weapon: HeroPart = {
   issues: () => [],
   back: {
     label: 'Back to the role’s weapon',
-    said: 'The weapon is the role’s again.',
     decided: 'By the role.',
     apply: () => ({ weapon: undefined }),
   },
@@ -247,7 +246,6 @@ const spells: HeroPart = {
   },
   back: {
     label: 'Back to the standard list',
-    said: STANDARD_AGAIN,
     decided: 'The class’s standard list.',
     apply: () => ({ spells: undefined }),
   },

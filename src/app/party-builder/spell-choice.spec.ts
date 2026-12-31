@@ -351,6 +351,14 @@ describe('picking spells on the Party Builder', () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
+  it('heads each level one step below the title of the editor', () => {
+    addWizard();
+    open();
+    const levels = [...editor().querySelectorAll('h2, h3, h4')].map((h) => h.tagName);
+    expect(levels.slice(0, 2)).toEqual(['H2', 'H3']);
+    expect(levels).not.toContain('H4');
+  });
+
   it('says once what the simulator and the page both find', () => {
     addWizard();
     open();
