@@ -79,6 +79,14 @@ describe('the party', () => {
     expect(withClass([hero], hero, 'bard')).toMatchObject({ name: 'Bard 1', role: 'buffer' });
     expect(withClass([hero], { ...hero, name: 'Vex 2' }, 'bard').name).toBe('Vex 2');
   });
+
+  it('takes spell picks along to copies, and forgets them with another class', () => {
+    const [wizard] = addHero([], 'wizard', 5);
+    const picked = { ...wizard, spells: { prepared: ['fireball'] } };
+    expect(copyHero([picked], picked)[1].spells).toEqual(picked.spells);
+    expect(fillParty([picked], picked)[5].spells).toEqual(picked.spells);
+    expect(withClass([picked], picked, 'cleric').spells).toBeUndefined();
+  });
 });
 
 describe('number fields', () => {

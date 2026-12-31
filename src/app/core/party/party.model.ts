@@ -52,6 +52,17 @@ export interface Hero {
   classSlug: string;
   role: PartyRole;
   level: number;
+  /** Spells the person picked; left out while the class's standard list is played. */
+  spells?: SpellPicks;
+}
+
+export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries';
+
+/** Slugs. A list that is left out means the standard one, `[]` means none. */
+export interface SpellPicks {
+  cantrips?: string[];
+  prepared: string[];
+  magicalDiscoveries?: string[];
 }
 
 export type Difficulty = 'low' | 'moderate' | 'high';
@@ -149,6 +160,8 @@ export interface Member {
   name: string;
   role: PartyRole;
   genome: { classSlug: string };
+  /** One entry for the one class. */
+  spells?: SpellPicks[];
 }
 
 /** A difficulty with its percentage, or a Challenge Rating, which takes none. */

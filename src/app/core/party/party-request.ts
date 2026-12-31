@@ -38,6 +38,7 @@ function member(hero: Hero): Member {
     name: hero.name.trim(),
     role: hero.role,
     genome: { classSlug: hero.classSlug },
+    ...(hero.spells && { spells: [hero.spells] }),
   };
 }
 

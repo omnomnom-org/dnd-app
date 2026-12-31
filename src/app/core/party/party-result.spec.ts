@@ -20,6 +20,7 @@ const member: MemberResult = {
   filled: [],
   notes: [],
   notPlayed: [],
+  spells: null,
 };
 
 describe('chanceOf', () => {
@@ -135,6 +136,37 @@ describe('readAnswer', () => {
     const [hero] = readAnswer(answer)!.members;
     expect(hero.notes).toEqual([{ code: 'a-code-of-tomorrow', text: 'Said by the simulator.' }]);
     expect(hero.notPlayed).toEqual(['Spellcasting: No slots.']);
+  });
+
+  it('keeps the spells apart from the rest that is not played', () => {
+    const spell = (name: string, grade: string, text: string) => ({
+      of: 'spell',
+      name,
+      grade,
+      text,
+    });
+    const entries = [
+      spell('spells', 'partial', '2 of these 3 are played.'),
+      spell('fire-bolt', 'full', 'Played by its rules.'),
+      spell('light', 'not-played', 'The simulator does not play this spell yet.'),
+      spell('shield', 'partial', 'Only from a level 1 slot.'),
+    ];
+    const hero = readAnswer({ ...answer, members: [{ fidelity: { entries } }] })!.members[0];
+    expect(hero.spells).toEqual({
+      whole: '2 of these 3 are played.',
+      partly: [
+        { slug: 'light', note: 'not played yet' },
+        { slug: 'shield', note: 'Only from a level 1 slot.' },
+      ],
+    });
+    expect(hero.notPlayed).toEqual([]);
+    expect(readAnswer(answer)!.members[0].spells).toBeNull();
+  });
+
+  it('writes a note as a sentence', () => {
+    const notes = [{ code: 'role-incomplete', text: 'feats are not chosen yet' }];
+    const hero = readAnswer({ ...answer, members: [{ hero: { notes } }] })!.members[0];
+    expect(hero.notes[0].text).toBe('Feats are not chosen yet.');
   });
 
   it('reads the size of the fight', () => {

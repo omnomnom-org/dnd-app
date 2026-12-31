@@ -2,6 +2,8 @@
 // read defensively: unknown fields and codes are ignored, missing ones leave a
 // gap on the page and never break it.
 
+import { gradeNote } from './party-spells';
+
 export interface Note {
   code: string;
   text: string;
@@ -18,8 +20,16 @@ export interface MemberResult {
   /** What the simulator chose, grouped by where it came from. */
   filled: { from: string; items: string[] }[];
   notes: Note[];
-  /** What is not, or only partly, played for this character. */
+  /** What is not, or only partly, played for this character, spells apart. */
   notPlayed: string[];
+  spells: SpellReport | null;
+}
+
+/** What the simulator says about the character's spells. */
+export interface SpellReport {
+  whole: string;
+  /** The single spells it does not play, or only in part. */
+  partly: { slug: string; note: string }[];
 }
 
 export interface Opponent {
@@ -106,13 +116,36 @@ function filledOf(hero: Json): MemberResult['filled'] {
 }
 
 // The contract does not fix where `fidelity` stands, so both places are read.
-function notPlayedOf(member: Json, hero: Json): string[] {
-  const fidelity = obj(hero['fidelity'] ?? member['fidelity']);
-  return arr(fidelity['entries'])
-    .map(obj)
-    .filter((entry) => entry['grade'] !== 'full')
+const entriesOf = (member: Json, hero: Json) =>
+  arr(obj(hero['fidelity'] ?? member['fidelity'])['entries']).map(obj);
+
+function notPlayedOf(entries: Json[]): string[] {
+  return entries
+    .filter((entry) => entry['of'] !== 'spell' && entry['grade'] !== 'full')
     .map((entry) => [str(entry['name']), str(entry['text'])].filter(Boolean).join(': '))
     .filter(Boolean);
+}
+
+// The entry named `spells` speaks for all of them, the others are one spell each.
+function spellsOf(entries: Json[]): SpellReport | null {
+  const spells = entries.filter((entry) => entry['of'] === 'spell');
+  if (!spells.length) return null;
+  return {
+    whole: str(spells.find((entry) => entry['name'] === 'spells')?.['text']),
+    partly: spells
+      .filter((entry) => entry['name'] !== 'spells' && entry['grade'] !== 'full')
+      .map((entry) => ({
+        slug: str(entry['name']),
+        note: gradeNote(str(entry['grade']), str(entry['text'])),
+      }))
+      .filter((entry) => entry.slug),
+  };
+}
+
+// Notes may come without a capital or a full stop.
+function sentence(text: string): string {
+  const started = text.charAt(0).toUpperCase() + text.slice(1);
+  return !started || /[.!?]$/.test(started) ? started : `${started}.`;
 }
 
 function memberOf(value: unknown): MemberResult {
@@ -128,9 +161,10 @@ function memberOf(value: unknown): MemberResult {
     filled: filledOf(hero),
     notes: arr(hero['notes'])
       .map(obj)
-      .map((note) => ({ code: str(note['code']), text: str(note['text']) }))
+      .map((note) => ({ code: str(note['code']), text: sentence(str(note['text'])) }))
       .filter((note) => note.text),
-    notPlayed: notPlayedOf(member, hero),
+    notPlayed: notPlayedOf(entriesOf(member, hero)),
+    spells: spellsOf(entriesOf(member, hero)),
   };
 }
 

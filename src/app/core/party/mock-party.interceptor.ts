@@ -6,7 +6,7 @@ import { SimulateRequest } from './party.model';
 // Dev-only: made-up answers for /api/party/* so the Party Builder works without
 // the simulator. The fixture comes through the `partyPage` switch, so a build
 // with the page off does not carry it.
-const ROUTE = /^\/api\/party\/(simulate|monsters|weapons|armors)$/;
+const ROUTE = /^\/api\/party\/(simulate|monsters|spells|weapons|armors)$/;
 
 export const mockPartyInterceptor: HttpInterceptorFn = (req, next) => {
   const fixture = environment.useMockApi ? partyPage?.fixture : null;
@@ -19,6 +19,9 @@ export const mockPartyInterceptor: HttpInterceptorFn = (req, next) => {
       let body: unknown = { items: [], nextCursor: null };
       if (match[1] === 'simulate') body = mod.simulate(req.body as SimulateRequest);
       if (match[1] === 'monsters') body = mod.searchMonsters(req.params.get('q') ?? '');
+      if (match[1] === 'spells') {
+        body = mod.spellList(req.params.get('class') ?? '', Number(req.params.get('level')));
+      }
       return new HttpResponse({ status: 200, body });
     }),
     delay(400),
