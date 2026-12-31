@@ -16,7 +16,7 @@ import { FieldError } from './party-errors';
 import { buildRequest } from './party-request';
 import { PartyResult, readAnswer } from './party-result';
 import { STEPS, hasNextStep, laterEnemies, mergeResults } from './party-steps';
-import { DEFAULT_LEVEL, Enemy, Fight, Hero, MonsterInfo, SimulateRequest } from './party.model';
+import { Enemy, Fight, Hero, MonsterInfo, SimulateRequest } from './party.model';
 
 export const SIMULATE_URL = '/api/party/simulate';
 export const WAKING_AFTER_MS = 3000;
@@ -60,12 +60,26 @@ const idle: PlayState = {
   failure: null,
 };
 
+// What this site's own server refuses (functions/_lib/party-proxy.ts). The page
+// does not send such requests, unless the two come from different releases.
+const MISMATCH = 'This page is out of date. Reload it and try again.';
+
 const SENTENCES: Record<string, string> = {
+  // One code for two limits: the visitor's own, and the one all visitors share.
   'rate-limited':
-    'Too many fights from your connection. Everybody on the same Wi-Fi counts together.',
+    'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
   busy: 'The simulator is busy with other people’s fights. Try again in a moment.',
   closed: 'The party builder is switched off for now. Nothing is lost.',
   restarting: 'The simulator is restarting. Try again in a minute.',
+  'payload-too-large': 'This fight is too large to send.',
+  'not-an-object': MISMATCH,
+  'not-a-field': MISMATCH,
+  'runs-out-of-range': MISMATCH,
+  'not-json': MISMATCH,
+  'method-not-allowed': MISMATCH,
+  'unknown-query': MISMATCH,
+  'other-site': 'The server only takes fights from this site. Reload the page and try again.',
+  'no-address': 'The server cannot tell where this request comes from. Try again later.',
 };
 
 const NO_ANSWER = 'The simulator did not answer. Nothing is lost.';
@@ -117,17 +131,16 @@ export class PartyService {
 
   /**
    * Wakes the simulator's container while the person fills in the party. The
-   * answers are not used yet, and a failure does not matter.
+   * answer is not used, and a failure does not matter.
    */
   warmUp(): void {
     if (this.warm) return;
     this.warm = true;
-    for (const list of ['weapons', 'armors']) {
-      this.http
-        .get(`/api/party/${list}`, { params: { level: DEFAULT_LEVEL } })
-        .pipe(catchError(() => of(null)))
-        .subscribe();
-    }
+    // Not from the browser's cache, which would leave the simulator asleep.
+    this.http
+      .get('/api/party/monsters', { params: { limit: 1 }, cache: 'no-store' })
+      .pipe(catchError(() => of(null)))
+      .subscribe();
   }
 
   /** Monsters by name; idle below two letters. Call in an injection context. */

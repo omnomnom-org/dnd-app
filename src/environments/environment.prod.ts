@@ -12,8 +12,9 @@ export const environment = {
 export const fixtures: Fixtures | null = null;
 
 /**
- * The Party Builder: off until the way to the simulator is live. No route, no menu
- * entry. To switch it on: `{ route: partyRoute, fixture: null }`, with `partyRoute`
- * imported as in environment.ts.
+ * The Party Builder: off until one real party was played over the deployed way to
+ * the simulator (scripts/play-party.sh). No route, no menu entry. To switch it on:
+ * `{ route: partyRoute, fixture: null }`, with `partyRoute` imported as in
+ * environment.ts.
  */
 export const partyPage: PartyPageSwitch | null = null;

@@ -298,7 +298,7 @@ The cantrip, prepared-spell and spell-slot columns of all eight casting classes 
 compared with the SRD's Features tables at every level. Only the Druid and Wizard
 cells below differed.
 
-Five differences from the SRD text are handled in the script:
+Seven differences from the SRD text are handled in the script:
 
 - **Human size.** The dataset says Medium. The SRD says "Medium … or Small",
   so an override seeds both.
@@ -312,6 +312,13 @@ Five differences from the SRD text are handled in the script:
 - **Wizard prepared spells.** From level 14 on the dataset has the numbers of the
   other full casters (17 to 22). The Wizard Features table (p. 77) has 18, 19, 21,
   22, 23, 24 and 25.
+- **Fighter and Paladin armor.** The dataset says "All armor". The SRD grants a
+  multiclass character only "Light and Medium armor and Shields", so the script
+  seeds light, medium and heavy armor as separate rows, and only heavy armor is
+  not granted on multiclassing.
+- **Rogue longswords.** The dataset lists Longswords. The SRD says "Martial
+  weapons that have the Finesse or Light property", and a longsword has neither,
+  so the script leaves them out.
 
 ### What the dataset does not cover
 
