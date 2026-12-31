@@ -78,6 +78,15 @@ describe('EncounterSummary', () => {
     expect(text()).not.toContain('No party yet.');
   });
 
+  it('takes the same levels in another order for the same party', () => {
+    const asked = { heroes: [hero(1, 3), hero(2, 7)], fight: DEFAULT_FIGHT };
+    set('last', { asked, enemies: [{ count: 2, name: 'Ogre', cr: 2 }] });
+    set('heroes', [hero(1, 7), hero(2, 3)]);
+    expect(text()).toContain('Last time it was2 × Ogre (CR 2)');
+    set('heroes', [hero(1, 7), hero(2, 7)]);
+    expect(text()).not.toContain('Last time');
+  });
+
   it('says so while nothing is picked', () => {
     pick();
     expect(text()).toContain('No monsters picked yet. Find one by name and add it.');
