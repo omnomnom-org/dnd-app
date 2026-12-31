@@ -644,7 +644,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 6, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 6, 3, 3);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 'wildShapeUses', 'Wild Shape Uses', '3', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 'cantripsKnown', 'Cantrips Known', '4', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 'cantripsKnown', 'Cantrips Known', '3', 2);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 'preparedSpells', 'Prepared Spells', '11', 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 7, 2, 3);
@@ -723,7 +723,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 15, 7, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 15, 8, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 'wildShapeUses', 'Wild Shape Uses', '3', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 'cantripsKnown', 'Cantrips Known', '5', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 'cantripsKnown', 'Cantrips Known', '4', 2);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 'preparedSpells', 'Prepared Spells', '18', 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'druid'), 16, 2, 3);
@@ -1425,7 +1425,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 13, 6, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 13, 7, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 'preparedSpells', 'Prepared Spells', '17', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 'preparedSpells', 'Prepared Spells', '18', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 3, 3);
@@ -1434,7 +1434,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 6, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 14, 7, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 'preparedSpells', 'Prepared Spells', '18', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 'preparedSpells', 'Prepared Spells', '19', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 3, 3);
@@ -1444,7 +1444,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 7, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 15, 8, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 'preparedSpells', 'Prepared Spells', '18', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 'preparedSpells', 'Prepared Spells', '21', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 3, 3);
@@ -1454,7 +1454,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 7, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 16, 8, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 'preparedSpells', 'Prepared Spells', '19', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 'preparedSpells', 'Prepared Spells', '22', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 3, 3);
@@ -1465,7 +1465,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 8, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 17, 9, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 'preparedSpells', 'Prepared Spells', '20', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 'preparedSpells', 'Prepared Spells', '23', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 3, 3);
@@ -1476,7 +1476,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 8, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 18, 9, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 'preparedSpells', 'Prepared Spells', '21', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 'preparedSpells', 'Prepared Spells', '24', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 3, 3);
@@ -1487,7 +1487,7 @@ INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT c
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 8, 1);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 19, 9, 1);
 INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 'cantripsKnown', 'Cantrips Known', '5', 1);
-INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 'preparedSpells', 'Prepared Spells', '22', 2);
+INSERT INTO ClassLevelValue (classID, level, columnKey, columnLabel, columnValue, sortOrder) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 'preparedSpells', 'Prepared Spells', '25', 2);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 1, 4);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 2, 3);
 INSERT INTO ClassSpellSlot (classID, level, spellLevel, slots) VALUES ((SELECT classID FROM Class WHERE classSlug = 'wizard'), 20, 3, 3);

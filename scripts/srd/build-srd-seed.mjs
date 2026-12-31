@@ -619,6 +619,20 @@ for (const m of monsters) {
 
 const classRef = (slug) => ref('Class', 'classID', 'classSlug', slug);
 const CASTER = { paladin: 'half', ranger: 'half', warlock: 'pact' };
+// Cells of the class tables that the dataset has wrong, by class and level, with the values
+// of the SRD 5.2.1: Druid Features (p. 41) and Wizard Features (p. 77).
+const LEVEL_OVERRIDES = {
+  druid: { 7: { cantrips_known: 3 }, 16: { cantrips_known: 4 } },
+  wizard: {
+    14: { prepared_spells: 18 },
+    15: { prepared_spells: 19 },
+    16: { prepared_spells: 21 },
+    17: { prepared_spells: 22 },
+    18: { prepared_spells: 23 },
+    19: { prepared_spells: 24 },
+    20: { prepared_spells: 25 },
+  },
+};
 
 {
   const L = [];
@@ -714,6 +728,13 @@ const CASTER = { paladin: 'half', ranger: 'half', warlock: 'pact' };
       if (lv.spellcasting.prepared_spells) {
         columns.prepared_spells = lv.spellcasting.prepared_spells;
       }
+    }
+    const fixes = LEVEL_OVERRIDES[lv.class.index]?.[lv.level] ?? {};
+    for (const [key, value] of Object.entries(fixes)) {
+      if (columns[key] === value) {
+        warn(`${lv.index}: the source now has ${key} ${value}; remove it from LEVEL_OVERRIDES`);
+      }
+      columns[key] = value;
     }
     Object.entries(columns).forEach(([key, value], i) => {
       const shown =
