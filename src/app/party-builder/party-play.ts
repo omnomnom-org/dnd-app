@@ -26,6 +26,13 @@ import {
 } from './party-reasons';
 
 const NOT_SAID: ItemReport[] = [];
+const QUIET: PlayState = {
+  playing: false,
+  waking: false,
+  wait: null,
+  result: null,
+  failure: null,
+};
 const NO_REASONS: PartReason[] = [];
 
 /** What a fight said of one character, and who they were when it was asked for. */
@@ -161,6 +168,16 @@ export class PartyPlay {
     return gone ? null : state;
   });
   readonly playing = computed(() => !!this.state()?.playing);
+  /**
+   * `shown`, and where no fight is under way and none has failed, with the result that
+   * stands: after a cancel, the places still speak of it.
+   */
+  readonly stands = computed<PlayState | null>(() => {
+    const state = this.shown();
+    const result = this.standing()?.result;
+    if (!result || state?.playing || state?.failure) return state;
+    return { ...(state ?? QUIET), result };
+  });
   /** The sentence that says the result is from before a change; '' while it is not. */
   readonly old = computed(() => {
     const of = this.standing()?.asked;

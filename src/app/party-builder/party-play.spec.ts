@@ -362,6 +362,7 @@ describe('PartyPlay', () => {
       plays.cancel();
       expect(plays.shown()).toMatchObject({ cancelled: true, result: null });
       expect(plays.standing()).toBe(first);
+      expect(plays.stands()).toMatchObject({ cancelled: true, result: first.result });
       expect(plays.old()).toBe('This fight was played before you changed Rogue 1.');
       expect(plays.playLabel()).toBe('Play again');
       expect(plays.toldOf(hero(0))).toBe(true);
@@ -422,6 +423,8 @@ describe('PartyPlay', () => {
       plays.play();
       fail(500);
       kept();
+      // The places say that this one was not played.
+      expect(plays.stands()?.result).toBeNull();
       plays.retry();
       fail(500);
       kept();
