@@ -224,6 +224,12 @@ seed files in [`seed/`](./seed). `scripts/srd/check-srd-seed.mjs` loads the
 schema and the seeds into SQLite with foreign keys on, runs the seeds twice, and
 fails on any error, foreign-key violation or row-count change.
 
+The dataset lacks the SRD's Octopus. The script adds it from
+`scripts/srd/extra-monsters.json`, which holds stat blocks copied by hand from the
+SRD text in the dataset's own shape. It stops if the dataset gains one of them, so
+that the extra can be removed. The stat blocks printed with spells and magic items
+are not included.
+
 ```bash
 git clone https://github.com/5e-bits/5e-srd-api ../5e-srd-api
 git -C ../5e-srd-api checkout 05c109ea1f6b5445960b645ded48ad9c6a8df7b0
@@ -243,7 +249,7 @@ generated IDs.
 | `03-classes.sql`        | Classes, saves, skill options, proficiencies, class table columns, spell slots, subclasses, features                                                                                                                                        | 12 classes, 600 level values, 680 slot rows, 232 features |
 | `04-spells.sql`         | `Spell`, `SpellClass`                                                                                                                                                                                                                       | 339 spells, 879 class links                               |
 | `05-origins.sql`        | Feats, species (+ sizes, traits, lineage/ancestry options), backgrounds                                                                                                                                                                     | 17 feats, 9 species, 24 options, 4 backgrounds            |
-| `06-monsters.sql`       | `Monster` and all stat-block child tables                                                                                                                                                                                                   | 341 monsters, 1,392 actions, 733 damage rolls, 379 spells |
+| `06-monsters.sql`       | `Monster` and all stat-block child tables                                                                                                                                                                                                   | 342 monsters, 1,396 actions, 733 damage rolls, 379 spells |
 | `07-items-backfill.sql` | Fills the new `Item` columns, `ItemVariant` and `ItemAttunementReq` for existing `Item` rows whose name matches one of the 262 SRD items                                                                                                    | depends on the live catalog                               |
 
 The magic items only **backfill** `Item`; they never insert rows into it. `Item`
