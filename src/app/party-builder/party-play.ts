@@ -12,7 +12,7 @@ import { PartyService, PlayState } from '../core/party/party.service';
 import { Played, Standing } from './fight-result';
 import { CardNumbers } from './hero-card';
 import { HERO_PARTS, PartId, PartReason, injectKnow } from './hero-parts';
-import { Asked, oldSentence } from './old-result';
+import { Asked, AskedAt, oldSentence } from './old-result';
 import { Change, PartyEditing } from './party-editing';
 import {
   Held,
@@ -50,7 +50,9 @@ export interface LastFight {
 }
 
 /** A fight that came back with a result, with all that is told of it. */
-export interface KeptFight extends LastFight, Standing {}
+export interface KeptFight extends LastFight, Standing {
+  asked: AskedAt;
+}
 
 /** The newest fight that brought a result, and the one that it replaced. */
 interface Kept {
@@ -87,7 +89,7 @@ export class PartyPlay {
   private readonly held = signal<Held | null>(null);
   private readonly asked = signal<Asked | null>(null);
   // What the newest fight was asked for; "Try again" asks for the same.
-  private readonly sentFor = signal<Asked | null>(null);
+  private readonly sentFor = signal<AskedAt | null>(null);
   // By id, from the last fight that came back: it stays while the next one is played.
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
   private readonly waiting = signal(false);
@@ -270,7 +272,7 @@ export class PartyPlay {
       this.asked.set({ heroes, fight: settings });
       return false;
     }
-    const asked = { heroes, fight: settings };
+    const asked = { heroes, fight: settings, changes: this.editing.changes() };
     this.sentFor.set(asked);
     const { know } = this.rules;
     const sent = withUsedItems(
@@ -318,7 +320,7 @@ export class PartyPlay {
     this.waiting.set(false);
   }
 
-  private start(played: Played, asked: Asked): void {
+  private start(played: Played, asked: AskedAt): void {
     this.run?.unsubscribe();
     this.held.set(null);
     this.asked.set(asked);

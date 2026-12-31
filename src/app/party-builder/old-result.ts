@@ -8,6 +8,17 @@ export interface Asked {
   fight: FightSettings;
 }
 
+/** What was asked of the simulator, with the steps that "Undo" held then. */
+export interface AskedAt extends Asked {
+  changes: readonly Change[];
+}
+
+/** What was changed between two fights, to say it: a list, or one sentence where there is none. */
+export interface Between {
+  changes: readonly string[];
+  otherwise: string;
+}
+
 export const called = (hero: Hero) => hero.name.trim() || 'A character';
 
 /** A change of one character, said with their name where its own words leave it out. */
@@ -20,16 +31,49 @@ export function namedChange({ text, heroId }: Change, heroes: readonly Hero[]): 
 export const listed = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
-/** What to say of a result the form has moved on from; '' while it still stands. */
-export function oldSentence(then: Asked, now: Asked): string {
+/**
+ * The newest of the changes after `then`, said; none where the steps no longer tell them,
+ * because one that was made before it has been undone or dropped.
+ */
+export function changedSince(
+  then: readonly Change[],
+  now: readonly Change[],
+  heroes: readonly Hero[],
+  most: number,
+): string[] {
+  const mark = then.at(-1);
+  const from = mark ? now.indexOf(mark) + 1 : 0;
+  if (mark && !from) return [];
+  return now
+    .slice(from)
+    .slice(-most)
+    .map((change) => namedChange(change, heroes));
+}
+
+export function betweenFights(then: AskedAt, now: AskedAt, heroes: readonly Hero[]): Between {
+  const changes = changedSince(then.changes, now.changes, heroes, 5);
+  const what = changedWhat(then, now);
+  const otherwise = what
+    ? `The fight before was played before you changed ${what}.`
+    : 'You changed nothing in between.';
+  return { changes, otherwise };
+}
+
+/** Whom or what the form has changed since `then`; '' while it has not. */
+function changedWhat(then: Asked, now: Asked): string {
   const samePlaces =
     then.heroes.length === now.heroes.length &&
     then.heroes.every((hero, i) => now.heroes[i].id === hero.id);
   const sameFight = JSON.stringify(fightOf(then.fight)) === JSON.stringify(fightOf(now.fight));
   const changed = samePlaces ? now.heroes.filter((hero, i) => !sameHero(hero, then.heroes[i])) : [];
   if (samePlaces && sameFight && !changed.length) return '';
-  const what = samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the fight';
-  return `This fight was played before you changed ${what}.`;
+  return samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the fight';
+}
+
+/** What to say of a result the form has moved on from; '' while it still stands. */
+export function oldSentence(then: Asked, now: Asked): string {
+  const what = changedWhat(then, now);
+  return what ? `This fight was played before you changed ${what}.` : '';
 }
 
 function against(settings: FightSettings): string {

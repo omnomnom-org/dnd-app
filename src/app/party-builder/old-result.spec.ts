@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_FIGHT, FightSettings, Hero } from '../core/party/party.model';
-import { listed, namedChange, oldSentence, readyText } from './old-result';
+import {
+  betweenFights,
+  changedSince,
+  listed,
+  namedChange,
+  oldSentence,
+  readyText,
+} from './old-result';
 
 const hero = (id: number, name: string, change: Partial<Hero> = {}): Hero => ({
   id,
@@ -90,5 +97,38 @@ describe('namedChange', () => {
     expect(namedChange({ text: 'Level 6.', heroId: 2 }, heroes)).toBe('Wren: Level 6.');
     expect(namedChange({ text: 'Wren is added.', heroId: 2 }, heroes)).toBe('Wren is added.');
     expect(namedChange({ text: 'The party is cleared.' }, heroes)).toBe('The party is cleared.');
+  });
+});
+
+describe('what was changed between two fights', () => {
+  const steps = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((text) => ({ text }));
+  const asked = (changes: readonly { text: string }[], party = [wren, odile]) => ({
+    heroes: party,
+    fight: fight(),
+    changes,
+  });
+
+  it('says the steps made after the fight before, the newest five at most', () => {
+    expect(changedSince(steps.slice(0, 2), steps.slice(0, 4), [], 5)).toEqual(['three', 'four']);
+    expect(changedSince([], steps, [], 5)).toEqual(['three', 'four', 'five', 'six', 'seven']);
+  });
+
+  it('says none of them once a step from then has been undone', () => {
+    expect(changedSince(steps.slice(0, 3), [...steps.slice(0, 2), steps[4]], [], 5)).toEqual([]);
+  });
+
+  it('falls back on the sentence of whom the form changed, without steps', () => {
+    const up = { ...wren, level: 6 };
+    expect(betweenFights(asked(steps.slice(0, 3)), asked([], [up, odile]), [up, odile])).toEqual({
+      changes: [],
+      otherwise: 'The fight before was played before you changed Wren.',
+    });
+  });
+
+  it('says that nothing was changed where nothing was', () => {
+    expect(betweenFights(asked(steps), asked(steps), [wren, odile])).toEqual({
+      changes: [],
+      otherwise: 'You changed nothing in between.',
+    });
   });
 });
