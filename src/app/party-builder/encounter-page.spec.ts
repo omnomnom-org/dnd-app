@@ -67,13 +67,7 @@ describe('the Encounter Builder', () => {
   const start = async () => {
     fixture = await mountSimulator();
   };
-  /** Goes to the Encounter Builder for the first time: the site's lists are asked for. */
-  const enter = async () => {
-    await press('nav a[href="/encounter-simulator/encounter"]');
-    for (const other of ['/api/spells', '/api/equipment']) {
-      http.expectOne(other).flush({ results: [] });
-    }
-  };
+  const enter = async () => press('nav a[href="/encounter-simulator/encounter"]');
   const come = async () => {
     http.expectOne(LIST_URL).flush({ success: true, results: monsters });
     await tick();
@@ -127,6 +121,9 @@ describe('the Encounter Builder', () => {
     await start();
     http.expectNone(LIST_URL);
     await enter();
+    // Of the site's lists only this one is asked for.
+    http.expectNone('/api/spells');
+    http.expectNone('/api/equipment');
     await come();
   });
 
