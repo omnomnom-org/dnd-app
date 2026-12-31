@@ -8,7 +8,7 @@ import { PlayState } from '../core/party/party.service';
 // The count that follows "… is added.", which is not so any more once that is undone.
 const COUNT = new RegExp(`(?<=\\.) \\d of ${MAX_PARTY}\\.$`);
 
-const uncounted = (change: string) => change.replace(COUNT, '');
+export const uncounted = (change: string) => change.replace(COUNT, '');
 
 /**
  * How a fight ended: why it failed, if it did, what was won, as far as it was played, and
