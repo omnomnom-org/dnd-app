@@ -34,7 +34,7 @@ describe('readStory', () => {
   });
 
   it('takes a hero who went down in every fight', () => {
-    expect(changed((s) => (s.nodes['hero'].wentDownFights = 50))).not.toBeNull();
+    expect(changed((s) => (s.nodes['hero']['wentDownFights'] = 50))).not.toBeNull();
   });
 
   // Each case breaks one thing only: the sums and the wins around it stay right.

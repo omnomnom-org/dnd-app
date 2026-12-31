@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Story, StoryNode, mergeStories, readStory } from '../core/party/party-story';
+import { StoryNode, mergeStories, readStory } from '../core/party/party-story';
 import { chanceOf } from '../core/party/party-result';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from '../core/party/party-story.fixture';
 import {
