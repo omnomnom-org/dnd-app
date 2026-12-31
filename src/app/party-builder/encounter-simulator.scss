@@ -27,6 +27,12 @@
   margin-inline: auto;
   padding-top: var(--space-5);
 }
+// The Encounter Builder has two columns where there is room for them.
+@media (min-width: 900px) {
+  .sub--wide {
+    max-width: none;
+  }
+}
 
 // No bullets here, so no room is kept for them.
 .blocks {

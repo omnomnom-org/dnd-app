@@ -8,7 +8,7 @@
 
   <p class="visually-hidden" role="status">{{ desk.said() }}</p>
 
-  <div class="sub">
+  <div class="sub" [class.sub--wide]="desk.page() === 'encounter'">
     @if (editing.notice()) {
       <p class="hint party__notice">{{ editing.notice() }}</p>
     }
