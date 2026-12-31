@@ -16,7 +16,21 @@ describe('the sentences of the bar', () => {
     ],
     ['nothing of one that was stopped before any', { result: null, failure: null }, ''],
   ])('says %s', (_, state, said) => {
-    expect(endText(state)).toBe(said);
+    expect(endText(state, '', '')).toBe(said);
+  });
+
+  const old = 'This fight was played before you changed Wren.';
+  it.each([
+    ['Wizard 1 is added. 4 of 6.', 'Last change: Wizard 1 is added.'],
+    ['Wren: The weapon is the role’s again.', 'Last change: Wren, The weapon is the role’s again.'],
+  ])('names what "Undo" would take back after a fight: %s', (change, said) => {
+    const state = { result: won, failure: null };
+    expect(endText(state, '', change)).toBe(`63% of 500 fights won. ${said}`);
+  });
+
+  it('says that a result is from before a change, with a capital where it starts', () => {
+    const state = { result: { wins: 499, runs: 500 } as PartyResult, failure: null };
+    expect(endText(state, old, '')).toBe('More than 99% of 500 fights won, before your changes.');
   });
 
   it.each([

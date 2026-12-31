@@ -16,17 +16,19 @@ import { SimPage, simLink } from './sim-pages';
 @Component({ selector: 'app-elsewhere', template: '<p>Monsters</p>' })
 class Elsewhere {}
 
-const stored = (...names: string[]) =>
+/** A party as it is kept: fighters of level 5, unless said otherwise. */
+const stored = (...party: (string | { name: string; classSlug?: string; level?: number })[]) =>
   JSON.stringify({
     v: 1,
     level: 5,
-    heroes: names.map((name, i) => ({
-      id: i + 1,
-      name,
-      classSlug: 'fighter',
-      role: 'tank',
-      level: 5,
-    })),
+    heroes: party.map((hero, i) => {
+      const {
+        name,
+        classSlug = 'fighter',
+        level = 5,
+      } = typeof hero === 'string' ? { name: hero } : hero;
+      return { id: i + 1, name, classSlug, role: 'tank', level };
+    }),
     fight: {},
   });
 
@@ -150,6 +152,23 @@ describe('the Encounter Simulator as one moves through it', () => {
       expect(find('.blocks')).not.toBeNull();
     });
 
+    it('count two characters of one name as two', async () => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        stored('Ash', 'Ash').replaceAll('"level":5}', '"level":5,"species":{"species":"elf"}}'),
+      );
+      await open();
+      for (const request of http.match((r) => r.url === SPECIES_URL)) {
+        request.flush(speciesList('fighter', 5));
+      }
+      await fixture.settle();
+      expect(live('party')).toBe('2 things to settle');
+      // The reasons of a "Play" are the same two, not two more.
+      await play();
+      expect(page.querySelectorAll('.blocks li')).toHaveLength(2);
+      expect(live('party')).toBe('2 things to settle');
+    });
+
     it('say "to settle" for the encounter as long as a reason against it stands', async () => {
       await open();
       await add('Rogue');
@@ -224,12 +243,16 @@ describe('the Encounter Simulator as one moves through it', () => {
       await open();
       const scroll = scrolled();
       routerScrollsTo(0);
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       await fixture.go('encounter');
       expect(scroll.mock.calls.map(([to]) => to)).toEqual([
         [0, 0],
         [0, 320],
       ]);
       expect(document.activeElement).toBe(find('h2.page-title'));
+      // The focus must not scroll the page away from that place.
+      expect(focus.mock.contexts.at(-1)).toBe(document.activeElement);
+      expect(focus.mock.calls.at(-1)).toEqual([{ preventScroll: true }]);
     });
 
     it('does not scroll on the first load, nor for the address one is on', async () => {
@@ -384,7 +407,8 @@ describe('the Encounter Simulator as one moves through it', () => {
   });
 
   describe('the bar after a fight', () => {
-    const won = /^\d+% of 500 fights won\.$/;
+    const won = /^\d+% of 500 fights won\. Last change: Rogue 1 is added\.$/;
+    const unseen = /^\d+% of 500 fights won\. Last change: Rogue 1 is added\. See the results$/;
 
     it('says the result until something is changed again', async () => {
       await open();
@@ -399,6 +423,36 @@ describe('the Encounter Simulator as one moves through it', () => {
       expect(bar()).toMatch(won);
     });
 
+    it('says the result alone where there is nothing to undo', async () => {
+      localStorage.setItem(STORAGE_KEY, stored('Ash'));
+      await open('results');
+      await play();
+      for (let step = 0; step < 3; step++) answer();
+      await fixture.settle();
+      expect(bar()).toMatch(/^\d+% of 500 fights won\.$/);
+      expect(find('.bar__undo')).toBeNull();
+    });
+
+    it('says of a fight that a change made while it ran is not in it', async () => {
+      await open();
+      await add('Rogue');
+      await play();
+      await fixture.go('party');
+      await add('Fighter');
+      for (let step = 0; step < 3; step++) answer();
+      await fixture.settle();
+      const said =
+        /^\d+% of 500 fights won, before your changes\. Last change: Fighter 1 is added\./;
+      expect(bar()).toMatch(said);
+      expect(bar()).toMatch(/See the results$/);
+      expect(live('results')).toMatch(/^New: \d+% won, before your changes$/);
+
+      await press('.bar__text a');
+      expect(bar()).toMatch(said);
+      expect(bar()).not.toMatch(/See the results/);
+      expect(live('results')).toMatch(/^\d+% won, before your changes$/);
+    });
+
     it('says the result of the fights played before "Cancel"', async () => {
       await open();
       await add('Rogue');
@@ -406,12 +460,15 @@ describe('the Encounter Simulator as one moves through it', () => {
       await fixture.go('party');
       answer();
       await press('.bar__cancel');
-      expect(bar()).toMatch(/^\d+% of 50 fights won\. See the results$/);
-      expect(live('results')).toMatch(/^New: \d+% won$/);
+      const played = /^\d+% of 50 fights won\. Last change: Rogue 1 is added\./;
+      expect(bar()).toMatch(played);
+      expect(bar()).toMatch(/See the results$/);
+      expect(live('results')).toMatch(/^New: \d+% of 50 won$/);
 
       await press('.bar__text a');
-      expect(bar()).toMatch(/^\d+% of 50 fights won\.$/);
-      expect(live('results')).toMatch(/^\d+% of fights won$/);
+      expect(bar()).toMatch(played);
+      expect(bar()).not.toMatch(/See the results/);
+      expect(live('results')).toMatch(/^\d+% of 50 fights won$/);
     });
 
     it('has nothing new after "Cancel" on Results', async () => {
@@ -422,19 +479,18 @@ describe('the Encounter Simulator as one moves through it', () => {
       await press('.progress__cancel');
       await fixture.go('party');
       expect(find('.bar__text a')).toBeNull();
-      expect(live('results')).toMatch(/^\d+% of fights won$/);
+      expect(live('results')).toMatch(/^\d+% of 50 fights won$/);
     });
 
     it('names a change made after the end of a fight that is not seen yet', async () => {
       await open();
       await fight('party');
-      const end = /^\d+% of 500 fights won\. See the results$/;
-      expect(bar()).toMatch(end);
+      expect(bar()).toMatch(unseen);
       await add('Fighter');
       expect(bar()).toBe('Fighter 1 is added. 2 of 6.');
       expect(live('results')).toMatch(/^New: /);
       await press('.bar__undo');
-      expect(bar()).toMatch(end);
+      expect(bar()).toMatch(unseen);
     });
 
     it('keeps the last change when "Cancel" came before any fight', async () => {
@@ -491,7 +547,7 @@ describe('the Encounter Simulator as one moves through it', () => {
       vi.useFakeTimers();
       fixture.editing.change('The whole party is level 6.', { level: 6 });
       localStorage.setItem(STORAGE_KEY, stored('Wren'));
-      fixture.editing.reread();
+      fixture.editing.reread(0);
       vi.useRealTimers();
       expect(fixture.editing.heroes().map((hero) => hero.name)).toEqual(['Rogue 1']);
       expect(fixture.editing.level()).toBe(6);
@@ -518,6 +574,121 @@ describe('the Encounter Simulator as one moves through it', () => {
       await comeBack('party');
       expect(names()).toEqual(['Wren']);
       expect(fixture.editing.notice()).toBe('1 saved character could not be read and is left out.');
+    });
+
+    const ash = { name: 'Ash' };
+    const birk = { name: 'Birk', classSlug: 'rogue', level: 3 };
+    const cato = { name: 'Cato', classSlug: 'cleric', level: 7 };
+    const zed = { name: 'Zed', classSlug: 'rogue', level: 9 };
+    /** Each character with the Hit Points on their card, and whether it calls them old. */
+    const cards = () =>
+      fixture.editing
+        .heroes()
+        .map((hero) => [
+          hero.name,
+          fixture.plays.numbersOf(hero)?.hp ?? null,
+          fixture.plays.isOld(hero),
+        ]);
+    const ids = () => fixture.editing.heroes().map((hero) => hero.id);
+    const theirs = async (...party: Parameters<typeof stored>) => {
+      await elsewhere('/monsters');
+      localStorage.setItem(STORAGE_KEY, stored(...party));
+      await comeBack('party');
+      await fixture.settle();
+    };
+    const playThree = async () => {
+      localStorage.setItem(STORAGE_KEY, stored(ash, birk, cato));
+      await open('results');
+      await play();
+    };
+    const answered = async () => {
+      for (let step = 0; step < 3; step++) answer();
+      await fixture.settle();
+    };
+    const [a, b, c, z] = [
+      ['Ash', 52, false],
+      ['Birk', 36, false],
+      ['Cato', 68, false],
+      ['Zed', null, false],
+    ];
+
+    it.each([
+      ['without the first', [birk, cato], [b, c]],
+      ['with one put in front', [zed, ash, birk, cato], [z, a, b, c]],
+      ['with one in the place of another', [ash, birk, zed], [a, b, z]],
+      ['with one renamed', [ash, { ...birk, name: 'Bo' }, cato], [a, ['Bo', 36, false], c]],
+    ])('leaves each their own numbers when it comes %s', async (_, party, shown) => {
+      await playThree();
+      await answered();
+      await theirs(...party);
+      expect(cards()).toEqual(shown);
+      expect(new Set(ids()).size).toBe(party.length);
+    });
+
+    it('keeps who is still there as they are', async () => {
+      await playThree();
+      await answered();
+      const [, second] = fixture.editing.heroes();
+      await theirs(birk, cato);
+      expect(fixture.editing.heroes()[0]).toBe(second);
+    });
+
+    it('gives nobody the numbers of one who was removed here', async () => {
+      await playThree();
+      await answered();
+      const two = fixture.editing.heroes().slice(0, 2);
+      fixture.editing.change('Cato is removed.', { heroes: two });
+      await theirs(ash, birk, zed);
+      expect(cards()).toEqual([a, b, z]);
+    });
+
+    it('counts each of two alike once', async () => {
+      localStorage.setItem(STORAGE_KEY, stored(ash, ash));
+      await open('results');
+      await play();
+      await answered();
+      await theirs(ash, ash, ash);
+      expect(cards()).toEqual([a, a, ['Ash', null, false]]);
+      expect(ids()).toEqual([1, 2, 3]);
+    });
+
+    it('takes the one of the same name, of two who play the same', async () => {
+      localStorage.setItem(STORAGE_KEY, stored('Ash', 'Birk'));
+      await open();
+      await theirs('Birk');
+      expect(ids()).toEqual([2]);
+    });
+
+    it('leaves each their own numbers when it is read while a fight runs', async () => {
+      await playThree();
+      await theirs(zed, ash, birk, cato);
+      await answered();
+      expect(cards()).toEqual([z, a, b, c]);
+    });
+
+    it('is not read where this browser does not keep the party', async () => {
+      await open();
+      await add('Rogue');
+      const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('Full.');
+      });
+      fixture.editing.flush();
+      full.mockRestore();
+      await theirs('Wren');
+      expect(names()).toEqual(['Rogue 1']);
+    });
+
+    it('starts with no card open', async () => {
+      await open();
+      await add('Rogue');
+      await press('.card__toggle');
+      expect(fixture.editing.openId()).not.toBeNull();
+      // The open one is still there, so only its place in the party has changed.
+      const [mine] = fixture.editing.heroes();
+      await theirs('Wren', { ...mine });
+      expect(names()).toEqual(['Wren', 'Rogue 1']);
+      expect(new Set(ids()).size).toBe(2);
+      expect(fixture.editing.openId()).toBeNull();
     });
 
     it('lets a running fight go on', async () => {

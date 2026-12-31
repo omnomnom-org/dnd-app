@@ -1,6 +1,7 @@
 // What each of the three places says under its name. Pure: `sim-places.ts` keeps
 // what this is read from.
 
+import { titleCase } from '../core/game-data/game-format';
 import { chanceOf } from '../core/party/party-result';
 import {
   DIFFICULTIES,
@@ -103,9 +104,18 @@ function resultsText({ play, unseen, old }: PlaceFacts): PlaceText {
     return play?.failure ? { ...both('Not played'), mark: 'settle' } : both('No fight yet');
   }
   const won = chanceOf(result.wins, result.runs).headline;
-  if (unseen) return { full: `New: ${won} won`, short: `New: ${won}`, mark: 'new' };
-  if (old) return { full: `${won} won, before your changes`, short: `${won}, old` };
-  return { full: `${won} of fights won`, short: `${won} won` };
+  // Of a fight that ended early, how many were played is part of what it says.
+  const part = result.runs < ALL_RUNS;
+  const of = part ? `${won} of ${result.runs}` : won;
+  const seen = part ? of : `${won} won`;
+  const since = old ? ', before your changes' : '';
+  if (unseen) {
+    const short = old ? `${titleCase(seen)}, old` : `New: ${of}`;
+    return { full: `New: ${of} won${since}`, short, mark: 'new' };
+  }
+  if (old) return { full: `${titleCase(of)} won${since}`, short: `${titleCase(of)}, old` };
+  const full = part ? `${of} fights won` : `${won} of fights won`;
+  return { full: titleCase(full), short: titleCase(seen) };
 }
 
 export function placeTexts(facts: PlaceFacts): Record<SimPage, PlaceText> {
