@@ -138,6 +138,25 @@ describe('undo and memory of the Party Builder', () => {
     expect(notice()).toBe(sentence);
   });
 
+  const wren = { name: 'Wren', classSlug: 'rogue', role: 'burst', level: 3 };
+  const unreadable = { classSlug: 'artificer' };
+
+  it.each([
+    [7, [], '1 saved character is left out: only six characters fit.'],
+    [8, [], '2 saved characters are left out: only six characters fit.'],
+    [
+      7,
+      [unreadable],
+      '1 saved character could not be read and is left out. 1 saved character is left out: only six characters fit.',
+    ],
+  ])('says that only six fit, of %i readable characters and %j', (fit, broken, sentence) => {
+    const heroes = [...Array.from({ length: fit }, () => wren), ...broken];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
+    open();
+    expect(names()).toHaveLength(6);
+    expect(notice()).toBe(sentence);
+  });
+
   it.each(['getItem', 'setItem'] as const)('works without storage when %s is refused', (method) => {
     vi.spyOn(Storage.prototype, method).mockImplementation(() => {
       throw new DOMException('no', 'SecurityError');

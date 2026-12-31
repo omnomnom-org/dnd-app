@@ -36,8 +36,10 @@ export interface PartyDraft {
 
 export interface ReadDraft {
   draft: PartyDraft;
-  /** Stored characters that could not be read. */
+  /** Stored characters that are left out. */
   lost: number;
+  /** Of those, the ones that can be read and only do not fit. */
+  over: number;
 }
 
 export const STORAGE_KEY = 'party-builder';
@@ -66,7 +68,8 @@ export function readDraft(raw: string | null): ReadDraft | 'unreadable' | null {
   }
   const { v, level, heroes, fight } = obj(stored);
   if (v !== VERSION || !Array.isArray(heroes)) return 'unreadable';
-  const read = heroes.flatMap((hero) => readHero(hero) ?? []).slice(0, MAX_PARTY);
+  const readable = heroes.flatMap((hero) => readHero(hero) ?? []);
+  const read = readable.slice(0, MAX_PARTY);
   return {
     draft: {
       heroes: read.map((hero, i) => ({ ...hero, id: i + 1 })),
@@ -74,6 +77,7 @@ export function readDraft(raw: string | null): ReadDraft | 'unreadable' | null {
       level: whole(level, MIN_LEVEL, MAX_LEVEL) ? level : DEFAULT_LEVEL,
     },
     lost: heroes.length - read.length,
+    over: readable.length - read.length,
   };
 }
 

@@ -1,5 +1,11 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
-import { PartyDraft, STORAGE_KEY, readDraft, writeDraft } from '../core/party/party-draft';
+import {
+  PartyDraft,
+  ReadDraft,
+  STORAGE_KEY,
+  readDraft,
+  writeDraft,
+} from '../core/party/party-draft';
 import { DEFAULT_FIGHT, DEFAULT_LEVEL, FightSettings, Hero } from '../core/party/party.model';
 
 /** How long the page waits after a change before it writes the party down. */
@@ -26,10 +32,21 @@ interface Step extends Change {
   key?: string;
 }
 
-const lostText = (lost: number) =>
-  lost === 1
-    ? '1 saved character could not be read and is left out.'
-    : `${lost} saved characters could not be read and are left out.`;
+const savedCharacters = (count: number) =>
+  count === 1 ? '1 saved character' : `${count} saved characters`;
+
+/** What became of the stored characters that are not in the party. */
+function lostText({ lost, over }: ReadDraft): string {
+  const broken = lost - over;
+  return [
+    broken &&
+      `${savedCharacters(broken)} could not be read and ${broken === 1 ? 'is' : 'are'} left out.`,
+    over &&
+      `${savedCharacters(over)} ${over === 1 ? 'is' : 'are'} left out: only six characters fit.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 /**
  * The party as it is being edited. Every change of the page goes through `change`,
@@ -133,7 +150,7 @@ export class PartyEditing {
     if (read === 'unreadable') this.notice.set(UNREADABLE);
     else if (read) {
       this.put(read.draft);
-      if (read.lost) this.notice.set(lostText(read.lost));
+      if (read.lost) this.notice.set(lostText(read));
     }
   }
 }
