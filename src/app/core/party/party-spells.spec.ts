@@ -34,7 +34,13 @@ const bard: SpellList = {
   classSlug: 'bard',
   level: 10,
   highestSlot: 5,
-  allowed: { cantrips: 1, prepared: 2, magicalDiscoveries: 1, fromOtherLists: 1 },
+  allowed: {
+    cantrips: 1,
+    prepared: 2,
+    magicalDiscoveries: 1,
+    mysticArcanum: [],
+    fromOtherLists: 1,
+  },
   standard: { cantrips: ['mockery'], prepared: ['healing-word'], magicalDiscoveries: ['guidance'] },
   alwaysPrepared: ['power-word'],
   spells: [
@@ -93,6 +99,7 @@ describe('readSpellList', () => {
       cantrips: 4,
       prepared: 9,
       magicalDiscoveries: 0,
+      mysticArcanum: [],
       fromOtherLists: 0,
     });
     expect(list.spells.find((s) => s.slug === 'fireball')).toMatchObject({
@@ -160,7 +167,13 @@ describe('what no longer fits', () => {
     ...bard,
     level: 3,
     highestSlot: 2,
-    allowed: { cantrips: 1, prepared: 2, magicalDiscoveries: 0, fromOtherLists: 0 },
+    allowed: {
+      cantrips: 1,
+      prepared: 2,
+      magicalDiscoveries: 0,
+      mysticArcanum: [],
+      fromOtherLists: 0,
+    },
     spells: bard.spells.filter((s) => s.level < 3 && s.lists.includes('bard')),
   };
 

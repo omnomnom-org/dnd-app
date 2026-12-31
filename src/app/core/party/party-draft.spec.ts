@@ -161,6 +161,14 @@ describe('the party as the browser keeps it', () => {
     ]);
   });
 
+  it('keeps the Mystic Arcanum, and gives none to a party kept without it', () => {
+    const spells = { prepared: ['hex'], mysticArcanum: ['weird'] };
+    expect(onlyHero({ ...HERO, spells }).spells).toEqual(spells);
+    expect(onlyHero({ ...HERO, spells: { prepared: ['hex'] } }).spells).toStrictEqual({
+      prepared: ['hex'],
+    });
+  });
+
   it('drops a way of scores it does not know, and the parts of one that are broken', () => {
     expect(onlyHero({ ...HERO, scores: { way: 'toString' } }).scores).toBeUndefined();
     const broken = {
@@ -232,6 +240,20 @@ describe('whether two characters fight the same', () => {
       expect(sameHero(HERO, { ...HERO, ...change })).toBe(false);
     },
   );
+
+  it('takes another Mystic Arcanum for a change, and none for none', () => {
+    const warlock = (mysticArcanum?: string[]): Hero => ({
+      id: 1,
+      name: 'W',
+      classSlug: 'warlock',
+      role: classOf('warlock').roles[0],
+      level: 17,
+      spells: { prepared: ['hex'], ...(mysticArcanum && { mysticArcanum }) },
+    });
+    expect(sameHero(warlock(['weird']), warlock(['foresight']))).toBe(false);
+    expect(sameHero(warlock(['weird']), warlock())).toBe(false);
+    expect(sameHero(warlock([]), warlock())).toBe(true);
+  });
 
   it('takes a way of scores that was left again for no change', () => {
     const left = { ...HERO, scores: { way: 'role' as const, sheet: ['9'], typed: true } };

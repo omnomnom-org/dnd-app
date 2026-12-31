@@ -35,14 +35,23 @@ export interface SpellList {
   classSlug: string;
   level: number;
   highestSlot: number;
-  /** The most; a list may be shorter. */
-  allowed: Record<SpellListKey, number> & { fromOtherLists: number };
-  standard: Record<SpellListKey, string[]>;
+  /** The most; a list may be shorter. Mystic Arcanum: one spell of each of these levels. */
+  allowed: Record<Exclude<SpellListKey, 'mysticArcanum'>, number> & {
+    mysticArcanum: number[];
+    fromOtherLists: number;
+  };
+  /** No standard list has a Mystic Arcanum. */
+  standard: Record<Exclude<SpellListKey, 'mysticArcanum'>, string[]>;
   alwaysPrepared: string[];
   spells: Spell[];
 }
 
-const KEYS: readonly SpellListKey[] = ['cantrips', 'prepared', 'magicalDiscoveries'];
+const KEYS: readonly SpellListKey[] = [
+  'cantrips',
+  'prepared',
+  'magicalDiscoveries',
+  'mysticArcanum',
+];
 
 const slugs = (value: unknown): string[] => arr(value).map(str).filter(Boolean);
 
@@ -60,6 +69,7 @@ export function readSpellList(body: unknown): SpellList | null {
       cantrips: num(allowed['cantrips']),
       prepared: num(allowed['prepared']),
       magicalDiscoveries: num(allowed['magicalDiscoveries']),
+      mysticArcanum: arr(allowed['mysticArcanum']).map((level) => num(level)),
       fromOtherLists: num(allowed['fromOtherLists']),
     },
     standard: {
@@ -85,6 +95,10 @@ export function readSpellList(body: unknown): SpellList | null {
 
 // ---- What is picked, and what is sent ------------------------------------
 
+/** How many places a list has at this level. */
+const places = ({ allowed }: SpellList, key: SpellListKey): number =>
+  key === 'mysticArcanum' ? allowed.mysticArcanum.length : allowed[key];
+
 /**
  * What is played at this level: every list the class has here, the standard one
  * where nothing was picked. Spells that are always prepared are never named.
@@ -92,17 +106,19 @@ export function readSpellList(body: unknown): SpellList | null {
 export function effectivePicks(list: SpellList, picks?: SpellPicks): SpellPicks {
   const result: SpellPicks = { prepared: [] };
   for (const key of KEYS) {
-    if (list.allowed[key] <= 0) continue;
-    result[key] = (picks?.[key] ?? list.standard[key]).filter(
-      (slug) => !list.alwaysPrepared.includes(slug),
-    );
+    if (places(list, key) <= 0) continue;
+    const standard = key === 'mysticArcanum' ? [] : list.standard[key];
+    const chosen = (picks?.[key] ?? standard).filter((slug) => !list.alwaysPrepared.includes(slug));
+    // An Arcanum is named or left out: a party without one sends what it always sent.
+    if (key !== 'mysticArcanum' || chosen.length) result[key] = chosen;
   }
   return result;
 }
 
 /**
  * One tick. A list this level does not have stays as it was picked, for the
- * level that has it again.
+ * level that has it again. In the Mystic Arcanum it takes the place of the
+ * spell of its level.
  */
 export function changePick(
   list: SpellList,
@@ -112,7 +128,10 @@ export function changePick(
   on: boolean,
 ): SpellPicks {
   const base = { ...effectivePicks(list, picks), ...picks };
-  const others = (base[key] ?? []).filter((other) => other !== slug);
+  const levelOf = (of: string) => list.spells.find((spell) => spell.slug === of)?.level;
+  const makesWay = (other: string) =>
+    on && key === 'mysticArcanum' && levelOf(other) === levelOf(slug);
+  const others = (base[key] ?? []).filter((other) => other !== slug && !makesWay(other));
   return { ...base, [key]: on ? [...others, slug] : others };
 }
 
@@ -155,7 +174,7 @@ export function unfitting(
     (picks[key] ?? []).flatMap((slug) => {
       if (list.alwaysPrepared.includes(slug)) return [];
       const row = list.spells.find((spell) => spell.slug === slug);
-      if (list.allowed[key] > 0 && row?.for.includes(key)) return [];
+      if (places(list, key) > 0 && row?.for.includes(key)) return [];
       const known = row ?? find(slug);
       const name = known?.name ?? slug;
       const borrowed =
@@ -165,7 +184,15 @@ export function unfitting(
         !known.lists.includes('bard') &&
         list.allowed.magicalDiscoveries + list.allowed.fromOtherLists <= 0;
       let message = `${name} cannot be chosen at ${here}`;
-      if (known && known.level > list.highestSlot) {
+      if (key === 'mysticArcanum') {
+        const highest = Math.max(...list.allowed.mysticArcanum);
+        if (places(list, key) <= 0) {
+          message = `${name}: there is no Mystic Arcanum at ${here}`;
+        } else if (known && known.level > highest) {
+          // In the simulator's words, so that its refusal is not said a second time.
+          message = `${name} is a level ${known.level} spell; ${who} has Mystic Arcanum up to level ${highest}`;
+        }
+      } else if (known && known.level > list.highestSlot) {
         message = `${name} is a level ${known.level} spell; ${who} has slots up to level ${list.highestSlot}`;
       } else if (key === 'magicalDiscoveries' && list.allowed[key] <= 0) {
         message = `${name}: there are no Magical Discoveries at ${here}`;
@@ -189,6 +216,15 @@ function otherCount(list: SpellList, picked: SpellPicks): number {
   ).length;
 }
 
+/** The spells chosen for the Mystic Arcanum of one spell level. */
+const arcanumOf = (list: SpellList, picked: SpellPicks, level: number): Spell[] =>
+  list.spells.filter(
+    (spell) =>
+      spell.level === level &&
+      spell.for.includes('mysticArcanum') &&
+      picked.mysticArcanum?.includes(spell.slug),
+  );
+
 /** A sentence for every list with more in it than places. `picked` is effective. */
 export function overLimits(list: SpellList, picked: SpellPicks): string[] {
   const { allowed } = list;
@@ -197,6 +233,11 @@ export function overLimits(list: SpellList, picked: SpellPicks): string[] {
     [picked.prepared.length, allowed.prepared, 'prepared spells'],
     [otherCount(list, picked), allowed.fromOtherLists, 'spells from other classes'],
     [picked.magicalDiscoveries?.length ?? 0, allowed.magicalDiscoveries, 'Magical Discoveries'],
+    ...allowed.mysticArcanum.map((level): [number, number, string] => [
+      arcanumOf(list, picked, level).length,
+      1,
+      `level ${level} spells for Mystic Arcanum`,
+    ]),
   ];
   return counts
     .filter(([chosen, places]) => chosen > places && places > 0)
@@ -230,7 +271,7 @@ export function nameOfSlug(slug: string): string {
     .join(' ');
 }
 
-export type SectionId = 'cantrips' | 'prepared' | 'other' | 'discoveries';
+export type SectionId = 'cantrips' | 'prepared' | 'other' | 'discoveries' | 'arcanum';
 
 export interface SpellRow {
   slug: string;
@@ -253,6 +294,8 @@ export interface SpellSection {
   title: string;
   chosen: number;
   allowed: number;
+  /** For the Mystic Arcanum, counted by level: what is chosen of each. */
+  byLevel?: { level: number; names: string[] }[];
   groups: SpellGroup[];
   /** How many stand behind the button for spells the simulator does not play. */
   behind: number;
@@ -383,7 +426,41 @@ export function sectionsOf(list: SpellList, picked: SpellPicks, view: SpellView)
       ),
     );
   }
+  if (allowed.mysticArcanum.length) {
+    sections.push({
+      ...section(
+        'arcanum',
+        'mysticArcanum',
+        'Mystic Arcanum',
+        picked.mysticArcanum?.length ?? 0,
+        allowed.mysticArcanum.length,
+        (spell) => spell.for.includes('mysticArcanum') && !fixed(spell),
+      ),
+      byLevel: allowed.mysticArcanum.map((level) => ({
+        level,
+        names: arcanumOf(list, picked, level).map((spell) => spell.name),
+      })),
+    });
+  }
   return sections.filter((s) => !query || s.groups.length);
+}
+
+const SECTION_IDS: readonly SectionId[] = [
+  'cantrips',
+  'prepared',
+  'other',
+  'discoveries',
+  'arcanum',
+];
+
+/** How many spells the sections offer, folded away or not, each counted once. */
+export function offeredCount(list: SpellList): number {
+  const open = new Map(SECTION_IDS.map((id) => [id, new Set<string>()]));
+  const view = { open, pinned: new Set<string>(), query: '' };
+  const rows = sectionsOf(list, effectivePicks(list), view).flatMap((section) =>
+    [...section.groups, ...section.more].flatMap((group) => group.rows),
+  );
+  return new Set(rows.map((row) => row.slug)).size;
 }
 
 export function countText({ chosen, allowed }: Pick<SpellSection, 'chosen' | 'allowed'>): string {
