@@ -134,6 +134,28 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   return noHand ? 'this character has no second weapon for it' : '';
 }
 
+/**
+ * The list of items is asked by class and level, and knows of no species; the
+ * simulator lets a dwarf attune to this one all the same.
+ */
+const OF_A_SPECIES: Record<string, string> = { 'dwarven-thrower': 'dwarf' };
+
+const forSpeciesOf = new WeakMap<ItemList, Map<string, ItemList>>();
+
+/** The list as it stands for somebody of this species. */
+export function forSpecies(list: ItemList, species: string | undefined): ItemList {
+  const theirs = (item: Item) => !item.fits && OF_A_SPECIES[item.slug] === species;
+  if (!species || !list.items.some((item) => theirs(item))) return list;
+  const known = forSpeciesOf.get(list) ?? new Map<string, ItemList>();
+  forSpeciesOf.set(list, known);
+  const items = list.items.map((item) =>
+    theirs(item) ? { ...item, fits: true, needs: undefined } : item,
+  );
+  const made = known.get(species) ?? { ...list, items };
+  known.set(species, made);
+  return made;
+}
+
 /** The picks that a fight gets: those the list of this class and level can use. */
 export const usedItems = (list: ItemList, picks: readonly ItemPick[]): ItemPick[] =>
   picks.filter((pick) => !unusedBecause(list, pick));

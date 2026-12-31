@@ -32,6 +32,8 @@ export interface MemberResult {
   notPlayed: string[];
   /** The simulator's sentence on each feat that was named. */
   feats: string[];
+  /** Each trait of their species, with the simulator's sentence on it. */
+  traits: string[];
   /** The simulator's word on each magic item that was sent. */
   items: ItemReport[];
   /** The weapon attacks, as the items and everything else leave them. */
@@ -177,7 +179,7 @@ function givenOf(hero: Json): MemberResult['given'] {
 const fidelityOf = (member: Json, hero: Json) => obj(hero['fidelity'] ?? member['fidelity']);
 
 /** Entries that have a list of their own. */
-const SPOKEN_FOR = new Set(['spell', 'feat', 'item']);
+const SPOKEN_FOR = new Set(['spell', 'feat', 'item', 'trait']);
 
 // With the simulator's summary above them, the entries are whole sentences.
 function notPlayedOf(entries: Json[], summed: boolean): string[] {
@@ -285,6 +287,9 @@ function memberOf(value: unknown): MemberResult {
       .filter((entry) => entry['of'] === 'feat')
       .map((entry) => str(entry['text']))
       .filter(Boolean),
+    traits: entries
+      .filter((entry) => entry['of'] === 'trait')
+      .map((entry) => [str(entry['name']), str(entry['text'])].filter(Boolean).join(': ')),
     items: itemsOf(entries, hero),
     attacks: attacksOf(hero),
     byRules: byRulesOf(hero),

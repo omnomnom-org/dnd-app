@@ -27,6 +27,7 @@ import {
   SCORE_WAYS,
   SHAPES,
   ScoreChoice,
+  SpeciesPick,
   SpellPicks,
 } from './party.model';
 import { MAX_FEATS, abilityKeys, sentFeats } from './party-feats';
@@ -107,6 +108,7 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
   const items = arr(raw['items'])
     .flatMap((pick) => readItemPick(pick) ?? [])
     .slice(0, 2 * MAX_ITEMS);
+  const species = readSpeciesPick(raw['species']);
   return {
     name: str(raw['name']).slice(0, NAME_MAX),
     classSlug: found.slug,
@@ -118,11 +120,20 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
     ...(background && { background }),
     ...(feats.length && { feats }),
     ...(items.length && { items }),
+    ...(species && { species }),
   };
 }
 
 /** A stored slug, or '' where there is none. */
 const slugOf = (value: unknown): string => str(value).slice(0, MAX_TEXT);
+
+function readSpeciesPick(value: unknown): SpeciesPick | undefined {
+  const raw = obj(value);
+  const species = slugOf(raw['species']);
+  if (!species) return undefined;
+  const option = slugOf(raw['option']);
+  return { species, ...(option && { option }) };
+}
 
 function readItemPick(value: unknown): ItemPick | null {
   const raw = obj(value);
@@ -298,6 +309,7 @@ const played = ({ classSlug, role, level, weapon, spells, ...hero }: Hero) => {
     sentScores(whole),
     sentFeats(whole),
     whole.items?.length ? whole.items : null,
+    whole.species ?? null,
   ];
 };
 

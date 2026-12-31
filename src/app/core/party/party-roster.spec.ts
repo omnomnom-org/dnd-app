@@ -167,3 +167,22 @@ describe('moving a character', () => {
     expect(moveHero(party, { ...party[0], id: 99 }, 1)).toEqual(party);
   });
 });
+
+describe('the species of a character', () => {
+  const human = {
+    ...addHero([], 'fighter', 5)[0],
+    species: { species: 'human' },
+    feats: [{ feat: 'alert', from: 'species' as const }],
+  };
+
+  it('goes with their copies', () => {
+    const copy = copyHero([human], human)[1];
+    expect(copy.species).toEqual(human.species);
+    expect(copy.feats).toEqual(human.feats);
+  });
+
+  it('stays theirs with another class, with the feat that being human gave', () => {
+    const wizard = withClass([human], human, 'wizard');
+    expect(wizard).toMatchObject({ species: human.species, feats: human.feats });
+  });
+});

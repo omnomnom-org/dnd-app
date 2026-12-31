@@ -11,6 +11,7 @@ import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
 import { readFeatList } from './party-feats';
 import { findItem, readItemList } from './party-items';
+import { readSpeciesList } from './party-species';
 import { readSpellList } from './party-spells';
 import { CHALLENGE_RATINGS, Hero, SHAPES, Shape } from './party.model';
 
@@ -63,6 +64,15 @@ describe('mockPartyInterceptor', () => {
     expect(items).toMatchObject({ classSlug: 'wizard', level: 1, attunement: 3 });
     expect(findItem(items, 'belt-of-giant-strength-hill')!.item.grade).toBe('partial');
     expect(findItem(items, 'shield')!.item.fits).toBe(false);
+  });
+
+  it('serves the species with what they choose between', async () => {
+    const list = await firstValueFrom(
+      http.get('/api/party/species', { params: { class: 'druid', level: 3 } }),
+    );
+    const species = readSpeciesList(list)!;
+    expect(species).toMatchObject({ classSlug: 'druid', level: 3 });
+    expect(species.species).toHaveLength(9);
   });
 
   it('passes other requests through to the network', () => {

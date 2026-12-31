@@ -320,7 +320,29 @@ describe('the magic items the browser keeps', () => {
   });
 });
 
+describe('the species of a stored character', () => {
+  it('is read with its choice, and the feat that being human gave', () => {
+    const species = { species: 'elf', option: 'elven-lineage-drow' };
+    expect(onlyHero({ ...HERO, species }).species).toEqual(species);
+    const feats = [{ feat: 'alert', from: 'species' }];
+    const human = onlyHero({ ...HERO, species: { species: 'human' }, feats });
+    expect(human).toMatchObject({ species: { species: 'human' }, feats });
+  });
+
+  it('is none in a party stored before there was one, or where it is broken', () => {
+    expect(onlyHero(HERO)).not.toHaveProperty('species.species');
+    for (const species of [null, 'elf', {}, { species: 4 }, { option: 'x' }]) {
+      expect(onlyHero({ ...HERO, species }).species).toBeUndefined();
+    }
+  });
+});
+
 describe('whether two characters fight the same', () => {
+  it('tells the choices of one species apart', () => {
+    const elf = (option: string) => ({ ...HERO, species: { species: 'elf', option } });
+    expect(sameHero(elf('elven-lineage-drow'), elf('elven-lineage-wood-elf'))).toBe(false);
+  });
+
   it('does not look at the name or the id', () => {
     expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
   });
@@ -339,6 +361,7 @@ describe('whether two characters fight the same', () => {
     background: { background: { slug: 'sage' } },
     feats: { feats: [{ feat: 'skilled', from: 'other' }] },
     items: { items: [{ item: 'weapon-2' }] },
+    species: { species: { species: 'elf', option: 'elven-lineage-wood-elf' } },
   };
 
   it.each(Object.values(CHANGES).filter((change) => change !== null))(

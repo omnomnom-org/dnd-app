@@ -11,6 +11,10 @@ import {
   onRequestGet as onFeats,
 } from '../../functions/api/party/feats';
 import { onRequest as onOtherList, onRequestGet } from '../../functions/api/party/monsters';
+import {
+  onRequest as onOtherSpecies,
+  onRequestGet as onSpecies,
+} from '../../functions/api/party/species';
 import { onRequest as onOtherFight, onRequestPost } from '../../functions/api/party/simulate';
 import {
   onRequest as onOtherSpells,
@@ -98,6 +102,11 @@ function itemList(query: string, options: Options = {}) {
 function featList(query: string, options: Options = {}) {
   const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
   return run(onFeats, `${BASE}/feats${query}`, { headers }, options);
+}
+
+function speciesList(query: string, options: Options = {}) {
+  const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
+  return run(onSpecies, `${BASE}/species${query}`, { headers }, options);
 }
 
 /** What went on to the simulator. */
@@ -560,6 +569,38 @@ describe('GET /api/party/items', () => {
 
   it('answers other methods with 405', () => {
     const res = onOtherItems();
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('GET');
+  });
+});
+
+describe('GET /api/party/species', () => {
+  it('sends class and level on, with the visitor key alone', async () => {
+    const headers = { Cookie: 'a=b' };
+    const { res, fetchStub } = await speciesList('?level=5&class=druid', { headers });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(sent(fetchStub)).toEqual({
+      url: 'https://dnd-app-sim/api/v1/content/species?class=druid&level=5',
+      method: 'GET',
+      headers: { 'X-Visitor-Key': await sha256(ADDRESS) },
+      body: undefined,
+    });
+  });
+
+  it('takes class and level alone', async () => {
+    await refusal(speciesList('?class=druid&level=5&species=elf'), 400, 'unknown-query');
+  });
+
+  it('refuses another site before anything is asked', async () => {
+    const headers = { 'Sec-Fetch-Site': 'cross-site' };
+    await refusal(speciesList('?class=druid&level=5', { headers }), 403, 'other-site');
+  });
+
+  it('answers other methods with 405', () => {
+    const res = onOtherSpecies();
 
     expect(res.status).toBe(405);
     expect(res.headers.get('Allow')).toBe('GET');

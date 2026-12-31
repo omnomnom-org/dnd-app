@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itemList } from '../../../dev/party.fixture';
 import { ItemLists } from './item-lists';
+import { Hero } from './party.model';
 
 // What it shares with the spell lists (failures, asking again) is tested there.
 describe('ItemLists', () => {
@@ -20,6 +21,18 @@ describe('ItemLists', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('has the list as it stands for the species of the character', () => {
+    lists.want('fighter', 5);
+    const list = itemList('fighter', 5);
+    const thrown = { ...list.items[0], slug: 'dwarven-thrower', fits: false, needs: 'a dwarf' };
+    asked()[0].flush({ ...list, items: [thrown] });
+    const fits = (species?: string) => {
+      const hero: Hero = { id: 1, name: 'A', classSlug: 'fighter', role: 'tank', level: 5 };
+      return lists.listOf({ ...hero, ...(species && { species: { species } }) })!.items[0].fits;
+    };
+    expect([fits(), fits('elf'), fits('dwarf')]).toEqual([false, false, true]);
+  });
 
   it('asks once for each class and level and keeps each answer under what was asked', () => {
     lists.want('fighter', 5);

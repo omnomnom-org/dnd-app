@@ -54,6 +54,7 @@ function member(hero: Hero): Member {
     ...(abilityScores && { abilityScores }),
     ...(baseScores && { baseScores }),
     ...(hero.spells && { spells: [hero.spells] }),
+    ...(hero.species && { species: hero.species }),
     ...sentFeats(hero),
     ...(hero.items?.length && { items: hero.items }),
   };

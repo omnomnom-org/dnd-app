@@ -853,6 +853,7 @@ export function featList(classSlug: string, level: number) {
 }
 
 export { itemList } from './party-items.fixture';
+export { speciesList } from './party-species.fixture';
 
 // ---- Feats in a fight -----------------------------------------------------
 // What the simulator answered about a fighter of level 8 who was sent with a
