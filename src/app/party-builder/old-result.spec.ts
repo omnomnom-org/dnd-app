@@ -3,6 +3,7 @@ import { DEFAULT_FIGHT, FightSettings, Hero } from '../core/party/party.model';
 import {
   betweenFights,
   changedSince,
+  changesNote,
   listed,
   namedChange,
   oldSentence,
@@ -121,6 +122,16 @@ describe('what was changed between two fights', () => {
 
   it('says none of them once a step from then has been undone', () => {
     expect(changedSince(steps.slice(0, 3), [...steps.slice(0, 2), steps[4]], [], 5)).toEqual([]);
+  });
+
+  it('says of an old result the last three steps, one after another', () => {
+    const said = changesNote(asked(steps.slice(0, 1)), asked(steps.slice(0, 5)));
+    expect(said).toBe('three four five');
+  });
+
+  it('says of an old result whom the form changed, where the steps do not tell it', () => {
+    const up = { ...wren, level: 6 };
+    expect(changesNote(asked(steps.slice(0, 3)), asked([], [up, odile]))).toBe('You changed Wren.');
   });
 
   it('falls back on the sentence of whom the form changed, without steps', () => {
