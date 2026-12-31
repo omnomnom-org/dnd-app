@@ -50,6 +50,7 @@ export function mergeResults(first: PartyResult, next: PartyResult): PartyResult
         damage: mean(member.damage, other.damage),
         healing: mean(member.healing, other.healing),
         prevented: mean(member.prevented, other.prevented),
+        standing: mean(member.standing, other.standing),
         alive: mean(member.alive, other.alive),
       };
     }),

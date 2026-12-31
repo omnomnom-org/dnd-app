@@ -14,6 +14,7 @@ const member: MemberResult = {
   damage: 40.6,
   healing: 0,
   prevented: 0,
+  standing: 0.7,
   alive: 0.81,
   maxHp: null,
   ac: null,
@@ -34,17 +35,24 @@ describe('chanceOf', () => {
     expect([chance.lo, chance.point, chance.hi]).toEqual([74, 78, 81]);
   });
 
-  it('never says a bare 100 % when every fight was won', () => {
+  it('says 100% when every fight was won, and below it what that shows', () => {
     const chance = chanceOf(500, 500);
-    expect(chance.headline).toBe('at least 99%');
-    expect(chance.sentence).toBe('The party won all 500 fights.');
-    expect(chanceOf(50, 50).headline).toBe('at least 92%');
+    expect(chance.headline).toBe('100%');
+    expect(chance.sentence).toBe(
+      'The party won all 500 fights. With this many fights the true number is most likely above 99%.',
+    );
+    expect([chance.lo, chance.point, chance.hi]).toEqual([99, 100, 100]);
+    expect(chanceOf(50, 50).sentence).toContain('above 92%.');
   });
 
-  it('never says a bare 0 % when every fight was lost', () => {
-    expect(chanceOf(0, 500).headline).toBe('at most 1%');
-    expect(chanceOf(0, 50).headline).toBe('at most 8%');
-    expect(chanceOf(0, 50).sentence).toBe('The party won none of the 50 fights.');
+  it('says 0% when every fight was lost, and below it what that shows', () => {
+    const chance = chanceOf(0, 500);
+    expect(chance.headline).toBe('0%');
+    expect(chance.sentence).toBe(
+      'The party won none of the 500 fights. With this many fights the true number is most likely below 1%.',
+    );
+    expect([chance.lo, chance.point, chance.hi]).toEqual([0, 0, 1]);
+    expect(chanceOf(0, 50).sentence).toContain('below 8%.');
   });
 
   it('does not round one lost or one won fight away', () => {
@@ -65,13 +73,19 @@ describe('chanceOf', () => {
 });
 
 describe('memberLine', () => {
-  it('names damage and how often the character is alive', () => {
-    expect(memberLine(member)).toBe('41 damage. Alive at the end in 81% of fights.');
+  it('names damage and how often the character stands and is killed', () => {
+    expect(memberLine(member)).toBe('41 damage. Still standing in 70% of fights, killed in 19%.');
+  });
+
+  it('calls nobody standing in a fight that was never won, though not everybody was killed', () => {
+    expect(memberLine({ ...member, damage: 6, standing: 0, alive: 0.54 })).toBe(
+      '6 damage. Still standing in 0% of fights, killed in 46%.',
+    );
   });
 
   it('names healing and prevented turns only above zero', () => {
     expect(memberLine({ ...member, healing: 19.2, prevented: 1.44 })).toBe(
-      '41 damage, 19 healed, 1.4 enemy turns prevented. Alive at the end in 81% of fights.',
+      '41 damage, 19 healed, 1.4 enemy turns prevented. Still standing in 70% of fights, killed in 19%.',
     );
     expect(memberLine({ ...member, healing: 0.2, prevented: 0.04 })).not.toMatch(/healed|turns/);
   });
@@ -86,6 +100,7 @@ describe('readAnswer', () => {
       {
         side: 'party',
         avgDamageDealt: 41,
+        standingRate: 0.7,
         survivalRate: 0.8,
         hero: {
           maxHp: 52,

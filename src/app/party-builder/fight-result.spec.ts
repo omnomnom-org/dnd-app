@@ -314,7 +314,7 @@ describe('FightResult', () => {
     [
       'when every fight was won',
       { result: result({}, { wins: 200 }) },
-      'at least 98%. The party won all 200 fights.',
+      '100%. The party won all 200 fights. With this many fights the true number is most likely above 98%.',
     ],
     [
       'when stopped early',

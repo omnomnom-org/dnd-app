@@ -13,7 +13,9 @@ export interface MemberResult {
   damage: number;
   healing: number;
   prevented: number;
-  /** Fraction of fights at whose end the character had not died. */
+  /** Fraction of fights at whose end the character still stood. */
+  standing: number;
+  /** Fraction of fights at whose end the character had not died: standing, or down at 0 Hit Points. */
   alive: number;
   maxHp: number | null;
   ac: number | null;
@@ -177,6 +179,7 @@ function memberOf(value: unknown): MemberResult {
     damage: num(member['avgDamageDealt']) ?? 0,
     healing: num(member['avgHealingDone']) ?? 0,
     prevented: num(member['avgActionsDenied']) ?? 0,
+    standing: num(member['standingRate']) ?? 0,
     alive: num(member['survivalRate']) ?? 0,
     maxHp: num(hero['maxHp']),
     ac: num(hero['ac']),
@@ -261,14 +264,14 @@ export interface Chance {
   hi: number;
 }
 
-// Never a bare 0 % or 100 %: a number of fights cannot show either.
+// The headline is what was counted. That a number of fights cannot prove 0 % or 100 % stands in the sentence.
 export function chanceOf(wins: number, runs: number): Chance {
   const { lo, hi } = wilson(wins, runs);
   if (wins >= runs) {
     const least = Math.floor(lo * 100);
     return {
-      headline: `at least ${least}%`,
-      sentence: `The party won all ${runs} fights.`,
+      headline: '100%',
+      sentence: `The party won all ${runs} fights. With this many fights the true number is most likely above ${least}%.`,
       point: 100,
       lo: least,
       hi: 100,
@@ -277,8 +280,8 @@ export function chanceOf(wins: number, runs: number): Chance {
   if (wins <= 0) {
     const most = Math.ceil(hi * 100);
     return {
-      headline: `at most ${most}%`,
-      sentence: `The party won none of the ${runs} fights.`,
+      headline: '0%',
+      sentence: `The party won none of the ${runs} fights. With this many fights the true number is most likely below ${most}%.`,
       point: 0,
       lo: 0,
       hi: most,
@@ -302,7 +305,8 @@ export function memberLine(member: MemberResult): string {
   if (Math.round(member.healing) > 0) did.push(`${Math.round(member.healing)} healed`);
   const prevented = member.prevented.toFixed(1);
   if (Number(prevented) > 0) did.push(`${prevented} enemy turns prevented`);
-  return `${did.join(', ')}. Alive at the end in ${percentOf(member.alive)}% of fights.`;
+  const [standing, killed] = [percentOf(member.standing), percentOf(1 - member.alive)];
+  return `${did.join(', ')}. Still standing in ${standing}% of fights, killed in ${killed}%.`;
 }
 
 const SOURCES: Record<string, string> = {

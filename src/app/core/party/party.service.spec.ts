@@ -12,7 +12,7 @@ const fight: Fight = { kind: 'difficulty', difficulty: 'moderate', percent: 0, s
 const answer = (runs: number) => ({
   runs,
   winRate: { point: 0.8 },
-  members: [{ side: 'party', avgDamageDealt: 10, survivalRate: 1 }],
+  members: [{ side: 'party', avgDamageDealt: 10, standingRate: 1, survivalRate: 1 }],
   challenge: { enemies: [{ monsterSlug: 'ogre', name: 'Ogre', cr: 2, count: 2 }] },
 });
 

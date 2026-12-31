@@ -162,7 +162,7 @@ export class FightResult {
     if (state.wait) return `${state.wait.message} Trying again shortly.`;
     if (state.waking) return 'The simulator is waking up. This can take up to two minutes.';
     const chance = this.chance();
-    // "80% of 50 fights won.", but "at least 93%. The party won all 50 fights."
+    // "80% of 50 fights won.", but "100%. The party won all 50 fights. …"
     const stop = chance?.sentence.startsWith('of ') ? '' : '.';
     const said = chance ? `${chance.headline}${stop} ${chance.sentence}` : '';
     if (state.cancelled) return `Cancelled. ${said}`.trim();

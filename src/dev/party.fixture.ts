@@ -174,6 +174,7 @@ export function simulate(request: SimulateRequest) {
         avgDamageDealt: 6 + member.level * 6 + i,
         avgHealingDone: heals ? member.level * 4 : 0,
         avgActionsDenied: member.role === 'controller' ? 1.4 : 0,
+        standingRate: point,
         survivalRate: Math.min(1, point + 0.05),
         hero: {
           classSlug: slug,

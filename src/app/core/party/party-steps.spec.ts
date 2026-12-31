@@ -6,7 +6,14 @@ function part(runs: number, wins: number, damage: number): PartyResult {
   return readAnswer({
     runs,
     winRate: { point: wins / runs },
-    members: [{ side: 'party', avgDamageDealt: damage, survivalRate: wins / runs }],
+    members: [
+      {
+        side: 'party',
+        avgDamageDealt: damage,
+        standingRate: wins / runs / 2,
+        survivalRate: wins / runs,
+      },
+    ],
   })!;
 }
 
@@ -18,6 +25,7 @@ describe('mergeResults', () => {
     expect(merged.runs).toBe(100);
     expect(merged.wins).toBe(whole.wins);
     expect(merged.members[0].damage).toBeCloseTo(whole.members[0].damage);
+    expect(merged.members[0].standing).toBeCloseTo(whole.members[0].standing);
     expect(merged.members[0].alive).toBeCloseTo(whole.members[0].alive);
   });
 
