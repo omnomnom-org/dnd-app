@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { addHero, copyHero, fillParty, moveHero } from '../core/party/party-roster';
 import {
   CLASSES,
@@ -14,6 +21,7 @@ import { PartyService } from '../core/party/party.service';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { HeroCard } from './hero-card';
+import { keepAboveBar } from './keep-above-bar';
 import { called } from './old-result';
 import { PartyEditing } from './party-editing';
 import { PartyPlay } from './party-play';
@@ -32,6 +40,7 @@ export class PartyPage {
   protected readonly editing = inject(PartyEditing);
   protected readonly plays = inject(PartyPlay);
   protected readonly desk = inject(SimDesk);
+  private readonly injector = inject(Injector);
 
   protected readonly classes = CLASSES;
   protected readonly maxParty = MAX_PARTY;
@@ -56,7 +65,7 @@ export class PartyPage {
     this.choosing.update((open) => !open);
   }
 
-  protected add(classSlug: string): void {
+  protected add(classSlug: string, pressed: EventTarget | null): void {
     const heroes = addHero(this.heroes(), classSlug, this.level(), this.plays.takenId());
     const added = heroes.at(-1)!;
     this.service.warmUp();
@@ -64,6 +73,8 @@ export class PartyPage {
     // The choice stays, and the focus on the class, for the next one.
     this.choosing.set(heroes.length < MAX_PARTY);
     if (heroes.length === MAX_PARTY) this.desk.focus('#party-title');
+    // The new card stands above the classes and pushes them down.
+    else keepAboveBar(pressed, this.injector);
   }
 
   protected copy(hero: Hero): void {

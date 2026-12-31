@@ -31,6 +31,7 @@ import { SearchBox } from '../shared/browse/search-box';
 import { Icon } from '../shared/icon/icon';
 import { Skeleton } from '../shared/skeleton/skeleton';
 import { focusAfterRender } from './focus-after-render';
+import { keepAboveBar } from './keep-above-bar';
 import { MonsterLine } from './monster-line';
 
 export const SEARCH_DELAY_MS = 300;
@@ -102,7 +103,7 @@ export class FightPicker {
     this.set(this.settings().mode === 'cr' ? { crShape: shape } : { shape });
   }
 
-  protected add(monster: MonsterInfo): void {
+  protected add(monster: MonsterInfo, pressed: EventTarget | null): void {
     if (!monster.hasAttack || this.total() >= MAX_MONSTERS) return;
     const picks = this.settings().picks;
     this.set({
@@ -112,6 +113,8 @@ export class FightPicker {
           )
         : [...picks, { slug: monster.slug, name: monster.name, cr: monster.cr, count: 1 }],
     });
+    // The first pick can make the bar higher, over the button.
+    keepAboveBar(pressed, this.injector);
   }
 
   protected reload(): void {

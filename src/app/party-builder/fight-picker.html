@@ -133,7 +133,7 @@
               type="button"
               class="btn"
               [disabled]="!monster.hasAttack || total() >= maxMonsters"
-              (click)="add(monster)"
+              (click)="add(monster, $event.currentTarget)"
             >
               <app-icon name="plus" [size]="18" /> Add
               <span class="visually-hidden">{{ monster.name }}</span>

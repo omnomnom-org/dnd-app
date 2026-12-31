@@ -86,6 +86,23 @@ describe('FightPicker', () => {
     expect(settings().picks[0].count).toBe(30);
   });
 
+  // Nothing is laid out here: the bar and the button say where they stand.
+  it('keeps the pressed "Add" above the bar, which the first pick can make higher', async () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const bar = document.body.appendChild(document.createElement('app-party-bar'));
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 600 } as DOMRect);
+    await search('wo');
+    await list(monsters);
+    const wolf = page.querySelector<HTMLButtonElement>('.rows .btn')!;
+    vi.spyOn(wolf, 'getBoundingClientRect').mockReturnValue({ bottom: 640 } as DOMRect);
+
+    wolf.click();
+    await settle();
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 48);
+    bar.remove();
+    scroll.mockRestore();
+  });
+
   it('says so when the list does not load, and offers to try again', async () => {
     await search('wo');
     http
