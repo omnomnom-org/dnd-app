@@ -277,18 +277,27 @@ describe('whether two characters fight the same', () => {
     expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
   });
 
-  it.each<Partial<Hero>>([
-    { level: 4 },
-    { role: 'sustained-dps' },
-    { classSlug: 'monk' },
-    { weapon: 'Shortsword' },
-    { spells: { prepared: [] } },
-    { scores: { way: 'array', sheet: [] } },
-    { background: { slug: 'sage' } },
-    { feats: [{ feat: 'skilled', from: 'other' }] },
-  ])('tells them apart by %j', (change) => {
-    expect(sameHero(HERO, { ...HERO, ...change })).toBe(false);
-  });
+  // A change of every field, null for what no fight is played with. A new field of `Hero`
+  // does not type-check until it stands here, and then `played` has to know it.
+  const CHANGES: Record<keyof Hero, Partial<Hero> | null> = {
+    id: null,
+    name: null,
+    level: { level: 4 },
+    role: { role: 'sustained-dps' },
+    classSlug: { classSlug: 'monk' },
+    weapon: { weapon: 'Shortsword' },
+    spells: { spells: { prepared: [] } },
+    scores: { scores: { way: 'array', sheet: [] } },
+    background: { background: { slug: 'sage' } },
+    feats: { feats: [{ feat: 'skilled', from: 'other' }] },
+  };
+
+  it.each(Object.values(CHANGES).filter((change) => change !== null))(
+    'tells them apart by %j',
+    (change) => {
+      expect(sameHero(HERO, { ...HERO, ...change })).toBe(false);
+    },
+  );
 
   it('takes a way of scores that was left again for no change', () => {
     const left = { ...HERO, scores: { way: 'role' as const, sheet: ['9'], typed: true } };

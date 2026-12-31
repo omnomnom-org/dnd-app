@@ -56,6 +56,7 @@ fight, when Play is pressed.
 4. What another class does to the field, in `withClass` (`core/party/party-roster.ts`).
 5. If a fight is played with it: `member` (`core/party/party-request.ts`) sends it, and
    `played` (`core/party/party-draft.ts`) makes an older result say that it is older.
+   `party-draft.spec.ts` does not type-check until the new field of `Hero` is named there.
 
 ## Building
 
