@@ -1,4 +1,5 @@
 // For specs: the Encounter Simulator as the site mounts it, with its own routes.
+import { PendingTasks } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Event, NavigationEnd, Router, Routes, Scroll } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -14,13 +15,19 @@ import { SimPage, simLink } from '../app/party-builder/sim-pages';
 
 /**
  * Stands in for the router's scroller, which starts only in a site that is bootstrapped: the
- * page moves its focus once that says it has scrolled.
+ * page moves its focus once that says it has scrolled, a task after the navigation.
  */
 function scrollAfterNavigating(): void {
   const events = TestBed.inject(Router).events as unknown as Subject<Event>;
+  const tasks = TestBed.inject(PendingTasks);
   events.subscribe((event) => {
     if (event instanceof NavigationEnd) {
-      queueMicrotask(() => events.next(new Scroll(event, null, null)));
+      // Counted, so that `whenStable` waits for it.
+      const done = tasks.add();
+      setTimeout(() => {
+        events.next(new Scroll(event, null, null));
+        done();
+      });
     }
   });
 }
