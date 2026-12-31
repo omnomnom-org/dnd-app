@@ -32,7 +32,7 @@ const MARKS = ['won', 'down', 'killed', 'undecided', 'lost', 'wiped'];
             }
           </span>
           &ngsp;<span class="ladder__count"
-            >{{ row.fights }} of {{ runs() }}{{ row.fights ? ' · ' + row.share + '%' : '' }}</span
+            >{{ row.fights }} of {{ runs() }}{{ row.fights ? ' · ' + row.share : '' }}</span
           >
         </li>
       }

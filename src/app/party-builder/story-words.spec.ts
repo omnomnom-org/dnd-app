@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Story, StoryNode, mergeStories, readStory } from '../core/party/party-story';
+import { chanceOf } from '../core/party/party-result';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from '../core/party/party-story.fixture';
 import {
   Monster,
@@ -9,7 +10,7 @@ import {
   endingsSaid,
   fateSaid,
   monsterSaid,
-  shares,
+  shareSaid,
   tellStory,
   turnBar,
   turnsSaid,
@@ -80,47 +81,51 @@ describe('decimal', () => {
   });
 });
 
-describe('shares', () => {
-  const total = (values: number[]) => values.reduce((a, b) => a + b, 0);
-
+describe('the share of the fights', () => {
   it.each([
-    [
-      [175, 68, 30, 0, 227, 0],
-      [35, 14, 6, 0, 45, 0],
-    ],
-    // Rounded one by one these give 99.
-    [
-      [1, 1, 1, 0, 0, 0],
-      [34, 33, 33, 0, 0, 0],
-    ],
-    // Rounded one by one these give 101.
-    [
-      [335, 335, 330, 0, 0, 0],
-      [34, 33, 33, 0, 0, 0],
-    ],
-    // What happened once is never 0%.
-    [
-      [1, 0, 0, 0, 498, 1],
-      [1, 0, 0, 0, 98, 1],
-    ],
-    [
-      [0, 0, 0, 0, 0, 500],
-      [0, 0, 0, 0, 0, 100],
-    ],
-  ])('of %j are %j', (ladder, expected) => {
-    const runs = total(ladder);
-    expect(shares(ladder, runs)).toEqual(expected);
+    [75, '15%'],
+    [33, '7%'],
+    [38, '8%'],
+    [490, '98%'],
+    [495, '99%'],
+    [1, 'under 1%'],
+    [2, 'under 1%'],
+    [3, '1%'],
+    [497, '99%'],
+    [498, 'over 99%'],
+    [499, 'over 99%'],
+    [500, '100%'],
+    [0, '0%'],
+  ])('of %i in 500 is %s', (fights, said) => {
+    expect(shareSaid(fights, 500)).toBe(said);
   });
 
-  it('adds up to 100 however the fights fell', () => {
-    for (let won = 0; won <= 50; won++) {
-      for (let lost = 0; won + lost <= 50; lost += 7) {
-        const ladder = [won, 1, 0, 0, lost, 0];
-        const out = shares(ladder, won + lost + 1);
-        expect(total(out)).toBe(100);
-        expect(out.every((share, i) => share > 0 === ladder[i] > 0)).toBe(true);
-      }
+  it('gives each row its own, whatever the column then adds up to', () => {
+    const rows = endings([1, 1, 1, 0, 497, 0], 500);
+    expect(rows.map((row) => row.share)).toEqual([
+      'under 1%',
+      'under 1%',
+      'under 1%',
+      '0%',
+      '99%',
+      '0%',
+    ]);
+    expect(endings([165, 165, 170, 0, 0, 0], 500).map((row) => row.share)).toEqual([
+      '33%',
+      '33%',
+      '34%',
+      '0%',
+      '0%',
+      '0%',
+    ]);
+    expect(endings([0, 0, 0, 0, 75, 425], 500)[4].share).toBe('15%');
+  });
+
+  it('is the headline’s number wherever both give one', () => {
+    for (let wins = 3; wins <= 497; wins++) {
+      expect(shareSaid(wins, 500)).toBe(chanceOf(wins, 500).headline);
     }
+    expect(shareSaid(10, 500)).toBe('2%');
   });
 });
 
@@ -137,7 +142,7 @@ describe('how the fights ended', () => {
     expect(endings(close.ladder, 500)[0]).toEqual({
       text: 'Won, everybody standing',
       fights: 175,
-      share: 35,
+      share: '35%',
       tags: ['best'],
     });
   });
@@ -247,15 +252,27 @@ describe('a character’s turns', () => {
     expect(turnsSaid(hero, 500)).toBe(
       '5.6 turns came to them in a fight: 4.3 attacked, 0.2 only helped a companion, ' +
         'under 0.1 did something else, 1.1 down at 0 Hit Points and 0.1 dead. ' +
-        'They helped a companion in 2.6 turns, counting those in which they also attacked. ' +
-        'They struck back in 0.1 turns.',
+        'They helped a companion in 2.6 of those turns in a fight, counting those in which they ' +
+        'also attacked. They struck back in 0.1 of those turns in a fight.',
     );
   });
 
-  it('says of turns lost to a monster, and of never striking back', () => {
+  it('says of lost turns, without saying who took them, and of never striking back', () => {
     expect(turnsSaid(node({ came: 50, lost: 50, helped: 0 }), 50)).toBe(
-      '1.0 turns came to them in a fight: 1.0 lost the turn to a monster. They never struck back.',
+      '1.0 turns came to them in a fight: 1.0 lost the turn. They never struck back.',
     );
+  });
+
+  it('draws each kind with its own mark, as wide as its turns', () => {
+    const all = node({ attacked: 1, helpedOnly: 2, other: 3, lost: 4, down: 5, dead: 6 });
+    expect(turnBar(all).map((part) => [part.mark, part.turns])).toEqual([
+      ['attacked', 1],
+      ['helped', 2],
+      ['other', 3],
+      ['lost', 4],
+      ['down', 5],
+      ['dead', 6],
+    ]);
   });
 
   it('counts help apart only where it came in turns that are attacks', () => {
@@ -295,7 +312,7 @@ describe('a character’s turns', () => {
   it('says first how often they fell before acting at all', () => {
     const early = node({ downBeforeFirstTurnFights: 1, wentDownFights: 2, firstDownRoundSum: 2 });
     expect(fateSaid(early, 50)).toBe(
-      'They were down before they had acted once in 1 of 50 fights. ' +
+      'In 1 of 50 fights they fell before their first action. ' +
         'They went down in 2 of 50 fights, the first time on average in round 1.0. ' +
         'They brought down no monster.',
     );
@@ -307,7 +324,7 @@ describe('a monster’s part', () => {
     expect(
       monsterSaid(monster(1, { acted: 100, lost: 50, wentDownFights: 1, fallen: 1 }), 50),
     ).toBe(
-      'It acted in 2.0 turns in a fight and lost 1.0 turns to the party. ' +
+      'It acted in 2.0 turns in a fight and lost 1.0 turns. ' +
         'It was brought down in 1 of 50 fights.',
     );
     expect(monsterSaid(monster(1, { acted: 50 }), 50)).toBe(
@@ -322,8 +339,16 @@ describe('a monster’s part', () => {
       'Together they acted in 6.0 turns in a fight. 1.8 of the 4 were brought down in a fight.',
     );
     expect(monsterSaid(monster(4, { lost: 25 }), 50)).toBe(
-      'They never acted and lost 0.5 turns to the party. ' +
-        'None of the 4 was brought down in any fight.',
+      'They never acted and lost 0.5 turns. ' + 'None of the 4 was brought down in any fight.',
+    );
+  });
+
+  it('says of several that all fell in every fight just that', () => {
+    expect(monsterSaid(monster(5, { acted: 50, fallen: 250 }), 50)).toBe(
+      'Together they acted in 1.0 turns in a fight. All 5 were brought down in every fight.',
+    );
+    expect(monsterSaid(monster(5, { acted: 50, fallen: 249 }), 50)).toContain(
+      '5.0 of the 5 were brought down in a fight.',
     );
   });
 });

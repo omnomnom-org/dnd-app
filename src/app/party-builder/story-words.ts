@@ -2,6 +2,7 @@
 // from. "Per fight" is the sum over all fights divided by their number; heroes
 // are "they", and no plural is built from a monster's name.
 
+import { percentOf } from '../core/party/party-result';
 import { LADDER_STEPS, Story, StoryNode } from '../core/party/party-story';
 import { listed } from './old-result';
 
@@ -67,32 +68,17 @@ export const ENDINGS = [
 export interface Ending {
   text: string;
   fights: number;
-  /** Whole percent; all of them add up to 100. */
-  share: number;
+  /** Of all fights, in percent: each row by itself, so they need not add up to 100. */
+  share: string;
   tags: string[];
 }
 
-/**
- * Whole percentages that add up to 100: an ending that happened has 1 at least,
- * and what is left over goes to those that lost the most by rounding down.
- */
-export function shares(ladder: readonly number[], runs: number): number[] {
-  const exact = ladder.map((fights) => (100 * fights) / runs);
-  const out = exact.map((value) => (value ? Math.max(1, Math.floor(value)) : 0));
-  let left = 100 - out.reduce((sum, share) => sum + share, 0);
-  while (left !== 0) {
-    const step = Math.sign(left);
-    // The furthest below its exact value goes up; the furthest above it, down.
-    const open = out
-      .map((share, i) => ({ i, share, short: step * (exact[i] - share) }))
-      .filter(({ i, share }) => exact[i] > 0 && (step > 0 || share > 1))
-      .sort((a, b) => b.short - a.short);
-    for (const { i } of open.slice(0, Math.abs(left))) {
-      out[i] += step;
-      left -= step;
-    }
-  }
-  return out;
+/** Rounded as the headline is, and in words where that would read as none or as all. */
+export function shareSaid(fights: number, runs: number): string {
+  const rounded = Math.round((100 * fights) / runs);
+  if (fights > 0 && rounded === 0) return 'under 1%';
+  if (fights < runs && rounded === 100) return 'over 99%';
+  return `${percentOf(fights / runs)}%`;
 }
 
 /** The best and the worst ending that happened, and the most common ones. */
@@ -111,11 +97,10 @@ function marks(ladder: readonly number[]) {
 export function endings(ladder: readonly number[], runs: number): Ending[] {
   const { best, worst, usual, wonNone } = marks(ladder);
   const bestTag = wonNone ? 'least bad' : 'best';
-  const share = shares(ladder, runs);
   return ENDINGS.map((text, i) => ({
     text,
     fights: ladder[i],
-    share: share[i],
+    share: shareSaid(ladder[i], runs),
     tags: [
       i === best ? bestTag : '',
       i === worst && worst !== best ? 'worst' : '',
@@ -204,7 +189,7 @@ export const TURNS = [
   { field: 'attacked', mark: 'attacked', name: 'Attacked' },
   { field: 'helpedOnly', mark: 'helped', name: 'Only helped a companion' },
   { field: 'other', mark: 'other', name: 'Did something else' },
-  { field: 'lost', mark: 'lost', name: 'Lost the turn to a monster' },
+  { field: 'lost', mark: 'lost', name: 'Lost the turn' },
   { field: 'down', mark: 'down', name: 'Down at 0 Hit Points' },
   { field: 'dead', mark: 'dead', name: 'Dead' },
 ] as const;
@@ -225,12 +210,12 @@ export function turnsSaid(node: StoryNode, runs: number): string {
   const said = [`${each(node.came)} turns came to them in a fight: ${listed(parts)}.`];
   if (node.helped > node.helpedOnly) {
     said.push(
-      `They helped a companion in ${each(node.helped)} turns, counting those in which they also attacked.`,
+      `They helped a companion in ${each(node.helped)} of those turns in a fight, counting those in which they also attacked.`,
     );
   }
   said.push(
     node.struckBack
-      ? `They struck back in ${each(node.struckBack)} turns.`
+      ? `They struck back in ${each(node.struckBack)} of those turns in a fight.`
       : 'They never struck back.',
   );
   return said.join(' ');
@@ -250,7 +235,7 @@ function wentDown({ wentDownFights, firstDownRoundSum }: StoryNode, runs: number
 export function fateSaid(node: StoryNode, runs: number): string {
   // Counts also a hero who lost their first turn and fell later.
   const early = node.downBeforeFirstTurnFights
-    ? `They were down before they had acted once in ${node.downBeforeFirstTurnFights} of ${runs} fights.`
+    ? `In ${node.downBeforeFirstTurnFights} of ${runs} fights they fell before their first action.`
     : '';
   const felled = node.broughtDown
     ? `They brought down ${decimal(node.broughtDown / runs)} monsters in a fight.`
@@ -260,7 +245,7 @@ export function fateSaid(node: StoryNode, runs: number): string {
 
 export function monsterSaid({ count, node }: Monster, runs: number): string {
   const one = count === 1;
-  const lost = node.lost ? ` and lost ${decimal(node.lost / runs)} turns to the party` : '';
+  const lost = node.lost ? ` and lost ${decimal(node.lost / runs)} turns` : '';
   const many = one ? 'It' : 'Together they';
   const none = one ? 'It' : 'They';
   const turns = node.acted
@@ -276,7 +261,8 @@ function broughtDown(count: number, node: StoryNode, runs: number): string {
       ? `It was brought down in ${node.wentDownFights} of ${runs} fights.`
       : 'It was never brought down.';
   }
-  return node.fallen
-    ? `${decimal(node.fallen / runs)} of the ${count} were brought down in a fight.`
-    : `None of the ${count} was brought down in any fight.`;
+  if (!node.fallen) return `None of the ${count} was brought down in any fight.`;
+  return node.fallen === count * runs
+    ? `All ${count} were brought down in every fight.`
+    : `${decimal(node.fallen / runs)} of the ${count} were brought down in a fight.`;
 }

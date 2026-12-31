@@ -582,10 +582,25 @@ describe('FightResult', () => {
         'Attacked',
         'Only helped a companion',
         'Did something else',
-        'Lost the turn to a monster',
+        'Lost the turn',
         'Down at 0 Hit Points',
         'Dead',
       ]);
+      const marks = (root: Element, selector: string) =>
+        [...root.querySelectorAll<HTMLElement>(selector)].map((m) => [
+          m.className,
+          m.style.flexGrow,
+        ]);
+      expect(marks(page, 'app-story-turns-key .key .mark').map(([name]) => name)).toEqual(
+        ['attacked', 'helped', 'other', 'lost', 'down', 'dead'].map((kind) => `mark mark--${kind}`),
+      );
+      // A hero's bar: the kinds that happened, each as wide as its turns.
+      const { attacked, helpedOnly, other, down, dead } = CLOSE_50.nodes['hero'];
+      expect(marks(page.querySelector('app-story-turns')!, '.turnbar .mark')).toEqual(
+        Object.entries({ attacked, helped: helpedOnly, other, down, dead })
+          .filter(([, turns]) => turns)
+          .map(([kind, turns]) => [`mark mark--${kind}`, `${turns}`]),
+      );
       expect(row(0)).toContain('5.8 turns came to them in a fight: 4.5 attacked');
       expect(row(1)).toContain('5.6 turns came to them in a fight: 4.5 attacked');
       expect(row(1)).toContain('They went down in 27 of 50 fights');

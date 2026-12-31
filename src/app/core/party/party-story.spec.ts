@@ -52,7 +52,10 @@ describe('readStory', () => {
     ['a sum of rounds that is not whole', (s) => (s.rounds.sum += 0.5)],
     ['a count of a node that is not whole', (s) => (s.nodes['hero']['helped'] += 0.5)],
     ['turns that are not the sum of their kinds', (s) => (s.nodes['wyvern']['came'] += 1)],
-    ['a hero down in more fights than were fought', (s) => (s.nodes['hero']['wentDownFights'] = 51)],
+    [
+      'a hero down in more fights than were fought',
+      (s) => (s.nodes['hero']['wentDownFights'] = 51),
+    ],
     ['a ladder of five steps', (s) => (s.ladder = [30, 0, 0, 0, 20])],
     ['a count that is not a number', (s) => (s.ladder[3] = '0' as unknown as number)],
     ['a negative count', (s) => (s.nodes['wyvern']['helped'] = -1)],
