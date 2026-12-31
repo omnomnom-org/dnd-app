@@ -82,8 +82,7 @@ describe('PartyBuilder', () => {
   it('wakes the simulator on the first "Add a character"', () => {
     tap('Add a character');
     expect(http.match((r) => r.method === 'GET').map((r) => r.request.urlWithParams)).toEqual([
-      '/api/party/weapons?level=5',
-      '/api/party/armors?level=5',
+      '/api/party/monsters?limit=1',
     ]);
   });
 

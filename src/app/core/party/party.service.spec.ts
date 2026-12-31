@@ -275,10 +275,13 @@ describe('PartyService', () => {
     expect(req.cancelled).toBe(true);
   });
 
-  it('fetches weapons and armor once to wake the simulator, whatever they answer', () => {
+  it('asks for one monster, once, to wake the simulator, whatever it answers', () => {
     service.warmUp();
     service.warmUp();
-    http.expectOne('/api/party/weapons?level=5').flush({}, { status: 502, statusText: 'No' });
-    http.expectOne('/api/party/armors?level=5').flush({ items: [] });
+    const req = http.expectOne('/api/party/monsters?limit=1');
+    expect(req.request.method).toBe('GET');
+    // An answer from the browser's cache would leave the simulator asleep.
+    expect(req.request.cache).toBe('no-store');
+    req.flush({}, { status: 502, statusText: 'No' });
   });
 });
