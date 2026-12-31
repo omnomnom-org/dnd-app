@@ -21,8 +21,9 @@
   }
 }
 // "This encounter" stays in sight below the three places and above the bar; longer than
-// that, it scrolls by itself.
-@media (min-width: 900px) and (min-height: 501px) {
+// that, it scrolls by itself. The height is said in the size of the text: with very large
+// text what would be left of the window is a few lines, so it goes with the page.
+@media (min-width: 900px) and (min-height: 31.3125em) {
   .summary {
     position: sticky;
     top: calc(var(--header-h) + 5.5rem);
