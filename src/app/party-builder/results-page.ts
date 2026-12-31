@@ -37,20 +37,15 @@ export class ResultsPage {
   protected readonly old = computed(() => {
     const standing = this.plays.standing();
     if (!standing || !this.plays.old()) return '';
-    const now = {
-      heroes: this.editing.heroes(),
-      fight: this.editing.fight(),
-      changes: this.editing.changes(),
-    };
+    const { heroes, fight, changes, rereads } = this.editing;
+    const now = { heroes: heroes(), fight: fight(), changes: changes(), rereads: rereads() };
     return changesNote(standing.asked, now);
   });
 
   protected readonly between = computed(() => {
     const before = this.plays.previous();
     const standing = this.plays.standing();
-    return before && standing
-      ? betweenFights(before.asked, standing.asked, this.editing.heroes())
-      : null;
+    return before && standing ? betweenFights(before.asked, standing.asked) : null;
   });
 
   protected readonly ready = computed(() => {

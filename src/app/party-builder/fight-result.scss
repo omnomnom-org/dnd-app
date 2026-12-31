@@ -109,6 +109,16 @@ h3 {
   border-left: 3px dotted var(--text-muted);
 }
 
+// Forced colours paint over every background but the system's own.
+@media (forced-colors: active) {
+  .range__fill {
+    background: Highlight;
+  }
+  .range__mark {
+    background: CanvasText;
+  }
+}
+
 .warnings {
   margin: 0;
   padding-left: var(--space-5);

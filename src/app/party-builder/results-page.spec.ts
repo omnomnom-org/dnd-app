@@ -222,6 +222,41 @@ describe('the results page', () => {
     expect(clean(find('.since__sum'))).toMatch(/^The same: /);
   });
 
+  it('says the changes with the names of then, and none before a text that names them', async () => {
+    const edit = async (text: string, heroId: number, to: Partial<Hero>) => {
+      const heroes = fixture.editing.heroes();
+      const next = heroes.map((hero) => (hero.id === heroId ? { ...hero, ...to } : hero));
+      fixture.editing.change(text, { heroes: next }, { heroId });
+      await fixture.settle();
+    };
+    await played();
+    await edit('Wren is level 6.', 1, { level: 6 });
+    await edit('A healer.', 2, { role: 'healer' });
+    await edit('The name is changed.', 1, { name: 'Cassia' });
+    await played();
+    const said = () => all('.since__changes li').map(clean);
+    const then = ['Wren is level 6.', 'Ash: A healer.', 'Cassia: The name is changed.'];
+    expect(said()).toEqual(then);
+    // What happens to them afterwards is no part of this comparison.
+    await edit('The name is changed.', 2, { name: 'Odile' });
+    await change('Cassia is removed.', (all) => all.filter((hero) => hero.id !== 1));
+    expect(said()).toEqual(then);
+  });
+
+  it('gives no cause of its own after another tab changed the party', async () => {
+    await played();
+    localStorage.setItem(STORAGE_KEY, KEPT.replaceAll('"level":5', '"level":10'));
+    fixture.editing.reread(fixture.plays.takenId());
+    await fixture.settle();
+    await level(0, 11);
+    expect(clean(find('.result-old'))).toContain('. You changed the party or the encounter. ');
+    await played();
+    expect(all('.since__changes li')).toHaveLength(0);
+    expect(clean(find('.since__otherwise'))).toBe(
+      'The fight before was played before you changed the party or the encounter.',
+    );
+  });
+
   it('offers a change of who is still there, and again after "Undo"', async () => {
     const [wren] = fixture.editing.heroes();
     await change('Wren is copied.', (all) => [...all, { ...wren, id: 7 }]);

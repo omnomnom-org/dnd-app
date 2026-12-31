@@ -13,6 +13,8 @@ export interface Asked {
 /** What was asked of the simulator, with the steps that "Undo" held then. */
 export interface AskedAt extends Asked {
   changes: readonly Change[];
+  /** Differs between two of them where the steps started anew in between. */
+  rereads: number;
 }
 
 /** What was changed between two fights, to say it: a list, or one sentence where there is none. */
@@ -24,10 +26,7 @@ export interface Between {
 export const called = (hero: Hero) => hero.name.trim() || 'A character';
 
 /** A change of one character, said with their name where its own words leave it out. */
-export function namedChange({ text, heroId }: Change, heroes: readonly Hero[]): string {
-  const name = heroes.find((hero) => hero.id === heroId)?.name.trim();
-  return name && !text.includes(name) ? `${name}: ${text}` : text;
-}
+export const namedChange = ({ text, whose }: Change) => (whose ? `${whose}: ${text}` : text);
 
 /** "Wren", "Wren and Odile", "Wren, Odile and Mira". */
 export const listed = (words: readonly string[]) =>
@@ -35,36 +34,33 @@ export const listed = (words: readonly string[]) =>
 
 /**
  * The newest of the changes after `then`, said; none where the steps no longer tell them,
- * because one that was made before it has been undone or dropped.
+ * because one that was made before it has been undone or dropped, or because another tab's
+ * party came in between: what that changed is in no step.
  */
 export function changedSince(
-  then: readonly Change[],
-  now: readonly Change[],
-  heroes: readonly Hero[],
+  then: AskedAt,
+  now: AskedAt,
   most: number,
+  rest = (more: number) => `and ${more} more`,
 ): string[] {
-  const mark = then.at(-1);
-  const from = mark ? now.indexOf(mark) + 1 : 0;
-  if (mark && !from) return [];
-  return (
-    now
-      .slice(from)
-      .slice(-most)
-      // A count of the party that was so then would read as the count now.
-      .map((change) => uncounted(namedChange(change, heroes)))
-  );
+  const mark = then.changes.at(-1);
+  const from = mark ? now.changes.indexOf(mark) + 1 : 0;
+  if (then.rereads !== now.rereads || (mark && !from)) return [];
+  const since = now.changes.slice(from);
+  // A count of the party that was so then would read as the count now.
+  const said = since.slice(-most).map((change) => uncounted(namedChange(change)));
+  // What is left out is counted: a list that just stops would read as all that was done.
+  return since.length > most ? [...said, rest(since.length - most)] : said;
 }
 
 /** What to say was changed since a fight, where its result is called old. */
 export function changesNote(then: AskedAt, now: AskedAt): string {
-  return (
-    changedSince(then.changes, now.changes, now.heroes, 3).join(' ') ||
-    `You changed ${changedWhat(then, now)}.`
-  );
+  const said = changedSince(then, now, 3, (more) => `And ${more} more.`);
+  return said.join(' ') || `You changed ${changedWhat(then, now)}.`;
 }
 
-export function betweenFights(then: AskedAt, now: AskedAt, heroes: readonly Hero[]): Between {
-  const changes = changedSince(then.changes, now.changes, heroes, 5);
+export function betweenFights(then: AskedAt, now: AskedAt): Between {
+  const changes = changedSince(then, now, 5);
   const what = changedWhat(then, now);
   const otherwise = what
     ? `The fight before was played before you changed ${what}.`
@@ -80,7 +76,7 @@ function changedWhat(then: Asked, now: Asked): string {
   const sameFight = JSON.stringify(fightOf(then.fight)) === JSON.stringify(fightOf(now.fight));
   const changed = samePlaces ? now.heroes.filter((hero, i) => !sameHero(hero, then.heroes[i])) : [];
   if (samePlaces && sameFight && !changed.length) return '';
-  return samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the fight';
+  return samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the encounter';
 }
 
 /** What to say of a result the form has moved on from; '' while it still stands. */

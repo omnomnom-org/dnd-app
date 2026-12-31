@@ -112,7 +112,7 @@ export class EncounterSimulator {
   // A sentence that names nobody is read with the name of whose change it was.
   private readonly lastChange = computed(() => {
     const last = this.editing.last();
-    return last ? namedChange(last, this.editing.heroes()) : '';
+    return last ? namedChange(last) : '';
   });
   /** The foot of the editor offers to undo what was done in the part it shows. */
   protected readonly lastHere = computed(() => {
