@@ -1,0 +1,88 @@
+<p class="hint">
+  A list you pick is the whole list;
+  {{
+    list().alwaysPrepared.length
+      ? 'only the spells that are always prepared come on top.'
+      : 'nothing is added to it.'
+  }}
+</p>
+@if (long()) {
+  <app-search-box label="Find a spell by name" [(value)]="query" />
+}
+<p class="visually-hidden" role="status">{{ found() }}</p>
+
+@for (section of sections(); track section.id) {
+  <fieldset [attr.data-section]="section.id">
+    <legend>{{ section.title }}</legend>
+    <p
+      class="count"
+      [class.count--over]="section.chosen > section.allowed"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <span class="visually-hidden">{{ section.title }}: </span>{{ countText(section) }}
+    </p>
+    @if (section.id === 'other') {
+      <p class="hint">These count among the prepared spells too.</p>
+    }
+
+    @for (group of section.groups; track group.level) {
+      <ng-container
+        *ngTemplateOutlet="levelGroup; context: { $implicit: group, section: section }"
+      />
+    }
+
+    @if (!section.groups.length && !section.behind) {
+      <p class="hint">The simulator names no spells here.</p>
+    }
+
+    @if (section.behind) {
+      <button
+        type="button"
+        class="btn btn--ghost behind"
+        [attr.aria-expanded]="isOpen(section.id)"
+        (click)="toggle(section.id)"
+      >
+        {{ isOpen(section.id) ? 'Hide' : 'Show' }} the {{ section.behind }}
+        {{ section.behind === 1 ? 'spell' : 'spells' }} the simulator does not play yet
+      </button>
+      @for (group of section.more; track group.level) {
+        <ng-container
+          *ngTemplateOutlet="levelGroup; context: { $implicit: group, section: section }"
+        />
+      }
+    }
+  </fieldset>
+}
+
+@if (!sections().length) {
+  <p class="hint">No spell of that name.</p>
+}
+
+<ng-template #levelGroup let-group let-section="section">
+  @if (section.id !== 'cantrips') {
+    <h4>{{ group.level ? 'Level ' + group.level : 'Cantrips' }}</h4>
+  }
+  <ul>
+    @for (row of group.rows; track row.slug) {
+      <li>
+        <label class="spell">
+          <input
+            #box
+            type="checkbox"
+            [value]="row.slug"
+            [checked]="row.checked"
+            [disabled]="row.fixed"
+            (change)="ticked.emit({ key: section.key, slug: row.slug, on: box.checked })"
+          />
+          <span>
+            <span>{{ row.name }}</span>
+            @if (row.note) {
+              <span class="note"><span class="visually-hidden">, </span>{{ row.note }}</span>
+            }
+          </span>
+        </label>
+      </li>
+    }
+  </ul>
+</ng-template>

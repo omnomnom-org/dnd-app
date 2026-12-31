@@ -158,7 +158,10 @@ describe('PartyBuilder', () => {
     request.flush(simulate(request.request.body as SimulateRequest));
     answer();
     answer();
-    expect(text().split(note.text)).toHaveLength(2);
+    // Joined to the page's own sentence, so without its capital.
+    const said = note.text.charAt(0).toLowerCase() + note.text.slice(1);
+    expect(text()).toContain(`Background and magic items are not played yet, and ${said}`);
+    expect(text().split(note.text.slice(1))).toHaveLength(2);
   });
 
   it('keeps a result it has when cancelled, and lets no late answer in', () => {
@@ -435,13 +438,13 @@ describe('PartyBuilder', () => {
 
   it.each([
     ['Ranger', 'The simulator does not play the ranger’s spell slots yet.', false],
-    ['Wizard', 'Spells above level 3 are not played yet', true],
+    ['Wizard', 'The standard list has no spell above level 3', true],
   ])('says what is missing for a %s', (className, sentence, onlyHigh) => {
     const level = () => page.querySelector<HTMLInputElement>('.party__level input')!;
     tap('Add a character');
     http.match((r) => r.method === 'GET');
     tap(className);
-    type(level(), onlyHigh ? '6' : '3');
+    type(level(), onlyHigh ? '7' : '3');
     tap('Play the fight');
     // Without the simulator's own word on it.
     for (let step = 0; step < 3; step++) {

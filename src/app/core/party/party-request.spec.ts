@@ -50,6 +50,13 @@ describe('buildRequest', () => {
     expect(Object.keys(buildRequest([hero], fight, step, enemies)).sort()).toEqual(keys);
   });
 
+  it('sends spell lists only for a character that picked some', () => {
+    const picks = { cantrips: ['fire-bolt'], prepared: [] };
+    const { party } = buildRequest([hero, { ...hero, id: 2, spells: picks }], byDifficulty, step);
+    expect(party[0]).not.toHaveProperty('spells');
+    expect(party[1].spells).toEqual([picks]);
+  });
+
   it('sends the challenge, or the picked monsters', () => {
     expect(buildRequest([hero], byDifficulty, step).challenge).toEqual({
       difficulty: 'moderate',

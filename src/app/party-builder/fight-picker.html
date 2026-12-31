@@ -105,7 +105,7 @@
   } @else if (search.error()) {
     <app-load-error
       heading="The monster list did not load"
-      message="The simulator did not answer. Your party and your picks stay."
+      [message]="failure()"
       (retry)="reload()"
     />
   } @else {

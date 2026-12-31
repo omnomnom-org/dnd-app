@@ -50,5 +50,6 @@ export function withClass(heroes: readonly Hero[], hero: Hero, classSlug: string
   const after = classOf(classSlug);
   const madeUp = NUMBERED.test(hero.name) && hero.name.replace(NUMBERED, '') === before;
   const name = madeUp ? nextName(heroes, after.name) : hero.name;
-  return { ...hero, classSlug: after.slug, role: after.roles[0], name };
+  // Spells picked for one class mean nothing to another.
+  return { ...hero, classSlug: after.slug, role: after.roles[0], name, spells: undefined };
 }

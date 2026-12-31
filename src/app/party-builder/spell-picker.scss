@@ -1,0 +1,66 @@
+@use './party-parts';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+p {
+  margin: 0;
+}
+// The box asks for 15rem across a row; in this column that would be its height.
+app-search-box {
+  flex: none;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+legend {
+  padding: 0 var(--space-1);
+  font-weight: 700;
+}
+.count {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.count--over {
+  color: var(--danger);
+}
+h4 {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding-block: var(--space-1);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.spell input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--primary);
+}
+.note {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.behind {
+  margin-top: var(--space-2);
+  text-align: left;
+}

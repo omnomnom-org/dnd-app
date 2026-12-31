@@ -9,6 +9,7 @@ import { partyRoute } from '../../party-builder/party-builder.route';
 import { mockPartyInterceptor } from './mock-party.interceptor';
 import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
+import { readSpellList } from './party-spells';
 import { CHALLENGE_RATINGS, Hero, SHAPES, Shape } from './party.model';
 
 describe('mockPartyInterceptor', () => {
@@ -33,6 +34,13 @@ describe('mockPartyInterceptor', () => {
       http.get<{ items: { name: string }[] }>('/api/party/monsters', { params: { q: 'wol' } }),
     );
     expect(list.items.map((m) => m.name)).toEqual(['Dire Wolf', 'Wolf']);
+  });
+
+  it('serves the spell list of a class, with the level that was asked', async () => {
+    const list = await firstValueFrom(
+      http.get('/api/party/spells', { params: { class: 'wizard', level: 3 } }),
+    );
+    expect(readSpellList(list)).toMatchObject({ classSlug: 'wizard', level: 3 });
   });
 
   it('passes other requests through to the network', () => {

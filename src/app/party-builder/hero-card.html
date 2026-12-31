@@ -50,6 +50,8 @@
       </select>
     </label>
 
+    <app-spell-choice [hero]="hero()" (changed)="changed.emit($event)" />
+
     <div class="hero__actions">
       <button type="button" class="btn" [disabled]="full()" (click)="copied.emit()">
         <app-icon name="copy" [size]="18" /> Copy

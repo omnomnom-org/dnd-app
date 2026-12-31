@@ -2,6 +2,8 @@
 // read defensively: unknown fields and codes are ignored, missing ones leave a
 // gap on the page and never break it.
 
+import { gradeNote } from './party-spells';
+
 export interface Note {
   code: string;
   text: string;
@@ -18,8 +20,25 @@ export interface MemberResult {
   /** What the simulator chose, grouped by where it came from. */
   filled: { from: string; items: string[] }[];
   notes: Note[];
-  /** What is not, or only partly, played for this character. */
+  /** What is not, or only partly, played for this character, spells apart. */
   notPlayed: string[];
+  /** The simulator's sentence on how fully the character is played; '' before it sends one. */
+  summary: string;
+  spells: SpellReport | null;
+}
+
+/** What the simulator says about the character's spells. */
+export interface SpellReport {
+  whole: string;
+  inPart: SpellNote[];
+  notPlayed: SpellNote[];
+}
+
+export interface SpellNote {
+  slug: string;
+  note: string;
+  /** Always prepared: nobody picked it. */
+  always: boolean;
 }
 
 export interface Opponent {
@@ -106,18 +125,54 @@ function filledOf(hero: Json): MemberResult['filled'] {
 }
 
 // The contract does not fix where `fidelity` stands, so both places are read.
-function notPlayedOf(member: Json, hero: Json): string[] {
-  const fidelity = obj(hero['fidelity'] ?? member['fidelity']);
-  return arr(fidelity['entries'])
-    .map(obj)
-    .filter((entry) => entry['grade'] !== 'full')
-    .map((entry) => [str(entry['name']), str(entry['text'])].filter(Boolean).join(': '))
+// Its `tier` is not read: the page gives no grade of its own.
+const fidelityOf = (member: Json, hero: Json) => obj(hero['fidelity'] ?? member['fidelity']);
+
+// With the simulator's summary above them, the entries are whole sentences.
+function notPlayedOf(entries: Json[], summed: boolean): string[] {
+  return entries
+    .filter((entry) => entry['of'] !== 'spell' && entry['grade'] !== 'full')
+    .map((entry) => {
+      const [name, text] = [str(entry['name']), str(entry['text'])];
+      return summed ? text || name : [name, text].filter(Boolean).join(': ');
+    })
     .filter(Boolean);
+}
+
+// The entry named `spells` speaks for all of them, the others are one spell each.
+function spellsOf(entries: Json[], hero: Json): SpellReport | null {
+  const spells = entries.filter((entry) => entry['of'] === 'spell');
+  if (!spells.length) return null;
+  const single = spells.filter((entry) => entry['name'] !== 'spells' && str(entry['name']));
+  // An entry's `from` does not say it; the character's spells in the answer do.
+  const always = new Set(arr(hero['spells']).flatMap((block) => arr(obj(block)['alwaysPrepared'])));
+  const noted = (list: Json[]) =>
+    list.map((entry) => ({
+      slug: str(entry['name']),
+      note: gradeNote(str(entry['grade']), str(entry['text'])),
+      always: always.has(entry['name']),
+    }));
+  return {
+    whole: str(spells.find((entry) => entry['name'] === 'spells')?.['text']),
+    inPart: noted(single.filter((entry) => entry['grade'] === 'partial')),
+    notPlayed: noted(
+      single.filter((entry) => entry['grade'] !== 'full' && entry['grade'] !== 'partial'),
+    ),
+  };
+}
+
+/** Notes may come without a capital or a full stop. */
+export function sentence(text: string): string {
+  const started = text.charAt(0).toUpperCase() + text.slice(1);
+  return !started || /[.!?]$/.test(started) ? started : `${started}.`;
 }
 
 function memberOf(value: unknown): MemberResult {
   const member = obj(value);
   const hero = obj(member['hero']);
+  const fidelity = fidelityOf(member, hero);
+  const entries = arr(fidelity['entries']).map(obj);
+  const summary = str(fidelity['text']);
   return {
     damage: num(member['avgDamageDealt']) ?? 0,
     healing: num(member['avgHealingDone']) ?? 0,
@@ -128,9 +183,11 @@ function memberOf(value: unknown): MemberResult {
     filled: filledOf(hero),
     notes: arr(hero['notes'])
       .map(obj)
-      .map((note) => ({ code: str(note['code']), text: str(note['text']) }))
+      .map((note) => ({ code: str(note['code']), text: sentence(str(note['text'])) }))
       .filter((note) => note.text),
-    notPlayed: notPlayedOf(member, hero),
+    notPlayed: notPlayedOf(entries, !!summary),
+    summary,
+    spells: spellsOf(entries, hero),
   };
 }
 

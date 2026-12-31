@@ -90,7 +90,40 @@
           @for (note of row.notes; track $index) {
             <p class="hint">{{ note.text }}</p>
           }
-          @if (row.member.notPlayed.length) {
+          @if (row.spells; as spells) {
+            @if (spells.whole) {
+              <p class="hint">{{ spells.whole }}</p>
+            }
+            @for (group of spells.groups; track $index) {
+              <details class="hint">
+                <summary>{{ group.title }}</summary>
+                @if (group.shared) {
+                  <p>{{ group.shared }}</p>
+                }
+                <ul>
+                  @for (spell of group.rows; track spell.slug) {
+                    <li>{{ spell.text }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          }
+          @if (row.member.summary) {
+            <p class="hint">{{ row.member.summary }}</p>
+            @if (row.member.notPlayed.length; as gaps) {
+              <details class="hint">
+                <summary>
+                  {{ gaps }} class {{ gaps === 1 ? 'feature' : 'features' }} not played, or only in
+                  part
+                </summary>
+                <ul>
+                  @for (line of row.member.notPlayed; track $index) {
+                    <li>{{ line }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          } @else if (row.member.notPlayed.length) {
             <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
           }
           @for (limit of row.limits; track $index) {
@@ -104,10 +137,7 @@
       <h3>Before you trust this number</h3>
       <ul>
         <li>The book’s experience budget does not know about magic items.</li>
-        <li>Feats, species, background and magic items are not played yet.</li>
-        @if (roleNote()) {
-          <li>{{ roleNote() }}</li>
-        }
+        <li>{{ missing() }}</li>
       </ul>
     </div>
   }

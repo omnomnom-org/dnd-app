@@ -7,6 +7,7 @@ import {
   Enemy,
   MonsterInfo,
   SimulateRequest,
+  SpellPicks,
 } from '../app/core/party/party.model';
 import { reachedPercent } from '../app/core/party/party-result';
 
@@ -182,6 +183,9 @@ export function simulate(request: SimulateRequest) {
           armorName,
           shield,
           from: { weaponName: 'role', armorName: 'standard', shield: 'standard' },
+          ...(member.spells && {
+            fidelity: { entries: spellEntries(slug, member.level, member.spells[0]) },
+          }),
           notes: [
             {
               field: 'role',
@@ -222,4 +226,428 @@ export function simulate(request: SimulateRequest) {
       },
     }),
   };
+}
+
+// ---- Spell lists ---------------------------------------------------------
+// Excerpts of real answers of /content/spells, one level for each class: the
+// standard lists and a few spells beside them. Asked for another level, the same
+// rows come back.
+
+/** slug, name, level, lists, for (c, p, m), grade (f, p, n, e), text unless usual. */
+type Row = [string, string, number, string, string, string, string?];
+
+interface Sample {
+  highestSlot: number;
+  allowed: Record<string, number>;
+  standard: Record<string, string[]>;
+  alwaysPrepared: string[];
+  rows: Row[];
+}
+
+const SPELL_LISTS: Record<string, Sample> = {
+  bard: {
+    highestSlot: 6,
+    allowed: { cantrips: 4, prepared: 16, magicalDiscoveries: 2, fromOtherLists: 4 },
+    standard: {
+      cantrips: ['starry-wisp', 'vicious-mockery'],
+      prepared: ['cure-wounds', 'healing-word', 'hold-person', 'hypnotic-pattern'],
+      magicalDiscoveries: ['bless', 'haste'],
+    },
+    alwaysPrepared: [],
+    rows: [
+      ['dancing-lights', 'Dancing Lights', 0, 'bard sorcerer wizard', 'cm', 'n'],
+      ['light', 'Light', 0, 'bard cleric sorcerer wizard', 'cm', 'n'],
+      ['starry-wisp', 'Starry Wisp', 0, 'bard druid', 'cm', 'f'],
+      ['vicious-mockery', 'Vicious Mockery', 0, 'bard', 'c', 'f'],
+      ['alarm', 'Alarm', 1, 'ranger wizard', 'pm', 'n'],
+      ['animal-friendship', 'Animal Friendship', 1, 'bard druid ranger', 'pm', 'n'],
+      ['bane', 'Bane', 1, 'bard cleric warlock', 'pm', 'n'],
+      ['bless', 'Bless', 1, 'cleric paladin', 'pm', 'p', 'Blesses three creatures from any slot.'],
+      ['burning-hands', 'Burning Hands', 1, 'sorcerer wizard', 'pm', 'f'],
+      ['cure-wounds', 'Cure Wounds', 1, 'bard cleric druid paladin ranger', 'pm', 'f'],
+      [
+        'healing-word',
+        'Healing Word',
+        1,
+        'bard cleric druid',
+        'pm',
+        'p',
+        'Heals no more from a higher slot.',
+      ],
+      ['mage-armor', 'Mage Armor', 1, 'sorcerer wizard', 'pm', 'f'],
+      [
+        'hold-person',
+        'Hold Person',
+        2,
+        'bard cleric druid sorcerer warlock wizard',
+        'pm',
+        'p',
+        'Holds one target from any slot.',
+      ],
+      ['bestow-curse', 'Bestow Curse', 3, 'bard cleric wizard', 'pm', 'n'],
+      ['clairvoyance', 'Clairvoyance', 3, 'bard cleric sorcerer wizard', 'pm', 'n'],
+      [
+        'haste',
+        'Haste',
+        3,
+        'sorcerer wizard',
+        'pm',
+        'p',
+        'Speed is not doubled, no Advantage on Dexterity saves.',
+      ],
+      [
+        'hypnotic-pattern',
+        'Hypnotic Pattern',
+        3,
+        'bard sorcerer warlock wizard',
+        'pm',
+        'p',
+        'Nobody shakes a sleeper awake; the cube is played as a circle.',
+      ],
+    ],
+  },
+  cleric: {
+    highestSlot: 3,
+    allowed: { cantrips: 4, prepared: 9, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: {
+      cantrips: ['sacred-flame'],
+      prepared: ['healing-word', 'guiding-bolt'],
+      magicalDiscoveries: [],
+    },
+    alwaysPrepared: ['bless', 'cure-wounds', 'aid', 'lesser-restoration'],
+    rows: [
+      ['guidance', 'Guidance', 0, 'cleric druid', 'c', 'n'],
+      ['light', 'Light', 0, 'bard cleric sorcerer wizard', 'c', 'n'],
+      ['sacred-flame', 'Sacred Flame', 0, 'cleric', 'c', 'f'],
+      ['bane', 'Bane', 1, 'bard cleric warlock', 'p', 'n'],
+      ['bless', 'Bless', 1, 'cleric paladin', 'p', 'p', 'Blesses three creatures from any slot.'],
+      ['command', 'Command', 1, 'bard cleric paladin', 'p', 'n'],
+      ['cure-wounds', 'Cure Wounds', 1, 'bard cleric druid paladin ranger', 'p', 'f'],
+      [
+        'guiding-bolt',
+        'Guiding Bolt',
+        1,
+        'cleric',
+        'p',
+        'p',
+        'Deals its damage, but the next attack gets no Advantage.',
+      ],
+      [
+        'healing-word',
+        'Healing Word',
+        1,
+        'bard cleric druid',
+        'p',
+        'p',
+        'Heals no more from a higher slot.',
+      ],
+      ['aid', 'Aid', 2, 'bard cleric druid paladin ranger', 'p', 'n'],
+      ['lesser-restoration', 'Lesser Restoration', 2, 'bard cleric druid paladin ranger', 'p', 'n'],
+      ['animate-dead', 'Animate Dead', 3, 'cleric wizard', 'p', 'n'],
+      ['beacon-of-hope', 'Beacon of Hope', 3, 'cleric', 'p', 'n'],
+    ],
+  },
+  druid: {
+    highestSlot: 2,
+    allowed: { cantrips: 2, prepared: 6, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: {
+      cantrips: ['produce-flame'],
+      prepared: ['cure-wounds', 'moonbeam'],
+      magicalDiscoveries: [],
+    },
+    alwaysPrepared: ['speak-with-animals'],
+    rows: [
+      ['druidcraft', 'Druidcraft', 0, 'druid', 'c', 'n'],
+      ['elementalism', 'Elementalism', 0, 'druid sorcerer wizard', 'c', 'n'],
+      ['produce-flame', 'Produce Flame', 0, 'druid', 'c', 'f'],
+      ['starry-wisp', 'Starry Wisp', 0, 'bard druid', 'c', 'f'],
+      ['animal-friendship', 'Animal Friendship', 1, 'bard druid ranger', 'p', 'n'],
+      ['charm-person', 'Charm Person', 1, 'bard druid sorcerer warlock wizard', 'p', 'n'],
+      ['cure-wounds', 'Cure Wounds', 1, 'bard cleric druid paladin ranger', 'p', 'f'],
+      [
+        'entangle',
+        'Entangle',
+        1,
+        'druid ranger',
+        'p',
+        'p',
+        'Holds whoever stands there, but does not slow; the square is played a little larger.',
+      ],
+      ['speak-with-animals', 'Speak with Animals', 1, 'bard druid ranger warlock', 'p', 'n'],
+      ['moonbeam', 'Moonbeam', 2, 'druid', 'p', 'p', 'Strikes once; the beam does not stay.'],
+    ],
+  },
+  paladin: {
+    highestSlot: 2,
+    allowed: { cantrips: 0, prepared: 6, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: { cantrips: [], prepared: ['bless', 'cure-wounds'], magicalDiscoveries: [] },
+    alwaysPrepared: ['divine-smite', 'protection-from-evil-and-good', 'shield-of-faith', 'aid'],
+    rows: [
+      ['bless', 'Bless', 1, 'cleric paladin', 'p', 'p', 'Blesses three creatures from any slot.'],
+      ['command', 'Command', 1, 'bard cleric paladin', 'p', 'n'],
+      ['cure-wounds', 'Cure Wounds', 1, 'bard cleric druid paladin ranger', 'p', 'f'],
+      ['detect-evil-and-good', 'Detect Evil and Good', 1, 'cleric paladin', 'p', 'n'],
+      ['divine-smite', 'Divine Smite', 1, 'paladin', 'p', 'f'],
+      [
+        'protection-from-evil-and-good',
+        'Protection from Evil and Good',
+        1,
+        'cleric druid paladin warlock wizard',
+        'p',
+        'n',
+      ],
+      ['shield-of-faith', 'Shield of Faith', 1, 'cleric paladin', 'p', 'n'],
+      ['aid', 'Aid', 2, 'bard cleric druid paladin ranger', 'p', 'n'],
+    ],
+  },
+  ranger: {
+    highestSlot: 2,
+    allowed: { cantrips: 0, prepared: 6, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: { cantrips: [], prepared: [], magicalDiscoveries: [] },
+    alwaysPrepared: ['hunters-mark'],
+    rows: [
+      ['alarm', 'Alarm', 1, 'ranger wizard', 'p', 'n'],
+      ['animal-friendship', 'Animal Friendship', 1, 'bard druid ranger', 'p', 'n'],
+      ['cure-wounds', 'Cure Wounds', 1, 'bard cleric druid paladin ranger', 'p', 'f'],
+      ['hunters-mark', "Hunter's Mark", 1, 'ranger', 'p', 'f'],
+    ],
+  },
+  sorcerer: {
+    highestSlot: 3,
+    allowed: { cantrips: 5, prepared: 9, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: {
+      cantrips: ['fire-bolt'],
+      prepared: ['burning-hands', 'scorching-ray', 'fireball', 'hold-person', 'shield'],
+      magicalDiscoveries: [],
+    },
+    alwaysPrepared: ['chromatic-orb', 'command', 'alter-self', 'dragons-breath'],
+    rows: [
+      ['acid-splash', 'Acid Splash', 0, 'sorcerer wizard', 'c', 'n'],
+      ['chill-touch', 'Chill Touch', 0, 'sorcerer warlock wizard', 'c', 'n'],
+      ['fire-bolt', 'Fire Bolt', 0, 'sorcerer wizard', 'c', 'f'],
+      [
+        'ray-of-frost',
+        'Ray of Frost',
+        0,
+        'sorcerer wizard',
+        'c',
+        'p',
+        'Deals its damage, but does not slow the target.',
+      ],
+      ['burning-hands', 'Burning Hands', 1, 'sorcerer wizard', 'p', 'f'],
+      ['charm-person', 'Charm Person', 1, 'bard druid sorcerer warlock wizard', 'p', 'n'],
+      ['chromatic-orb', 'Chromatic Orb', 1, 'sorcerer wizard', 'p', 'n'],
+      ['color-spray', 'Color Spray', 1, 'bard sorcerer wizard', 'p', 'n'],
+      ['command', 'Command', 1, 'bard cleric paladin', 'p', 'n'],
+      ['mage-armor', 'Mage Armor', 1, 'sorcerer wizard', 'p', 'f'],
+      ['shield', 'Shield', 1, 'sorcerer wizard', 'p', 'p', 'Cast only from a level 1 slot.'],
+      ['alter-self', 'Alter Self', 2, 'sorcerer wizard', 'p', 'n'],
+      ['dragons-breath', "Dragon's Breath", 2, 'sorcerer wizard', 'p', 'n'],
+      [
+        'hold-person',
+        'Hold Person',
+        2,
+        'bard cleric druid sorcerer warlock wizard',
+        'p',
+        'p',
+        'Holds one target from any slot.',
+      ],
+      ['scorching-ray', 'Scorching Ray', 2, 'sorcerer wizard', 'p', 'f'],
+      ['blink', 'Blink', 3, 'sorcerer wizard', 'p', 'n'],
+      ['clairvoyance', 'Clairvoyance', 3, 'bard cleric sorcerer wizard', 'p', 'n'],
+      ['fireball', 'Fireball', 3, 'sorcerer wizard', 'p', 'f'],
+      [
+        'haste',
+        'Haste',
+        3,
+        'sorcerer wizard',
+        'p',
+        'p',
+        'Speed is not doubled, no Advantage on Dexterity saves.',
+      ],
+    ],
+  },
+  warlock: {
+    highestSlot: 5,
+    allowed: { cantrips: 4, prepared: 11, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: {
+      cantrips: ['eldritch-blast'],
+      prepared: ['hold-person', 'mind-spike', 'hypnotic-pattern', 'hex'],
+      magicalDiscoveries: [],
+    },
+    alwaysPrepared: ['burning-hands', 'command', 'scorching-ray', 'suggestion'],
+    rows: [
+      ['chill-touch', 'Chill Touch', 0, 'sorcerer warlock wizard', 'c', 'n'],
+      ['eldritch-blast', 'Eldritch Blast', 0, 'warlock', 'c', 'f'],
+      ['mage-hand', 'Mage Hand', 0, 'bard sorcerer warlock wizard', 'c', 'n'],
+      ['bane', 'Bane', 1, 'bard cleric warlock', 'p', 'n'],
+      ['burning-hands', 'Burning Hands', 1, 'sorcerer wizard', 'p', 'f'],
+      ['charm-person', 'Charm Person', 1, 'bard druid sorcerer warlock wizard', 'p', 'n'],
+      ['command', 'Command', 1, 'bard cleric paladin', 'p', 'n'],
+      [
+        'hex',
+        'Hex',
+        1,
+        'warlock',
+        'p',
+        'p',
+        'Adds its damage, but gives no Disadvantage on ability checks.',
+      ],
+      [
+        'hold-person',
+        'Hold Person',
+        2,
+        'bard cleric druid sorcerer warlock wizard',
+        'p',
+        'p',
+        'Holds one target from any slot.',
+      ],
+      ['mind-spike', 'Mind Spike', 2, 'sorcerer warlock wizard', 'p', 'f'],
+      ['scorching-ray', 'Scorching Ray', 2, 'sorcerer wizard', 'p', 'f'],
+      ['suggestion', 'Suggestion', 2, 'bard sorcerer warlock wizard', 'p', 'n'],
+      ['counterspell', 'Counterspell', 3, 'sorcerer warlock wizard', 'p', 'n'],
+      [
+        'dispel-magic',
+        'Dispel Magic',
+        3,
+        'bard cleric druid paladin ranger sorcerer warlock wizard',
+        'p',
+        'n',
+      ],
+      [
+        'hypnotic-pattern',
+        'Hypnotic Pattern',
+        3,
+        'bard sorcerer warlock wizard',
+        'p',
+        'p',
+        'Nobody shakes a sleeper awake; the cube is played as a circle.',
+      ],
+    ],
+  },
+  wizard: {
+    highestSlot: 3,
+    allowed: { cantrips: 4, prepared: 9, magicalDiscoveries: 0, fromOtherLists: 0 },
+    standard: {
+      cantrips: ['fire-bolt', 'ray-of-frost'],
+      prepared: [
+        'burning-hands',
+        'scorching-ray',
+        'fireball',
+        'hold-person',
+        'hypnotic-pattern',
+        'shield',
+        'mage-armor',
+      ],
+      magicalDiscoveries: [],
+    },
+    alwaysPrepared: [],
+    rows: [
+      ['acid-splash', 'Acid Splash', 0, 'sorcerer wizard', 'c', 'n'],
+      ['chill-touch', 'Chill Touch', 0, 'sorcerer warlock wizard', 'c', 'n'],
+      ['fire-bolt', 'Fire Bolt', 0, 'sorcerer wizard', 'c', 'f'],
+      [
+        'ray-of-frost',
+        'Ray of Frost',
+        0,
+        'sorcerer wizard',
+        'c',
+        'p',
+        'Deals its damage, but does not slow the target.',
+      ],
+      ['alarm', 'Alarm', 1, 'ranger wizard', 'p', 'n'],
+      ['burning-hands', 'Burning Hands', 1, 'sorcerer wizard', 'p', 'f'],
+      ['charm-person', 'Charm Person', 1, 'bard druid sorcerer warlock wizard', 'p', 'n'],
+      ['mage-armor', 'Mage Armor', 1, 'sorcerer wizard', 'p', 'f'],
+      ['shield', 'Shield', 1, 'sorcerer wizard', 'p', 'p', 'Cast only from a level 1 slot.'],
+      [
+        'hold-person',
+        'Hold Person',
+        2,
+        'bard cleric druid sorcerer warlock wizard',
+        'p',
+        'p',
+        'Holds one target from any slot.',
+      ],
+      ['scorching-ray', 'Scorching Ray', 2, 'sorcerer wizard', 'p', 'f'],
+      ['animate-dead', 'Animate Dead', 3, 'cleric wizard', 'p', 'n'],
+      ['bestow-curse', 'Bestow Curse', 3, 'bard cleric wizard', 'p', 'n'],
+      ['fireball', 'Fireball', 3, 'sorcerer wizard', 'p', 'f'],
+      [
+        'haste',
+        'Haste',
+        3,
+        'sorcerer wizard',
+        'p',
+        'p',
+        'Speed is not doubled, no Advantage on Dexterity saves.',
+      ],
+      [
+        'hypnotic-pattern',
+        'Hypnotic Pattern',
+        3,
+        'bard sorcerer warlock wizard',
+        'p',
+        'p',
+        'Nobody shakes a sleeper awake; the cube is played as a circle.',
+      ],
+    ],
+  },
+};
+
+const FOR: Record<string, string> = {
+  c: 'cantrips',
+  p: 'prepared',
+  m: 'magicalDiscoveries',
+};
+const GRADES: Record<string, string> = {
+  f: 'full',
+  p: 'partial',
+  n: 'not-played',
+  e: 'no-effect',
+};
+const USUAL: Record<string, string> = {
+  f: 'Played by its rules.',
+  n: 'The simulator does not play this spell yet.',
+};
+
+export function spellList(classSlug: string, level: number) {
+  const sample = SPELL_LISTS[classSlug];
+  if (!sample) return null;
+  const { rows, ...list } = sample;
+  return {
+    class: classSlug,
+    level,
+    ...list,
+    spells: rows.map(([slug, name, spellLevel, lists, may, grade, text]) => ({
+      slug,
+      name,
+      level: spellLevel,
+      lists: lists.split(' '),
+      for: [...may].map((letter) => FOR[letter]),
+      grade: GRADES[grade],
+      text: text ?? USUAL[grade],
+    })),
+  };
+}
+
+// The fidelity entries for the spells of a member who picked some.
+function spellEntries(classSlug: string, level: number, picks: SpellPicks) {
+  const known = spellList(classSlug, level)?.spells ?? [];
+  const entries = Object.values(picks)
+    .flat()
+    .map((slug) => {
+      const spell = known.find((s) => s.slug === slug);
+      const grade = spell?.grade ?? 'not-played';
+      return { of: 'spell', name: slug, from: 'user', grade, text: spell?.text ?? USUAL['n'] };
+    });
+  const played = entries.filter((e) => e.grade === 'full' || e.grade === 'partial').length;
+  const whole = {
+    of: 'spell',
+    name: 'spells',
+    from: 'user',
+    grade: 'partial',
+    text: `${played} of these ${entries.length} are played.`,
+  };
+  return [whole, ...entries];
 }

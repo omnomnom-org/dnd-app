@@ -1,14 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   MemberResult,
+  SpellNote,
+  SpellReport,
   chanceOf,
   filledLine,
   memberLine,
   reachedPercent,
+  sentence,
 } from '../core/party/party-result';
+import { nameOfSlug } from '../core/party/party-spells';
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
 
@@ -19,7 +24,7 @@ export interface Played {
 }
 
 const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
-/** Classes whose spells above level 3 the simulator does not play yet. */
+/** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
 const count = (value: number) => value.toLocaleString('en-US');
 
@@ -31,6 +36,8 @@ const count = (value: number) => value.toLocaleString('en-US');
   styleUrl: './fight-result.scss',
 })
 export class FightResult {
+  private readonly lists = inject(SpellLists);
+
   readonly state = input<PlayState | null>(null);
   readonly played = input<Played | null>(null);
   readonly cancelled = output();
@@ -105,19 +112,48 @@ export class FightResult {
       gear: member.filled.map(filledLine).join(' '),
       member,
       notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
+      spells: member.spells && this.named(member.spells),
       limits: limitsOf(heroes[i], member),
     }));
   });
 
   protected readonly hasSheet = computed(() => this.members().some((row) => row.sheet));
 
-  /** Said once for the party, not on every character. */
-  protected readonly roleNote = computed(
-    () =>
-      this.result()
-        ?.members.flatMap((member) => member.notes)
-        .find((note) => note.code === 'role-incomplete')?.text ?? null,
-  );
+  private named({ whole, inPart, notPlayed }: SpellReport) {
+    const group = (spells: SpellNote[], what: string) => {
+      // One note for them all is said once.
+      const shared =
+        spells.length > 1 && spells.every((spell) => spell.note === spells[0].note)
+          ? spells[0].note
+          : '';
+      return {
+        title: `${spells.length} ${spells.length === 1 ? 'spell' : 'spells'} ${what}`,
+        shared: sentence(shared),
+        rows: spells.map((spell) => {
+          const name = this.lists.spell(spell.slug)?.name ?? nameOfSlug(spell.slug);
+          const mark = spell.always ? ' (always prepared)' : '';
+          const note = shared || !spell.note ? '' : `: ${spell.note}`;
+          return { slug: spell.slug, text: `${name}${mark}${note}` };
+        }),
+      };
+    };
+    return {
+      whole,
+      groups: [group(inPart, 'played only in part'), group(notPlayed, 'not played')].filter(
+        (g) => g.rows.length,
+      ),
+    };
+  }
+
+  /** Said once for the party, not on every character, in one sentence. */
+  protected readonly missing = computed(() => {
+    const note = this.result()
+      ?.members.flatMap((member) => member.notes)
+      .find((note) => note.code === 'role-incomplete')?.text;
+    return note
+      ? `Background and magic items are not played yet, and ${note.charAt(0).toLowerCase()}${note.slice(1)}`
+      : 'Feats, species, background and magic items are not played yet.';
+  });
 
   /** For screen readers: one short line when something changes. */
   protected readonly announcement = computed(() => {
@@ -144,15 +180,20 @@ function sheetLine({ maxHp, ac }: MemberResult): string {
   return parts.length ? `${parts.join(', ')}.` : '';
 }
 
-// What the page knows is missing. The simulator's own word on the ranger wins.
+// What the page knows is missing. The simulator's own word wins: its sentence on
+// the character, and what it says of the spells somebody picked.
 function limitsOf(hero: Hero | undefined, member: MemberResult): string[] {
-  if (!hero) return [];
-  if (hero.level > 5 && FULL_CASTERS.includes(hero.classSlug)) {
+  if (!hero || member.summary || (hero.spells && member.spells)) return [];
+  if (hero.level > 6 && !hero.spells && FULL_CASTERS.includes(hero.classSlug)) {
     return [
-      'Spells above level 3 are not played yet, so this character is weaker here than at your table.',
+      'The standard list has no spell above level 3, so this character is weaker here than at your table. You can pick stronger spells yourself.',
     ];
   }
-  const said = member.notPlayed.length || member.notes.some((note) => note.code === 'not-played');
+  const said =
+    member.notPlayed.length ||
+    member.spells?.inPart.length ||
+    member.spells?.notPlayed.length ||
+    member.notes.some((note) => note.code === 'not-played');
   return hero.classSlug === 'ranger' && !said
     ? ['The simulator does not play the ranger’s spell slots yet.']
     : [];
