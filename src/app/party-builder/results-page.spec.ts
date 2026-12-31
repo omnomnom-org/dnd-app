@@ -222,6 +222,20 @@ describe('the results page', () => {
     expect(clean(find('.since__sum'))).toMatch(/^The same: /);
   });
 
+  it('gives no cause of its own after another tab changed the party', async () => {
+    await played();
+    localStorage.setItem(STORAGE_KEY, KEPT.replaceAll('"level":5', '"level":10'));
+    fixture.editing.reread(fixture.plays.takenId());
+    await fixture.settle();
+    await level(0, 11);
+    expect(clean(find('.result-old'))).toContain('. You changed the party or the fight. ');
+    await played();
+    expect(all('.since__changes li')).toHaveLength(0);
+    expect(clean(find('.since__otherwise'))).toBe(
+      'The fight before was played before you changed the party or the fight.',
+    );
+  });
+
   it('offers a change of who is still there, and again after "Undo"', async () => {
     const [wren] = fixture.editing.heroes();
     await change('Wren is copied.', (all) => [...all, { ...wren, id: 7 }]);

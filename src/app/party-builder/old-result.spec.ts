@@ -116,25 +116,26 @@ describe('namedChange', () => {
 
 describe('what was changed between two fights', () => {
   const steps = ['one', 'two', 'three', 'four', 'five', 'six', 'seven'].map((text) => ({ text }));
-  const asked = (changes: readonly { text: string }[], party = [wren, odile]) => ({
+  const asked = (changes: readonly { text: string }[], party = [wren, odile], rereads = 0) => ({
     heroes: party,
     fight: fight(),
     changes,
+    rereads,
   });
+  const since = (then: readonly { text: string }[], now: readonly { text: string }[]) =>
+    changedSince(asked(then), asked(now), [], 5);
 
   it('says the steps made after the fight before, the newest five at most', () => {
-    expect(changedSince(steps.slice(0, 2), steps.slice(0, 4), [], 5)).toEqual(['three', 'four']);
-    expect(changedSince([], steps, [], 5)).toEqual(['three', 'four', 'five', 'six', 'seven']);
+    expect(since(steps.slice(0, 2), steps.slice(0, 4))).toEqual(['three', 'four']);
+    expect(since([], steps)).toEqual(['three', 'four', 'five', 'six', 'seven']);
   });
 
   it('leaves out the count of the party, which may not be so any more', () => {
-    expect(changedSince([], [{ text: 'Wren is added. 3 of 6.' }], [], 5)).toEqual([
-      'Wren is added.',
-    ]);
+    expect(since([], [{ text: 'Wren is added. 3 of 6.' }])).toEqual(['Wren is added.']);
   });
 
   it('says none of them once a step from then has been undone', () => {
-    expect(changedSince(steps.slice(0, 3), [...steps.slice(0, 2), steps[4]], [], 5)).toEqual([]);
+    expect(since(steps.slice(0, 3), [...steps.slice(0, 2), steps[4]])).toEqual([]);
   });
 
   it('says of an old result the last three steps, one after another', () => {
@@ -145,6 +146,17 @@ describe('what was changed between two fights', () => {
   it('says of an old result whom the form changed, where the steps do not tell it', () => {
     const up = { ...wren, level: 6 };
     expect(changesNote(asked(steps.slice(0, 3)), asked([], [up, odile]))).toBe('You changed Wren.');
+  });
+
+  it('says none of them once the party has been read in from another tab', () => {
+    const up = { ...wren, level: 6 };
+    // Without a step from before, all that stands now would pass for what was changed.
+    const after = asked(steps.slice(0, 1), [up, odile], 1);
+    expect(changesNote(asked([]), after)).toBe('You changed Wren.');
+    expect(betweenFights(asked([]), after, [up, odile])).toEqual({
+      changes: [],
+      otherwise: 'The fight before was played before you changed Wren.',
+    });
   });
 
   it('falls back on the sentence of whom the form changed, without steps', () => {

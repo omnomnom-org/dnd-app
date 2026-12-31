@@ -13,6 +13,8 @@ export interface Asked {
 /** What was asked of the simulator, with the steps that "Undo" held then. */
 export interface AskedAt extends Asked {
   changes: readonly Change[];
+  /** Differs between two of them where the steps started anew in between. */
+  rereads: number;
 }
 
 /** What was changed between two fights, to say it: a list, or one sentence where there is none. */
@@ -35,19 +37,20 @@ export const listed = (words: readonly string[]) =>
 
 /**
  * The newest of the changes after `then`, said; none where the steps no longer tell them,
- * because one that was made before it has been undone or dropped.
+ * because one that was made before it has been undone or dropped, or because another tab's
+ * party came in between: what that changed is in no step.
  */
 export function changedSince(
-  then: readonly Change[],
-  now: readonly Change[],
+  then: AskedAt,
+  now: AskedAt,
   heroes: readonly Hero[],
   most: number,
 ): string[] {
-  const mark = then.at(-1);
-  const from = mark ? now.indexOf(mark) + 1 : 0;
-  if (mark && !from) return [];
+  const mark = then.changes.at(-1);
+  const from = mark ? now.changes.indexOf(mark) + 1 : 0;
+  if (then.rereads !== now.rereads || (mark && !from)) return [];
   return (
-    now
+    now.changes
       .slice(from)
       .slice(-most)
       // A count of the party that was so then would read as the count now.
@@ -58,13 +61,12 @@ export function changedSince(
 /** What to say was changed since a fight, where its result is called old. */
 export function changesNote(then: AskedAt, now: AskedAt): string {
   return (
-    changedSince(then.changes, now.changes, now.heroes, 3).join(' ') ||
-    `You changed ${changedWhat(then, now)}.`
+    changedSince(then, now, now.heroes, 3).join(' ') || `You changed ${changedWhat(then, now)}.`
   );
 }
 
 export function betweenFights(then: AskedAt, now: AskedAt, heroes: readonly Hero[]): Between {
-  const changes = changedSince(then.changes, now.changes, heroes, 5);
+  const changes = changedSince(then, now, heroes, 5);
   const what = changedWhat(then, now);
   const otherwise = what
     ? `The fight before was played before you changed ${what}.`
