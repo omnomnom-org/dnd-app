@@ -1,6 +1,7 @@
 // The story of the fight, as the simulator counts it when asked with `story`:
 // reading it, and putting the stories of two steps together. It is read whole or
-// not at all: a count that is missing would make a sentence on the page false.
+// not at all: a count that is missing, or that does not agree with the others,
+// would make a sentence on the page false.
 
 import { arr, obj } from './read-json';
 
@@ -24,6 +25,8 @@ const NODE_FIELDS = [
   'broughtDown',
   'fallen',
 ] as const;
+/** The kinds a turn can be: every turn that came is one of them. */
+const KINDS = ['attacked', 'helpedOnly', 'other', 'lost', 'down', 'dead'] as const;
 const ENDINGS = ['won', 'lost', 'undecided'] as const;
 
 /** A hero's counts over all fights, or those of all monsters of one kind together. */
@@ -42,14 +45,16 @@ export interface Story {
 }
 
 const count = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 const isObject = (value: unknown) => typeof value === 'object' && value !== null;
 
-function nodeOf(value: unknown): StoryNode | null {
+function nodeOf(value: unknown, runs: number): StoryNode | null {
   const raw = obj(value);
   if (!NODE_FIELDS.every((field) => count(raw[field]))) return null;
-  return Object.fromEntries(NODE_FIELDS.map((field) => [field, raw[field]])) as StoryNode;
+  const node = Object.fromEntries(NODE_FIELDS.map((field) => [field, raw[field]])) as StoryNode;
+  const kinds = KINDS.reduce((total, kind) => total + node[kind], 0);
+  return kinds === node.came && node.wentDownFights <= runs ? node : null;
 }
 
 function byRound(value: unknown): ByRound | null {
@@ -58,18 +63,22 @@ function byRound(value: unknown): ByRound | null {
   return Object.fromEntries(entries) as ByRound;
 }
 
-/** `null` where the answer has no story, or one that does not add up to its `runs` fights. */
-export function readStory(value: unknown, runs: number): Story | null {
+/** `null` where the answer has no story, or one at odds with its `runs` fights and `wins`. */
+export function readStory(value: unknown, runs: number, wins: number): Story | null {
   const raw = obj(value);
   const ladder = arr(raw['ladder']);
   const rounds = obj(raw['rounds']);
   const [sum, min, max] = [rounds['sum'], rounds['min'], rounds['max']];
   const ended = ENDINGS.map((ending) => byRound(obj(raw['endedIn'])[ending]));
-  const nodes = Object.entries(obj(raw['nodes'])).map(([id, node]) => [id, nodeOf(node)] as const);
+  const nodes = Object.entries(obj(raw['nodes'])).map(
+    ([id, node]) => [id, nodeOf(node, runs)] as const,
+  );
   const whole =
     ladder.length === LADDER_STEPS &&
     ladder.every(count) &&
     ladder.reduce((total, fights) => total + fights, 0) === runs &&
+    // The first three rows are the fights the party won.
+    ladder.slice(0, 3).reduce((total, fights) => total + fights, 0) === wins &&
     count(sum) &&
     count(min) &&
     count(max) &&
@@ -94,15 +103,22 @@ function addNode(a: StoryNode, b: StoryNode): StoryNode {
   return Object.fromEntries(NODE_FIELDS.map((field) => [field, a[field] + b[field]])) as StoryNode;
 }
 
-function addNodes(a: Story['nodes'], b: Story['nodes']): Story['nodes'] {
-  const sum = { ...a };
-  for (const [id, node] of Object.entries(b)) sum[id] = sum[id] ? addNode(sum[id], node) : node;
-  return sum;
+// A node that only one step counted would be divided by the fights of both.
+function sameIds(a: Story['nodes'], b: Story['nodes']): boolean {
+  const ids = Object.keys(a);
+  return ids.length === Object.keys(b).length && ids.every((id) => id in b);
 }
 
-/** The story of both steps' fights; `null` when one of the two came without its own. */
+function addNodes(a: Story['nodes'], b: Story['nodes']): Story['nodes'] {
+  return Object.fromEntries(Object.entries(a).map(([id, node]) => [id, addNode(node, b[id])]));
+}
+
+/**
+ * The story of both steps' fights; `null` when one of the two came without its
+ * own, or the two do not count the same heroes and monsters.
+ */
 export function mergeStories(a: Story | null, b: Story | null): Story | null {
-  if (!a || !b) return null;
+  if (!a || !b || !sameIds(a.nodes, b.nodes)) return null;
   return {
     ladder: a.ladder.map((fights, i) => fights + b.ladder[i]),
     rounds: {

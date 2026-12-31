@@ -4,7 +4,7 @@ import { mergeResults } from './party-steps';
 import { Story, mergeStories, readStory } from './party-story';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from './party-story.fixture';
 
-const read = (raw: unknown, runs = 50) => readStory(raw, runs);
+const read = (raw: unknown, runs = 50, wins = 30) => readStory(raw, runs, wins);
 /** A copy of the first step's story, changed. */
 const changed = (change: (story: typeof CLOSE_50) => void) => {
   const story = structuredClone(CLOSE_50);
@@ -12,8 +12,8 @@ const changed = (change: (story: typeof CLOSE_50) => void) => {
   return read(story);
 };
 
-const answer = (runs: number, story?: unknown) =>
-  readAnswer({ runs, winRate: { point: 0.6 }, members: [{ side: 'party' }], story })!;
+const answer = (runs: number, story?: unknown, wins = 30) =>
+  readAnswer({ runs, winRate: { point: wins / runs }, members: [{ side: 'party' }], story })!;
 
 describe('readStory', () => {
   it('reads the story of a real answer', () => {
@@ -33,16 +33,34 @@ describe('readStory', () => {
     expect(answer(50, CLOSE_50).story).toEqual(CLOSE_50);
   });
 
+  it('takes a hero who went down in every fight', () => {
+    expect(changed((s) => (s.nodes['hero'].wentDownFights = 50))).not.toBeNull();
+  });
+
+  // Each case breaks one thing only: the sums and the wins around it stay right.
   it.each([
-    ['a ladder that does not add up to the fights', (s) => (s.ladder[0] += 1)],
+    ['a ladder that does not add up to the fights', (s) => (s.ladder[4] += 1)],
+    [
+      'a ladder whose won rows are not the wins',
+      (s) => (s.ladder = [s.ladder[0], s.ladder[1], s.ladder[2] - 1, 0, s.ladder[4] + 1, 0]),
+    ],
+    ['the wins of an answer that are not the ladder’s', (s) => (s.ladder = [29, 0, 0, 0, 21, 0])],
+    [
+      'fights that are not whole',
+      (s) => (s.ladder = [s.ladder[0] + 0.5, s.ladder[1] - 0.5, 5, 0, 20, 0]),
+    ],
+    ['a sum of rounds that is not whole', (s) => (s.rounds.sum += 0.5)],
+    ['a count of a node that is not whole', (s) => (s.nodes['hero']['helped'] += 0.5)],
+    ['turns that are not the sum of their kinds', (s) => (s.nodes['wyvern']['came'] += 1)],
+    ['a hero down in more fights than were fought', (s) => (s.nodes['hero']['wentDownFights'] = 51)],
     ['a ladder of five steps', (s) => (s.ladder = [30, 0, 0, 0, 20])],
     ['a count that is not a number', (s) => (s.ladder[3] = '0' as unknown as number)],
-    ['a negative count', (s) => (s.nodes['wyvern']['dead'] = -1)],
+    ['a negative count', (s) => (s.nodes['wyvern']['helped'] = -1)],
     [
       'a negative rung that still adds up',
-      (s) => (s.ladder = [s.ladder[0] + 1, s.ladder[1], s.ladder[2], -1, s.ladder[4], 0]),
+      (s) => (s.ladder = [s.ladder[0], s.ladder[1], s.ladder[2], -1, s.ladder[4] + 1, 0]),
     ],
-    ['a missing count of a node', (s) => delete s.nodes['hero']['came']],
+    ['a missing count of a node', (s) => delete s.nodes['hero']['helped']],
     ['no rounds', (s) => delete (s.rounds as Partial<Story['rounds']>).sum],
     ['no shortest fight', (s) => delete (s.rounds as Partial<Story['rounds']>).min],
     ['no longest fight', (s) => delete (s.rounds as Partial<Story['rounds']>).max],
@@ -54,7 +72,9 @@ describe('readStory', () => {
 });
 
 describe('mergeStories', () => {
-  const [first, second, third] = [read(CLOSE_50)!, read(CLOSE_150, 150)!, read(CLOSE_300, 300)!];
+  const first = read(CLOSE_50)!;
+  const second = read(CLOSE_150, 150, 79)!;
+  const third = read(CLOSE_300, 300, 164)!;
   const whole = mergeStories(mergeStories(first, second), third)!;
 
   it('adds field by field', () => {
@@ -94,13 +114,25 @@ describe('mergeStories', () => {
     expect(mergeStories(third, mergeStories(second, first))).toEqual(whole);
   });
 
-  it('keeps a node that only one of the two has', () => {
-    const lone = structuredClone(second);
-    lone.nodes = { ogre: second.nodes['wyvern'] };
-    const merged = mergeStories(first, lone)!;
-    expect(merged.nodes['ogre']).toEqual(second.nodes['wyvern']);
-    expect(merged.nodes['hero']).toEqual(first.nodes['hero']);
-  });
+  it.each([
+    ['one more', (nodes) => (nodes['ogre'] = nodes['wyvern'])],
+    ['one fewer', (nodes) => delete nodes['wyvern']],
+    [
+      'another in the place of one',
+      (nodes) => {
+        nodes['ogre'] = nodes['wyvern'];
+        delete nodes['wyvern'];
+      },
+    ],
+  ] as [string, (nodes: Story['nodes']) => unknown][])(
+    'is none when one of the two counts %s',
+    (_, change) => {
+      const other = structuredClone(second);
+      change(other.nodes);
+      expect(mergeStories(first, other)).toBeNull();
+      expect(mergeStories(other, first)).toBeNull();
+    },
+  );
 
   it('is none when one of the two came without', () => {
     expect(mergeStories(first, null)).toBeNull();
@@ -113,9 +145,9 @@ describe('mergeStories', () => {
   });
 
   it('goes with the results of the steps', () => {
-    const merged = mergeResults(answer(50, CLOSE_50), answer(150, CLOSE_150));
+    const merged = mergeResults(answer(50, CLOSE_50), answer(150, CLOSE_150, 79));
     expect(merged.story).toEqual(mergeStories(first, second));
     expect(mergeResults(answer(50, CLOSE_50), answer(150)).story).toBeNull();
-    expect(mergeResults(answer(50), answer(150, CLOSE_150)).story).toBeNull();
+    expect(mergeResults(answer(50), answer(150, CLOSE_150, 79)).story).toBeNull();
   });
 });

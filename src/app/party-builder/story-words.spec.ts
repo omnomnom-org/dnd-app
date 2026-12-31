@@ -16,10 +16,10 @@ import {
 } from './story-words';
 
 /** The 500 fights of a real play: four heroes against a Young Black Dragon and a Wyvern. */
-const close = [CLOSE_150, CLOSE_300].reduce<Story>(
-  (sum, step, i) => mergeStories(sum, readStory(step, [150, 300][i]))!,
-  readStory(CLOSE_50, 50)!,
-);
+const close = mergeStories(
+  mergeStories(readStory(CLOSE_50, 50, 30), readStory(CLOSE_150, 150, 79)),
+  readStory(CLOSE_300, 300, 164),
+)!;
 const foes = [
   { slug: 'young-black-dragon', name: 'Young Black Dragon', count: 1 },
   { slug: 'wyvern', name: 'Wyvern', count: 1 },

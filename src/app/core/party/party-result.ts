@@ -335,12 +335,13 @@ export function readAnswer(body: unknown): PartyResult | null {
   const point = num(obj(answer['winRate'])['point']);
   const members = arr(answer['members']).filter((member) => obj(member)['side'] !== 'enemy');
   if (runs === null || runs <= 0 || point === null || members.length === 0) return null;
+  const wins = Math.round(point * runs);
   return {
     runs,
-    wins: Math.round(point * runs),
+    wins,
     members: members.map(memberOf),
     fight: fightOf(answer),
-    story: readStory(answer['story'], runs),
+    story: readStory(answer['story'], runs, wins),
   };
 }
 
