@@ -51,6 +51,15 @@ describe('FightSince', () => {
     expect(sum()).toBe(`1 point better: 50% then, 51% now. ${overlap}`);
   });
 
+  // Of 500 fights, 250 won are 46 to 54 per cent and 292 won are 54 to 63.
+  it.each([
+    ['upwards', 292, 250],
+    ['downwards', 250, 292],
+  ])('takes two ranges that only touch for overlapping, %s', (_, now, before) => {
+    show(result(now), result(before));
+    expect(sum()).toContain(overlap);
+  });
+
   it('says that it went the same, with nothing to put down to chance', () => {
     show(result(250), result(250));
     expect(sum()).toBe('The same: 50% then, 50% now.');
