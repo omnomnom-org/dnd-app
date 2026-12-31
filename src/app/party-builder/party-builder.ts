@@ -55,6 +55,7 @@ import {
   droppedWeapon,
   partAt,
   partsOf,
+  injectKnow,
 } from './hero-parts';
 import { Asked, called, oldSentence, readyText } from './old-result';
 import { PartyBar } from './party-bar';
@@ -63,6 +64,8 @@ import { ChangeAt, PartyEditing } from './party-editing';
 const NOTHING: FieldError[] = [];
 const NO_REASONS: PartReason[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
+const FEATS_FORGOTTEN =
+  'The feats picked at class levels were for another class and are forgotten.';
 
 /** A reason on the page; `at` says whose it is and where it can be set right. */
 interface Reason extends FieldError {
@@ -104,6 +107,7 @@ interface Fought {
 export class PartyBuilder {
   private readonly service = inject(PartyService);
   private readonly spells = inject(SpellLists);
+  private readonly know = injectKnow();
   private readonly injector = inject(Injector);
   protected readonly editing = inject(PartyEditing);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -378,7 +382,7 @@ export class PartyBuilder {
     const current = this.edited()!;
     const next = withChange(current, change);
     const part = this.parts.find((p) => p.id === this.editAt()!.part)!;
-    const text = part.said(current, next, this.spells);
+    const text = part.said(current, next, this.know);
     // A name is said when its field is left, not for every letter.
     this.replace(next, text, part.typing?.(current, next), change.name === undefined);
   }
@@ -392,7 +396,11 @@ export class PartyBuilder {
     const current = this.edited()!;
     const next = withChange(current, withClass(this.heroes(), current, classSlug));
     const now = classOf(next.classSlug).name.toLowerCase();
-    const lost = [current.spells ? SPELLS_FORGOTTEN : '', droppedWeapon(current, next)];
+    const lost = [
+      current.spells ? SPELLS_FORGOTTEN : '',
+      current.feats?.some((pick) => pick.from === 'class') ? FEATS_FORGOTTEN : '',
+      droppedWeapon(current, next),
+    ];
     this.replace(next, [`${called(next)} is now a ${now}.`, ...lost].filter(Boolean).join(' '));
   }
 
@@ -485,7 +493,7 @@ export class PartyBuilder {
   private blocking(hero: Hero): Reason[] {
     return partsOf(this.parts, hero).flatMap((part) =>
       part
-        .issues(hero, this.spells)
+        .issues(hero, this.know)
         .filter((issue) => issue.blocks)
         .map((issue) => ({
           field: 'party',

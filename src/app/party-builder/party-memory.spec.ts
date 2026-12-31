@@ -124,6 +124,24 @@ describe('undo and memory of the Party Builder', () => {
     expect(storedNames()).toEqual(['Rogue 1']);
   });
 
+  it('says that another class forgot the feats of the class levels, and undoes it', () => {
+    const feats = [{ feat: 'grappler', from: 'class', level: 4, choices: { raise: ['str'] } }];
+    const heroes = [{ name: 'Wren', classSlug: 'fighter', role: 'tank', level: 5, feats }];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
+    open();
+    const select = basics(0).querySelector<HTMLSelectElement>('.hero-class')!;
+    select.value = 'monk';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(status()).toBe(
+      'Wren is now a monk. The feats picked at class levels were for another class and are forgotten.',
+    );
+    expect(fixture.componentInstance['heroes']()[0].feats).toBeUndefined();
+    undo();
+    expect(fixture.componentInstance['heroes']()[0].feats).toEqual(feats);
+  });
+
   it.each([
     [1, '1 saved character could not be read and is left out.'],
     [2, '2 saved characters could not be read and are left out.'],

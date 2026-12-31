@@ -1,0 +1,155 @@
+@use './party-parts';
+
+:host {
+  display: block;
+}
+.feats {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+p {
+  margin: 0;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+legend {
+  padding: 0 var(--space-1);
+  font-weight: 700;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding-block: var(--space-1);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.option input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--primary);
+}
+.note {
+  display: block;
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+// One of several is a box to press, like a role or a way to the scores.
+fieldset .option {
+  @include party-parts.choice;
+}
+.option + .option {
+  margin-top: var(--space-2);
+}
+.shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.shares label {
+  display: flex;
+  flex: 1 1 9rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.shares .field {
+  min-height: 2.75rem;
+}
+.given {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+h3 {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.faults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.other__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.other__remove,
+.add {
+  min-height: 2.75rem;
+}
+.add {
+  align-self: flex-start;
+  padding-inline: 0;
+  text-align: left;
+}
+.other__remove,
+.add,
+.level__act {
+  @include party-parts.as-link;
+}
+.levels,
+.others {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.level__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.level__title,
+.level__value {
+  grid-column: 1;
+}
+.level__title {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.level__act {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+}

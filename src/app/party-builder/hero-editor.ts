@@ -17,11 +17,11 @@ import { NavigationStart, Router, Scroll } from '@angular/router';
 import { first } from 'rxjs';
 import { FieldError } from '../core/party/party-errors';
 import { Hero, classOf } from '../core/party/party.model';
-import { SpellLists } from '../core/party/spell-lists';
 import { Icon } from '../shared/icon/icon';
+import { FeatChoice } from './feat-choice';
 import { focusAfterRender } from './focus-after-render';
 import { HeroBasics } from './hero-basics';
-import { HERO_PARTS, HeroPart, PartId, partsOf } from './hero-parts';
+import { HERO_PARTS, HeroPart, PartId, injectKnow, partsOf } from './hero-parts';
 import { ScoreChoice } from './score-choice';
 import { SpellChoice } from './spell-choice';
 import { WeaponChoice } from './weapon-choice';
@@ -34,7 +34,7 @@ import { WeaponChoice } from './weapon-choice';
 @Component({
   selector: 'app-hero-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
+  imports: [Icon, FeatChoice, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
   // For the tap beside the sheet. The keyboard's way out is Escape, the dialog's (cancel).
@@ -42,7 +42,7 @@ import { WeaponChoice } from './weapon-choice';
 })
 export class HeroEditor {
   private readonly parts = inject(HERO_PARTS);
-  private readonly lists = inject(SpellLists);
+  private readonly know = injectKnow();
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -91,7 +91,7 @@ export class HeroEditor {
     const hero = this.hero();
     const back = this.current()?.back;
     if (!hero || !back) return null;
-    return { ...back, yours: this.current()!.line(hero, this.lists).yours };
+    return { ...back, yours: this.current()!.line(hero, this.know).yours };
   });
 
   constructor() {

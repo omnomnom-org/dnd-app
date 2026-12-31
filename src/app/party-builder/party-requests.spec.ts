@@ -121,6 +121,26 @@ describe('the request the Party Builder sends', () => {
     );
   });
 
+  it('names background and feats after everything else, as they were picked', () => {
+    const fighter = hero(1, 'fighter', {
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [
+        { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+        {
+          feat: 'ability-score-improvement',
+          from: 'class',
+          level: 4,
+          choices: { raise: ['str', 'con'] },
+        },
+        { feat: 'magic-initiate', from: 'other', choices: { list: 'cleric' } },
+      ],
+    });
+
+    expect(send([fighter])).toBe(
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+    );
+  });
+
   it('has no word of a Mystic Arcanum for a warlock who names none', () => {
     const prepared = ['hex', 'mind-spike'];
     const heroes = [

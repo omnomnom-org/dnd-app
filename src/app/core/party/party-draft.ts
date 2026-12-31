@@ -1,13 +1,18 @@
 import {
   ABILITIES,
+  BackgroundPick,
   CHALLENGE_RATINGS,
   CLASSES,
   DEFAULT_FIGHT,
   DEFAULT_LEVEL,
   DIFFICULTIES,
+  FEAT_SOURCES,
+  FeatChoices,
+  FeatPick,
   FightSettings,
   HandOrder,
   Hero,
+  MAGIC_LISTS,
   MAX_LEVEL,
   MAX_MONSTERS,
   MAX_PARTY,
@@ -23,6 +28,7 @@ import {
   ScoreChoice,
   SpellPicks,
 } from './party.model';
+import { MAX_FEATS, abilityKeys, sentFeats } from './party-feats';
 import { choiceOf, sentScores } from './party-scores';
 import { arr, obj, str } from './read-json';
 
@@ -90,6 +96,12 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
   const spells = readSpells(raw['spells']);
   const scores = readScores(raw['scores']);
   const weapon = found.weapons?.find((w) => w === raw['weapon']);
+  const background = readBackground(raw['background']);
+  const feats = arr(raw['feats'])
+    .flatMap((pick) => readFeat(pick) ?? [])
+    // More than a character can have is said on the card, never dropped. This bound is
+    // above all the page itself lets anybody pick.
+    .slice(0, 2 * MAX_FEATS);
   return {
     name: str(raw['name']).slice(0, NAME_MAX),
     classSlug: found.slug,
@@ -98,7 +110,47 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
     ...(spells && { spells }),
     ...(scores && { scores }),
     ...(weapon && { weapon }),
+    ...(background && { background }),
+    ...(feats.length && { feats }),
   };
+}
+
+/** A stored slug, or '' where there is none. */
+const slugOf = (value: unknown): string => str(value).slice(0, MAX_TEXT);
+
+function readBackground(value: unknown): BackgroundPick | undefined {
+  const raw = obj(value);
+  const slug = slugOf(raw['slug']);
+  if (!slug) return undefined;
+  const raise = abilityKeys(raw['raise']).slice(0, 3);
+  return { slug, ...(raise.length && { raise }) };
+}
+
+function readFeat(value: unknown): FeatPick | null {
+  const raw = obj(value);
+  const feat = slugOf(raw['feat']);
+  const from = FEAT_SOURCES.find((source) => source === raw['from']);
+  const level = from === 'class' ? raw['level'] : undefined;
+  if (!feat || !from || (from === 'class' && !whole(level, MIN_LEVEL, MAX_LEVEL))) return null;
+  const choices = readChoices(raw['choices']);
+  return {
+    feat,
+    from,
+    ...(from === 'class' && { level: level as number }),
+    ...(choices && { choices }),
+  };
+}
+
+function readChoices(value: unknown): FeatChoices | undefined {
+  const raw = obj(value);
+  const raise = abilityKeys(raw['raise']).slice(0, 2);
+  const list = MAGIC_LISTS.find((name) => name === raw['list']);
+  const choices: FeatChoices = {
+    ...(raise.length && { raise }),
+    ...(raw['swap'] === 'never' && { swap: 'never' }),
+    ...(list && { list }),
+  };
+  return Object.keys(choices).length ? choices : undefined;
 }
 
 const slugs = (value: unknown): string[] =>
@@ -223,6 +275,7 @@ const played = ({ classSlug, role, level, weapon, spells, ...hero }: Hero) => {
     spells?.mysticArcanum?.length ? spells.mysticArcanum : null,
     choiceOf(whole).way,
     sentScores(whole),
+    sentFeats(whole),
   ];
 };
 

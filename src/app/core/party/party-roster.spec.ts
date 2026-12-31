@@ -89,6 +89,31 @@ describe('the party', () => {
   });
 });
 
+describe('background and feats of a character', () => {
+  const picked = () => ({
+    ...addHero([], 'fighter', 6)[0],
+    background: { slug: 'soldier', raise: ['str' as const, 'str' as const, 'con' as const] },
+    feats: [
+      { feat: 'grappler', from: 'class' as const, level: 4 },
+      { feat: 'skilled', from: 'other' as const },
+    ],
+  });
+
+  it('go along with a copy', () => {
+    const hero = picked();
+    const copy = copyHero([hero], hero)[1];
+    expect([copy.background, copy.feats]).toEqual([hero.background, hero.feats]);
+  });
+
+  it('keeps all but the feats of the class levels for another class', () => {
+    const hero = picked();
+    const next = withClass([hero], hero, 'rogue');
+    expect(next.background).toEqual(hero.background);
+    expect(next.feats).toEqual([{ feat: 'skilled', from: 'other' }]);
+    expect(withClass([hero], { ...hero, feats: [hero.feats[0]] }, 'rogue').feats).toBeUndefined();
+  });
+});
+
 describe('number fields', () => {
   it('take a typed number only while it is a whole one in range', () => {
     expect(wholeIn('12', 1, 20)).toBe(12);

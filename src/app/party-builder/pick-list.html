@@ -1,0 +1,69 @@
+<div class="list" role="group" [attr.aria-label]="label()">
+  @if (long()) {
+    <app-search-box [label]="'Find a ' + noun() + ' by name'" [(value)]="query" />
+  }
+  <p class="visually-hidden" role="status">{{ found() }}</p>
+
+  @if (none() && !query().trim()) {
+    <button type="button" class="pick" [attr.aria-pressed]="!chosen()" (click)="picked.emit('')">
+      <span>{{ none() }}</span>
+    </button>
+  }
+  @for (group of shown(); track group.title) {
+    <ng-container *ngTemplateOutlet="part; context: { $implicit: group }" />
+  }
+
+  @if (behind()) {
+    <button
+      type="button"
+      class="btn btn--ghost behind"
+      [attr.aria-expanded]="all()"
+      (click)="all.set(!all())"
+    >
+      {{ all() ? 'Hide' : 'Show' }} the {{ behind() }} {{ noun() }}{{ behind() === 1 ? '' : 's' }}
+      the simulator does not play yet
+    </button>
+    @if (all()) {
+      @for (group of rest(); track group.title) {
+        <ng-container *ngTemplateOutlet="part; context: { $implicit: group }" />
+      }
+    }
+  }
+
+  @if (query().trim() && !shown().length) {
+    <p class="hint">No {{ noun() }} of that name.</p>
+  }
+</div>
+
+<ng-template #part let-group>
+  <h4>{{ group.title }}</h4>
+  <ul>
+    @for (option of group.options; track option.value) {
+      <li>
+        <button
+          type="button"
+          class="pick"
+          [attr.data-value]="option.value"
+          [attr.aria-pressed]="chosen() === null ? null : option.value === chosen()"
+          [attr.aria-disabled]="option.barred ? true : null"
+          (click)="take(option)"
+        >
+          <span>{{ option.name }}</span>
+          @if (option.barred) {
+            <span class="note barred"
+              ><span class="visually-hidden">, </span>{{ option.barred }}</span
+            >
+          }
+          @if (option.needs) {
+            <span class="note needs"
+              ><span class="visually-hidden">, </span>Needs {{ option.needs }}</span
+            >
+          }
+          @if (option.note) {
+            <span class="note"><span class="visually-hidden">, </span>{{ option.note }}</span>
+          }
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>

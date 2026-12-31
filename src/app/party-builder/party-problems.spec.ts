@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { spellList } from '../../dev/party.fixture';
+import { FEAT_REFUSALS, featList, spellList } from '../../dev/party.fixture';
+import { FEATS_URL } from '../core/party/feat-lists';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { SPELLS_URL } from '../core/party/spell-lists';
 import { HERO_PARTS, HeroPart, PARTS, PartId } from './hero-parts';
@@ -356,5 +357,26 @@ describe('what stands in the way of a fight on the Party Builder', () => {
     await tap('Fighter');
     expect(page.querySelector('.class-choice')).toBeNull();
     expect(focused()).toBe(find('#party-title'));
+  });
+
+  it('brings a refusal of a feat to the row that it is about', async () => {
+    await add('Fighter');
+    await edit('feats');
+    for (const request of http.match((r) => r.url === FEATS_URL)) {
+      const { params } = request.request;
+      request.flush(featList(params.get('class')!, Number(params.get('level'))));
+    }
+    await settle();
+    await click(find('.editor app-feat-choice .add'));
+    await click(find('.editor button[data-value="alert"]'));
+    await close();
+    await play();
+    await refuse(FEAT_REFUSALS.twice);
+    expect(links()).toHaveLength(1);
+    expect(links()[0]).toContain(FEAT_REFUSALS.twice.message);
+    await follow(links()[0]);
+    expect(title()).toContain('Background and feats');
+    expect(focused().id).toBe('other-1-0');
+    expect(describedBy(focused())).toBe(FEAT_REFUSALS.twice.message);
   });
 });

@@ -49,7 +49,8 @@ fight, when Play is pressed.
 2. An entry in `PARTS` (`party-builder/hero-parts.ts`) and its id in `PartId`: the line of the
    row, what stands in the way of a fight, what a change is called, and which of the
    simulator's errors belong to it (`paths`, `control`). The order of `PARTS` is the order of
-   the rows and of the editor's steps.
+   the rows and of the editor's steps. What it needs to have heard from the simulator (spell
+   lists, feats) stands in `Know`, which `injectKnow()` fills.
 3. An editor component that takes `hero` (and `reported`, the simulator's errors about it) and
    gives `changed`, and one `@case` for it in `party-builder/hero-editor.html`.
 4. What another class does to the field, in `withClass` (`core/party/party-roster.ts`).
@@ -113,7 +114,7 @@ the secret never reaches the browser.
 
 ### The Party Builder's way to the simulator
 
-Three Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
+Four Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
 `PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in
 `wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
 
@@ -123,6 +124,9 @@ Three Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests
   site only. Adding the first character asks it for one monster, which wakes the simulator.
 - `GET /api/party/spells` reads the spell list of one class and level (`class` and `level`,
   nothing else), from this site only. The page asks it when somebody picks a character's spells.
+- `GET /api/party/feats` reads the feats and backgrounds for one class and level, with the same
+  rules. The page asks it when somebody picks a character's background and feats. It needs a
+  simulator that answers `/content/feats`: put that live before this page.
 
 Of the visitor only `X-Visitor-Key` goes on, a SHA-256 of the address (for IPv6, of its first
 four groups): no cookie, address or user agent. The Functions log a label and a status,

@@ -216,6 +216,71 @@ describe('the party as the browser keeps it', () => {
   });
 });
 
+describe('the background and the feats the browser keeps', () => {
+  const picked: Partial<Hero> = {
+    background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+    feats: [
+      { feat: 'alert', from: 'background', choices: { swap: 'never' } },
+      {
+        feat: 'ability-score-improvement',
+        from: 'class',
+        level: 4,
+        choices: { raise: ['str', 'str'] },
+      },
+      { feat: 'magic-initiate', from: 'other', choices: { list: 'druid' } },
+    ],
+  };
+
+  it('gives them back as they were written', () => {
+    const hero = { ...HERO, ...picked };
+    const raw = writeDraft({ heroes: [hero], fight: DEFAULT_FIGHT, level: 3 });
+    expect(read(raw).draft.heroes[0]).toEqual({ ...hero, id: 1 });
+  });
+
+  it('opens a party without them as before', () => {
+    const hero = onlyHero(HERO);
+    expect(hero).not.toHaveProperty('background');
+    expect(hero).not.toHaveProperty('feats');
+  });
+
+  it('drops what is broken and keeps the rest', () => {
+    const hero = onlyHero({
+      ...HERO,
+      background: { slug: 'toString', raise: ['dex', 'constructor', 'con', 'str', 'int'] },
+      feats: [
+        null,
+        { feat: 'alert' },
+        { from: 'other' },
+        { feat: 'alert', from: 'nobody' },
+        { feat: 'grappler', from: 'class' },
+        { feat: 'grappler', from: 'class', level: 21 },
+        {
+          feat: '__proto__',
+          from: 'other',
+          level: 4,
+          choices: { raise: ['str', 'dex', 'con'], swap: 'always', list: 'bard', more: 1 },
+        },
+        { feat: 'alert', from: 'other', choices: { swap: 'auto' } },
+      ],
+    });
+
+    expect(hero.background).toEqual({ slug: 'toString', raise: ['dex', 'con', 'str'] });
+    expect(hero.feats).toEqual([
+      { feat: '__proto__', from: 'other', choices: { raise: ['str', 'dex'] } },
+      { feat: 'alert', from: 'other' },
+    ]);
+  });
+
+  // A character has at most 20; what is over is said on the card, so it is not dropped here.
+  it('keeps no background without a name, and no more feats than the page can name', () => {
+    const feats = Array.from({ length: 45 }, () => ({ feat: 'skilled', from: 'other' }));
+    const hero = onlyHero({ ...HERO, background: { raise: ['str'] }, feats });
+
+    expect(hero).not.toHaveProperty('background');
+    expect(hero.feats).toHaveLength(40);
+  });
+});
+
 describe('whether two characters fight the same', () => {
   it('does not look at the name or the id', () => {
     expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
@@ -232,6 +297,8 @@ describe('whether two characters fight the same', () => {
     weapon: { weapon: 'Shortsword' },
     spells: { spells: { prepared: [] } },
     scores: { scores: { way: 'array', sheet: [] } },
+    background: { background: { slug: 'sage' } },
+    feats: { feats: [{ feat: 'skilled', from: 'other' }] },
   };
 
   it.each(Object.values(CHANGES).filter((change) => change !== null))(

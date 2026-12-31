@@ -9,6 +9,7 @@ import { partyRoute } from '../../party-builder/party-builder.route';
 import { mockPartyInterceptor } from './mock-party.interceptor';
 import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
+import { readFeatList } from './party-feats';
 import { readSpellList } from './party-spells';
 import { CHALLENGE_RATINGS, Hero, SHAPES, Shape } from './party.model';
 
@@ -41,6 +42,16 @@ describe('mockPartyInterceptor', () => {
       http.get('/api/party/spells', { params: { class: 'wizard', level: 3 } }),
     );
     expect(readSpellList(list)).toMatchObject({ classSlug: 'wizard', level: 3 });
+  });
+
+  it('serves the feats of a class, with what fits the level that was asked', async () => {
+    const list = await firstValueFrom(
+      http.get('/api/party/feats', { params: { class: 'fighter', level: 6 } }),
+    );
+    const feats = readFeatList(list)!;
+    expect(feats).toMatchObject({ classSlug: 'fighter', level: 6, slots: [4, 6] });
+    expect(feats.feats.filter((f) => f.fits).map((f) => f.slug)).toContain('archery');
+    expect(feats.feats.find((f) => f.slug === 'boon-of-fate')!.fits).toBe(false);
   });
 
   it('passes other requests through to the network', () => {

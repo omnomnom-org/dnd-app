@@ -192,6 +192,10 @@ describe('the editor of one part of a character', () => {
   it('goes from part to part, with the focus on each title', async () => {
     await openOn('basics');
     expect(page.querySelector('.editor__previous')).toBeNull();
+    expect(clean(find('.editor__next'))).toBe('Next: Background and feats');
+    click('.editor__next');
+    await settle();
+    expect(title()).toBe('Background and feats');
     expect(clean(find('.editor__next'))).toBe('Next: Ability scores');
     click('.editor__next');
     await settle();
