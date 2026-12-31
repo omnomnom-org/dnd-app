@@ -201,6 +201,20 @@ describe('the results page', () => {
     );
   });
 
+  it('tells each character what they did before, whatever their place was', async () => {
+    await played();
+    const ash = rows()[1].querySelector('p')!;
+    const [damage, standing] = clean(ash).match(/^\d+|(?<=standing in )\d+%/g)!;
+    const [wren, other] = fixture.editing.heroes();
+    // Ash moves to the first place, and somebody new takes the second.
+    await change('Wren is replaced.', () => [other, { ...wren, id: 7 }]);
+    await played();
+    expect(rows().map((row) => clean(row.querySelector('.member__was')))).toEqual([
+      `The fight before: ${damage} damage, standing in ${standing}.`,
+      '',
+    ]);
+  });
+
   it('says that nothing was changed between two fights of one party', async () => {
     await played();
     await played();
