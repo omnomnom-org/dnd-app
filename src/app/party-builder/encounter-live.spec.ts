@@ -374,7 +374,8 @@ describe('the Encounter Simulator as one moves through it', () => {
       await open('encounter');
       const act = vi.fn();
       // A move that is still on its way when another sub-page is reached.
-      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockReturnValueOnce(new Promise(() => {}));
+      const never = Promise.race<boolean>([]);
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockReturnValueOnce(never);
       fixture.desk.open('party', act);
       await fixture.go('results');
       expect(act).not.toHaveBeenCalled();
