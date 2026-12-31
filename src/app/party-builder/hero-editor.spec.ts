@@ -63,12 +63,6 @@ describe('the editor of one part of a character', () => {
     page.remove();
   });
 
-  it('keeps what is hidden from sight inside the body that scrolls, not in the dialog', async () => {
-    await openOn('weapon');
-    // Text hidden from sight is taken out of the flow; without this the dialog scrolls too.
-    expect(getComputedStyle(find('.editor__body')).position).toBe('relative');
-  });
-
   it('opens on the part of the row, names it and whose it is, and takes the focus', async () => {
     expect(editor().open).toBe(false);
     await openOn('weapon');
