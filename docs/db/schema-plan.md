@@ -293,7 +293,7 @@ Spot checks matched:
 - Class tables: Barbarian and Monk class columns, Rogue Sneak Attack, all spell-slot tables at level 5
 - Monsters: the Assassin's attacks and damage, the Lich's spell frequencies
 
-Three differences from the SRD text are handled in the script:
+Five differences from the SRD text are handled in the script:
 
 - **Human size.** The dataset says Medium. The SRD says "Medium … or Small",
   so an override seeds both.
@@ -302,6 +302,13 @@ Three differences from the SRD text are handled in the script:
   so it is listed as a known quirk.
 - **Monk Martial Arts die.** The dataset stores a bare `6`, which is seeded as
   `d6`.
+- **Fighter and Paladin armor.** The dataset says "All armor". The SRD grants a
+  multiclass character only "Light and Medium armor and Shields", so the script
+  seeds light, medium and heavy armor as separate rows, and only heavy armor is
+  not granted on multiclassing.
+- **Rogue longswords.** The dataset lists Longswords. The SRD says "Martial
+  weapons that have the Finesse or Light property", and a longsword has neither,
+  so the script leaves them out.
 
 ### What the dataset does not cover
 

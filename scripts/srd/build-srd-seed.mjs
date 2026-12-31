@@ -148,6 +148,7 @@ const schools = load('Magic-Schools');
 const weaponProps = load('Weapon-Properties');
 const masteries = load('Weapon-Mastery-Properties');
 const equipment = load('Equipment');
+const proficiencies = new Map(load('Proficiencies').map((p) => [p.index, p]));
 const classes = load('Classes');
 const levels = load('Levels');
 const features = load('Features');
@@ -619,6 +620,13 @@ for (const m of monsters) {
 
 const classRef = (slug) => ref('Class', 'classID', 'classSlug', slug);
 const CASTER = { paladin: 'half', ranger: 'half', warlock: 'pact' };
+const PROFICIENCY_KINDS = { Armor: 'armor', Weapons: 'weapon' };
+// The dataset gives the fighter and the paladin "All armor", but SRD 5.2.1 grants only a part of
+// it, "Light and Medium armor", to a multiclass character. One row per category can say so.
+const PROFICIENCY_EXPANSIONS = { 'all-armor': ['light-armor', 'medium-armor', 'heavy-armor'] };
+// The dataset lists Longswords for the rogue. SRD 5.2.1 says "Martial weapons that have the
+// Finesse or Light property", and a longsword has neither.
+const PROFICIENCY_REMOVALS = { rogue: ['longswords'] };
 
 {
   const L = [];
@@ -683,18 +691,17 @@ const CASTER = { paladin: 'half', ranger: 'half', warlock: 'pact' };
       );
     }
     const multiclass = new Set((c.multi_classing?.proficiencies ?? []).map((p) => p.index));
-    for (const p of c.proficiencies) {
+    const granted = c.proficiencies
+      .flatMap((p) => PROFICIENCY_EXPANSIONS[p.index] ?? [p.index])
+      .filter((index) => !PROFICIENCY_REMOVALS[c.index]?.includes(index))
+      .map((index) => proficiencies.get(index));
+    for (const p of granted) {
       if (p.index.startsWith('saving-throw-') || p.index.startsWith('skill-')) continue;
-      const kind = /armor|shields/.test(p.index)
-        ? 'armor'
-        : /weapons$/.test(p.index) || equipment.some((e) => e.index === p.index && e.damage)
-          ? 'weapon'
-          : 'tool';
       const slug = p.index.replace(/^tool-/, '');
       L.push(
         insert('ClassProficiency', {
           classID: classRef(c.index),
-          proficiencyKind: kind,
+          proficiencyKind: PROFICIENCY_KINDS[p.type] ?? 'tool',
           proficiencyText: p.name.replace(/^Tool: /, ''),
           equipmentID: equipmentSlugs.has(slug)
             ? ref('Equipment', 'equipmentID', 'equipmentSlug', slug)
