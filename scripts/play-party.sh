@@ -22,7 +22,7 @@ for attempt in 1 2 3 4 5; do
   if [ "$status" = 200 ] && jq -e '.items | length > 0' "$body" >/dev/null; then break; fi
   [ "$attempt" = 5 ] && fail "The monster list answered $status."
   echo "The monster list answered $status; asking again."
-  sleep 15
+  sleep "${RETRY_SECONDS:-15}"
 done
 echo "Monster list: $(jq -r '[.items[].name] | join(", ")' "$body")"
 
@@ -38,7 +38,13 @@ fight='{
   "runs": 50,
   "seed": 7
 }'
-status="$(call -X POST -H 'Content-Type: application/json' -d "$fight" "$site/api/party/simulate")"
+# A new deployment's address is not known everywhere at once: Cloudflare answers for a while with a page of its own.
+for attempt in 1 2 3 4 5; do
+  status="$(call -X POST -H 'Content-Type: application/json' -d "$fight" "$site/api/party/simulate")"
+  if [ "$status" != 404 ] || ! grep -q 'Deployment Not Found' "$body" || [ "$attempt" = 5 ]; then break; fi
+  echo "The new address is not known everywhere yet; asking again."
+  sleep "${RETRY_SECONDS:-15}"
+done
 [ "$status" = 200 ] || fail "The fight answered $status."
 jq -e '
   .runs == 50
