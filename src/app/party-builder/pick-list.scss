@@ -56,5 +56,7 @@ ul {
   color: var(--text-muted);
 }
 .behind {
+  @include party-parts.as-link;
+  padding-inline-start: 0;
   text-align: left;
 }

@@ -40,8 +40,16 @@ legend {
 }
 .note {
   display: block;
+  font-weight: 400;
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+// One of several is a box to press, like a role or a way to the scores.
+fieldset .option {
+  @include party-parts.choice;
+}
+.option + .option {
+  margin-top: var(--space-2);
 }
 .shares {
   display: flex;
@@ -91,6 +99,11 @@ h3 {
 }
 .add {
   align-self: flex-start;
+}
+.other__remove,
+.add,
+.level__act {
+  @include party-parts.as-link;
 }
 .levels,
 .others {
