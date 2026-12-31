@@ -175,7 +175,6 @@ export const featsPart: HeroPart = {
   },
   back: {
     label: 'Back to the rules',
-    said: AGAIN,
     decided: 'By the rules.',
     apply: () => ({ background: undefined, feats: undefined }),
   },
