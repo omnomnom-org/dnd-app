@@ -122,6 +122,96 @@ describe('FightPicker', () => {
     expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
   });
 
+  const choose = (name: string, value: string) => {
+    page.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!.click();
+    fixture.detectChanges();
+  };
+  const chosen = (name: string) =>
+    page.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)!.value;
+  const pick = (value: string) => {
+    const select = page.querySelector('select')!;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
+  const text = () => page.textContent!.replace(/\s+/g, ' ');
+  const show = () => {
+    fixture.componentRef.setInput('settings', DEFAULT_FIGHT);
+    fixture.detectChanges();
+  };
+
+  it('offers the three ways, the Challenge Rating between the two others', () => {
+    show();
+    const ways = [...page.querySelectorAll('input[name="fight-mode"]')];
+    expect(ways.map((input) => input.closest('label')!.textContent!.trim())).toEqual([
+      'By difficulty',
+      'By Challenge Rating',
+      'Pick monsters',
+    ]);
+  });
+
+  it('offers every rating the simulator has a monster of, and starts at 5 and one monster', () => {
+    show();
+    choose('fight-mode', 'cr');
+    const select = page.querySelector('select')!;
+    expect(select.closest('label')!.textContent).toContain('Challenge Rating');
+    expect([...select.options].map((option) => option.text).join(' ')).toBe(
+      '1/8 1/4 1/2 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 19 20 21 22 23 24 30',
+    );
+    expect(select.selectedOptions[0].text).toBe('5');
+    expect(chosen('shape')).toBe('single');
+    expect(page.querySelectorAll('select')).toHaveLength(1);
+    expect(page.querySelector('input[name="difficulty"]')).toBeNull();
+    expect(text()).not.toContain('percentage');
+    expect(text()).not.toContain('%');
+  });
+
+  it('says what a rating means, and for a group what it is worth', () => {
+    const book =
+      'By the book, one monster whose Challenge Rating equals the party’s level is worth about as much XP as a Low fight for four characters.';
+    const together = 'The group together is worth as much XP as one monster of this rating.';
+    show();
+    expect(text()).not.toContain(book);
+    choose('fight-mode', 'cr');
+    expect(text()).toContain(book);
+    expect(text()).not.toContain(together);
+    for (const shape of ['pack', 'swarm', 'mixed']) {
+      choose('shape', shape);
+      expect(text(), shape).toContain(`${book} ${together}`);
+    }
+    choose('shape', 'single');
+    expect(text()).not.toContain(together);
+  });
+
+  it('keeps what each way had while switching, the kind of group too', () => {
+    show();
+    choose('difficulty', 'high');
+    choose('shape', 'swarm');
+    pick('50');
+
+    choose('fight-mode', 'cr');
+    expect(chosen('shape')).toBe('single');
+    pick('0.25');
+    choose('shape', 'pack');
+
+    choose('fight-mode', 'monsters');
+    choose('fight-mode', 'difficulty');
+    expect([chosen('difficulty'), chosen('shape')]).toEqual(['high', 'swarm']);
+    expect(page.querySelector('select')!.selectedOptions[0].text).toBe('50% more');
+
+    choose('fight-mode', 'cr');
+    expect(chosen('shape')).toBe('pack');
+    expect(page.querySelector('select')!.selectedOptions[0].text).toBe('1/4');
+    expect(settings()).toMatchObject({
+      mode: 'cr',
+      cr: 0.25,
+      crShape: 'pack',
+      difficulty: 'high',
+      percent: 50,
+      shape: 'swarm',
+    });
+  });
+
   it('writes the difficulty, percentage and kind of group into the settings', () => {
     fixture.componentRef.setInput('settings', DEFAULT_FIGHT);
     fixture.detectChanges();
