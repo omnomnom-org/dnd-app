@@ -1,0 +1,194 @@
+@use 'story-marks';
+@use 'party-parts';
+
+@include story-marks.part;
+
+h5,
+ul {
+  margin: 0;
+}
+.chip {
+  white-space: normal;
+}
+.show {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.show__choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  cursor: pointer;
+
+  // The radio covers its pill, unseen: the pill shows what it holds.
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  &:has(:checked) {
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--surface);
+  }
+  &:has(:focus-visible) {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+@media (forced-colors: active) {
+  .show__choice:has(:checked) {
+    outline: 2px solid Highlight;
+  }
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+h5 {
+  font-size: var(--text-sm);
+}
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-left: 1.1rem;
+}
+.deeds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.1rem var(--space-2);
+  }
+}
+.deeds__used {
+  color: var(--text-muted);
+}
+.deeds__bar {
+  grid-column: 1 / -1;
+  height: 0.6rem;
+}
+.deeds__fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--chart-party);
+  print-color-adjust: exact;
+  forced-color-adjust: none;
+}
+.deeds__fill--foe {
+  background: var(--chart-foe);
+}
+@media (forced-colors: active) {
+  .deeds__fill {
+    background: CanvasText;
+  }
+}
+
+summary {
+  min-height: 2.75rem;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.box {
+  container-type: inline-size;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+thead th {
+  vertical-align: bottom;
+  overflow-wrap: normal;
+}
+.number {
+  text-align: right;
+}
+// Where the columns do not fit side by side, each row is a block of its own with its heads
+// beside the numbers, and only what happened.
+@container (width < 38rem) {
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table,
+  tbody,
+  tr,
+  th,
+  td {
+    display: block;
+  }
+  tr {
+    padding: 0.4rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  th,
+  td {
+    border: 0;
+    padding: 0.05rem 0;
+  }
+  td {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    text-align: right;
+
+    &::before {
+      content: attr(data-label);
+      color: var(--text-muted);
+      text-align: left;
+    }
+  }
+  td.none {
+    display: none;
+  }
+}

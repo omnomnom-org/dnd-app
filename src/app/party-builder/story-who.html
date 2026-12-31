@@ -1,0 +1,116 @@
+<h3 id="results-who" tabindex="-1">Who did what to whom</h3>
+<p>
+  <span class="chip">Average of {{ cast().runs }} fights</span>
+</p>
+<p class="hint">
+  The wider a band, the more Hit Points went that way in an average fight. All bands share one
+  scale. Monsters of one kind stand together.
+</p>
+<fieldset class="show">
+  <legend class="visually-hidden">What the picture shows</legend>
+  @for (option of options; track option.value) {
+    <label class="show__choice">
+      <input
+        type="radio"
+        [name]="group"
+        [value]="option.value"
+        [checked]="show() === option.value"
+        (change)="show.set(option.value)"
+      />
+      {{ option.text }}
+    </label>
+  }
+</fieldset>
+<div class="split">
+  <app-story-graph
+    [cast]="cast()"
+    [bands]="bands()"
+    [show]="show()"
+    [selected]="selected()"
+    [leftOut]="leftOut()"
+    (chose)="choose($event)"
+  />
+  <div class="detail" aria-live="polite">
+    @if (story(); as said) {
+      <h4>{{ said.heading }}</h4>
+      <ul class="lines">
+        @for (line of said.lines; track $index) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+      <h5>{{ said.deedsHeading }}</h5>
+      @if (said.deeds.length) {
+        <ul class="deeds">
+          @for (deed of said.deeds; track deed.name) {
+            <li>
+              <span
+                >{{ deed.name }}
+                @if (deed.used) {
+                  <span class="deeds__used">· {{ deed.used }}</span>
+                }
+              </span>
+              &ngsp;<span>{{ deed.damage }}</span>
+              <span class="deeds__bar" aria-hidden="true">
+                <span
+                  class="deeds__fill"
+                  [class.deeds__fill--foe]="!said.hero"
+                  [style.width.%]="deed.width"
+                ></span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    } @else {
+      <h4>The widest bands</h4>
+      <ul class="lines">
+        @for (line of widest(); track $index) {
+          <li>{{ line }}</li>
+        }
+      </ul>
+      <p class="hint">
+        Select a hero or a monster in the picture to read what they did and what was done to them.
+      </p>
+    }
+  </div>
+</div>
+<details>
+  <summary>The same as a table, with everything too small to draw</summary>
+  <div class="box">
+    <table>
+      <caption class="visually-hidden">
+        Who did what to whom, per fight, average of
+        {{
+          cast().runs
+        }}
+        fights
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Who</th>
+          <th scope="col">To whom</th>
+          @for (column of columns; track column.field) {
+            <th scope="col" class="number">{{ column.head }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track row.who + ' ' + row.whom) {
+          <tr>
+            <th scope="row">{{ row.who }}</th>
+            <td data-label="To whom">{{ row.whom }}</td>
+            @for (cell of row.cells; track $index) {
+              <td
+                class="number"
+                [class.none]="cell === '0'"
+                [attr.data-label]="columns[$index].head"
+              >
+                {{ cell }}
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>
