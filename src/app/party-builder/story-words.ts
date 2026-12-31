@@ -2,7 +2,7 @@
 // from. "Per fight" is the sum over all fights divided by their number; heroes
 // are "they", and no plural is built from a monster's name.
 
-import { percentOf } from '../core/party/party-result';
+import { shareSaid } from '../core/party/party-result';
 import { LADDER_STEPS, Story, StoryNode } from '../core/party/party-story';
 import { listed } from './old-result';
 
@@ -71,14 +71,6 @@ export interface Ending {
   /** Of all fights, in percent: each row by itself, so they need not add up to 100. */
   share: string;
   tags: string[];
-}
-
-/** Rounded as the headline is, and in words where that would read as none or as all. */
-export function shareSaid(fights: number, runs: number): string {
-  const rounded = Math.round((100 * fights) / runs);
-  if (fights > 0 && rounded === 0) return 'under 1%';
-  if (fights < runs && rounded === 100) return 'over 99%';
-  return `${percentOf(fights / runs)}%`;
 }
 
 /** The best and the worst ending that happened, and the most common ones. */

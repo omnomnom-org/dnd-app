@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { StoryNode, mergeStories, readStory } from '../core/party/party-story';
-import { chanceOf } from '../core/party/party-result';
+import { chanceOf, shareSaid } from '../core/party/party-result';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from '../core/party/party-story.fixture';
 import {
   Monster,
@@ -10,7 +10,6 @@ import {
   endingsSaid,
   fateSaid,
   monsterSaid,
-  shareSaid,
   tellStory,
   turnBar,
   turnsSaid,
@@ -88,12 +87,12 @@ describe('the share of the fights', () => {
     [38, '8%'],
     [490, '98%'],
     [495, '99%'],
-    [1, 'under 1%'],
-    [2, 'under 1%'],
+    [1, 'less than 1%'],
+    [2, 'less than 1%'],
     [3, '1%'],
     [497, '99%'],
-    [498, 'over 99%'],
-    [499, 'over 99%'],
+    [498, 'more than 99%'],
+    [499, 'more than 99%'],
     [500, '100%'],
     [0, '0%'],
   ])('of %i in 500 is %s', (fights, said) => {
@@ -103,9 +102,9 @@ describe('the share of the fights', () => {
   it('gives each row its own, whatever the column then adds up to', () => {
     const rows = endings([1, 1, 1, 0, 497, 0], 500);
     expect(rows.map((row) => row.share)).toEqual([
-      'under 1%',
-      'under 1%',
-      'under 1%',
+      'less than 1%',
+      'less than 1%',
+      'less than 1%',
       '0%',
       '99%',
       '0%',
@@ -121,8 +120,8 @@ describe('the share of the fights', () => {
     expect(endings([0, 0, 0, 0, 75, 425], 500)[4].share).toBe('15%');
   });
 
-  it('is the headline’s number wherever both give one', () => {
-    for (let wins = 3; wins <= 497; wins++) {
+  it('is said as the headline says it', () => {
+    for (let wins = 0; wins <= 500; wins++) {
       expect(shareSaid(wins, 500)).toBe(chanceOf(wins, 500).headline);
     }
     expect(shareSaid(10, 500)).toBe('2%');

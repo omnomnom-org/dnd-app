@@ -65,6 +65,11 @@ describe('FightSince', () => {
     expect(sum()).toBe('The same: 50% then, 50% now.');
   });
 
+  it('does not call two shares the same that it says differently', () => {
+    show(result(3), result(2));
+    expect(sum()).toBe('About the same: less than 1% then, 1% now.');
+  });
+
   it('counts the points between the two percentages that it shows', () => {
     show(result(500), result(498));
     expect(sum()).toContain('more than 99% then, 100% now.');

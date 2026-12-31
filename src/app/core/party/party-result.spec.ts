@@ -77,7 +77,9 @@ describe('chanceOf', () => {
   });
 
   it('does not round one lost or one won fight away', () => {
-    expect(chanceOf(1, 500).headline).toBe('1%');
+    expect(chanceOf(1, 500).headline).toBe('less than 1%');
+    expect(chanceOf(2, 500).headline).toBe('less than 1%');
+    expect(chanceOf(3, 500).headline).toBe('1%');
   });
 
   it('says "more than 99%" where 99% would be less than what was counted', () => {
