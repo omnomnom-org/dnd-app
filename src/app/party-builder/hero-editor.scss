@@ -58,7 +58,8 @@
   border-bottom: 1px solid var(--border);
 }
 h2 {
-  margin: 0;
+  // Room for the focus ring above the line that says whose it is.
+  margin: 0 0 var(--space-1);
   font-size: var(--text-xl);
   color: var(--gold-text);
   overflow-wrap: anywhere;
@@ -96,6 +97,13 @@ h2 {
 }
 .editor__state--yours {
   border-left: 4px solid var(--gold-text);
+  background: var(--surface-raised);
+}
+.editor__back {
+  @include party-parts.as-link;
+  // At the right also on a line of its own.
+  margin-inline-start: auto;
+  padding-inline: var(--space-3);
 }
 .editor__foot {
   display: flex;
@@ -116,6 +124,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 .editor__undo {
+  @include party-parts.as-link;
   flex: none;
 }
 .editor__nav {

@@ -20,28 +20,27 @@ app-rolled-scores + .hint,
   margin-top: var(--space-2);
 }
 .scores__ways {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+// No room is left for the sentence above them while there is none.
+p:not(:empty) + .scores__ways {
   margin-top: var(--space-2);
 }
 .scores__way {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 2.75rem;
-  cursor: pointer;
+  @include party-parts.choice;
 }
-.scores__way input {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  accent-color: var(--primary);
+// The line under each score already stands between the two rows.
+.six:has(.score__modifier) {
+  row-gap: 0;
 }
 .score__modifier {
   min-height: 1.55em;
 }
 .scores__again {
+  @include party-parts.as-link;
   align-self: flex-start;
   margin-top: var(--space-2);
+  padding-inline-start: 0;
 }

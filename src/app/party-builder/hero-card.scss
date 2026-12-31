@@ -126,6 +126,9 @@
 .mine b {
   color: var(--gold-text);
 }
+.mine .hint {
+  color: var(--text-muted);
+}
 
 .bad {
   position: relative;
@@ -291,8 +294,30 @@
   gap: var(--space-2);
   padding: var(--space-3);
 }
+// Narrow enough for "Remove" and "Copy" to stand beside the arrows on the narrowest phone.
+.card__move,
+.card__copy,
 .card__remove {
-  margin-left: auto;
+  padding-inline: var(--space-2);
+}
+.card__copy,
+.card__remove {
+  font-size: var(--text-sm);
+}
+// On the narrowest phones the word alone, so that both still fit in the row, and names of
+// scores that leave a gap between them.
+@container card (max-width: 19rem) {
+  .card__copy app-icon,
+  .card__remove app-icon {
+    display: none;
+  }
+  .card__actions {
+    column-gap: var(--space-1);
+  }
+  .nums dt {
+    font-size: 0.625rem;
+    letter-spacing: 0;
+  }
 }
 
 @container card (min-width: 32rem) {

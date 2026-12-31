@@ -124,11 +124,11 @@ describe('HeroCard', () => {
       'Move Ash up',
       'Move Ash down',
       'Copy Ash',
-      'Fill the party with copies of Ash',
       'Remove Ash',
+      'Fill the party with copies of Ash',
     ]);
     for (const button of acts()) (button as HTMLButtonElement).click();
-    expect(said).toEqual(['move -1', 'move 1', 'copy', 'fill', 'remove']);
+    expect(said).toEqual(['move -1', 'move 1', 'copy', 'remove', 'fill']);
   });
 
   it('offers no copy when the party is full', () => {

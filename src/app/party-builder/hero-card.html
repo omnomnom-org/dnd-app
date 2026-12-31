@@ -146,15 +146,17 @@
           <app-icon name="copy" [size]="18" /> Copy
           <span class="visually-hidden">{{ name() }}</span>
         </button>
-        <button type="button" class="btn card__fill" (click)="filled.emit()">
-          Fill the party with copies
-          <span class="visually-hidden">of {{ name() }}</span>
-        </button>
       }
       <button type="button" class="btn btn--ghost card__remove" (click)="removed.emit()">
         <app-icon name="x" [size]="18" /> Remove
         <span class="visually-hidden">{{ name() }}</span>
       </button>
+      @if (!full()) {
+        <button type="button" class="btn card__fill" (click)="filled.emit()">
+          Fill the party with copies
+          <span class="visually-hidden">of {{ name() }}</span>
+        </button>
+      }
     </div>
   }
 </div>
