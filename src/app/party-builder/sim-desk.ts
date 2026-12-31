@@ -128,8 +128,9 @@ export class SimDesk {
       keepBelowPlaces(this.host.nativeElement, this.viewport, this.leftAt);
     }
     if (wish && wish.page === page) wish.act();
-    // Without scrolling: the page is where it belongs.
-    else if (moved) {
+    // Without scrolling: the page is where it belongs. A refusal that was answered on the way
+    // keeps the focus it was given.
+    else if (moved && !document.activeElement?.matches('.blocks')) {
       this.host.nativeElement
         .querySelector<HTMLElement>('.page-title')
         ?.focus({ preventScroll: true });

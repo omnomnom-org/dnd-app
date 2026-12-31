@@ -106,6 +106,7 @@ describe('the Encounter Simulator as one moves through it', () => {
     fixture.destroy();
     localStorage.clear();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('the lines under the three places', () => {
@@ -127,6 +128,9 @@ describe('the Encounter Simulator as one moves through it', () => {
       const short = link.querySelector('.live-short')!;
       expect(short.getAttribute('aria-hidden')).toBe('true');
       expect(clean(short)).toBe('Empty');
+      // The name of the place, too: the long one is the one that is read.
+      expect(link.querySelector('.long')!.closest('[aria-hidden]')).toBeNull();
+      expect(link.querySelector('.short')!.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('say "to settle" before "Play" is pressed, and the box comes only then', async () => {
@@ -289,7 +293,7 @@ describe('the Encounter Simulator as one moves through it', () => {
       expect(TestBed.inject(Router).url).toBe(simLink('encounter'));
     });
 
-    it('keeps the focus in the editor when a fight is refused behind it', async () => {
+    it('keeps the focus in the editor when a fight is refused behind it, until it closes', async () => {
       await open();
       await add('Rogue');
       await play();
@@ -307,6 +311,74 @@ describe('the Encounter Simulator as one moves through it', () => {
       await fixture.settle();
       expect(editor.open).toBe(true);
       expect(editor.contains(document.activeElement)).toBe(true);
+
+      await press('.editor__x');
+      expect(document.activeElement).toBe(find('.blocks'));
+    });
+
+    it('leaves the focus on the reasons when a fight is refused before the move ends', async () => {
+      await open();
+      await add('Rogue');
+      find('.bar__play')!.click();
+      http
+        .expectOne(SIMULATE_URL)
+        .flush(
+          { errors: [{ field: 'party[0].level', message: 'Bad level.' }] },
+          { status: 422, statusText: 'No' },
+        );
+      await fixture.settle();
+      expect(TestBed.inject(Router).url).toBe(simLink('results'));
+      expect(document.activeElement).toBe(find('.blocks'));
+    });
+
+    it('says once that a fight waits, though the seconds count down', async () => {
+      await open();
+      await add('Rogue');
+      vi.useFakeTimers();
+      await play();
+      http
+        .expectOne(SIMULATE_URL)
+        .flush(
+          { code: 'busy' },
+          { status: 503, statusText: 'No', headers: { 'Retry-After': '30' } },
+        );
+      await fixture.settle();
+      expect(said()).toMatch(/Trying again shortly\.$/);
+      let told = 0;
+      const region = find('.frame > [role="status"]')!;
+      const watch = new MutationObserver(() => told++);
+      watch.observe(region, { childList: true, characterData: true, subtree: true });
+      for (let second = 0; second < 3; second++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        await fixture.settle();
+      }
+      watch.disconnect();
+      expect(told).toBe(0);
+    });
+
+    it.each([
+      ['is turned down', () => Promise.resolve(false)],
+      ['fails', () => Promise.reject(new Error('No such file.'))],
+    ])('forgets what was to be done there when a move %s', async (_, move) => {
+      await open('encounter');
+      const act = vi.fn();
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockImplementationOnce(move);
+      fixture.desk.open('party', act);
+      await fixture.settle();
+      await fixture.go('party');
+      expect(act).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(find('h2.page-title'));
+    });
+
+    it('does not do on one sub-page what was to be done on another', async () => {
+      await open('encounter');
+      const act = vi.fn();
+      // A move that is still on its way when another sub-page is reached.
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockReturnValueOnce(new Promise(() => {}));
+      fixture.desk.open('party', act);
+      await fixture.go('results');
+      expect(act).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(find('h2.page-title'));
     });
   });
 
