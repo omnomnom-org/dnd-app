@@ -128,10 +128,9 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   const found = findItem(list, pick.item);
   if (!found) return '';
   const { item } = found;
+  if (item.fits) return '';
   // Some reasons begin with the name, which the sentence has already.
-  if (!item.fits) return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
-  const noHand = pick.choices?.on === 'second' && !item.hands.includes('second');
-  return noHand ? 'this character has no second weapon for it' : '';
+  return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
 }
 
 /** The picks that a fight gets: those the list of this class and level can use. */

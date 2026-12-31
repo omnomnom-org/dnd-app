@@ -224,7 +224,7 @@ describe('choosing magic items', () => {
   });
 
   it('takes a second magic weapon to the free hand, and offers no third', () => {
-    open(carrying('weapon-1'));
+    open({ ...carrying('weapon-1'), weapon: 'Longbow' });
     click(option('weapon'));
     click(option('weapon-1'));
     expect(hero.items).toEqual([
@@ -242,34 +242,60 @@ describe('choosing magic items', () => {
     );
   });
 
-  it('asks which weapon, and says when the second one may not do', () => {
-    show(carrying('weapon-1'));
+  it('asks which weapon where they carry two, and says nothing while that is fine', () => {
+    show({ ...carrying('weapon-1'), weapon: 'Longbow' });
     serve();
     expect(all('.item select.hand option').map(clean)).toEqual([
       'Main weapon',
       'The one they carry beside it',
     ]);
-    expect(page.querySelector('.hands')).toBeNull();
     choose('select.hand', 'second');
     expect(hero.items).toEqual([{ item: 'weapon-1', choices: { on: 'second' } }]);
-    expect(clean(find('.hands'))).toContain('The fight is refused if they carry no second weapon');
-    click('.to-weapon');
-    expect(wanted).toEqual(['weapon']);
+    expect(all('.faults li, .to-weapon, .to-role')).toEqual([]);
     choose('select.hand', 'main');
     expect(hero.items).toEqual([{ item: 'weapon-1' }]);
   });
 
-  it('says that a shield needs a hand, with a way to the weapon', () => {
-    show({ ...carrying('shield-1'), weapon: 'Greatsword' });
+  it('offers no second hand where they carry no second weapon', () => {
+    open(carrying('weapon-1'));
+    expect(page.querySelector('select.hand')).toBeNull();
+    expect(clean(find(`${option('weapon')} .barred`))).toBe(', They carry no second weapon');
+    click(option('weapon'));
+    expect(changes).toEqual([]);
+  });
+
+  it('says at a pick left in the second hand why it cannot stay, with the ways out', () => {
+    show(carrying({ item: 'weapon-1', choices: { on: 'second' } }));
     serve();
-    expect(clean(find('.hands'))).toBe(
-      'A shield needs a hand free. With a weapon that takes both hands the fight is refused.',
-    );
-    expect(clean(find('.to-weapon'))).toBe('Change the weapon');
+    expect(all('.item .faults li').map(clean)).toEqual([
+      'They carry no second weapon. Set Weapon +1 to “Main weapon”, or take it off.',
+    ]);
+    expect(clean(find('.to-weapon'))).toBe('Choose the weapon');
+    expect(page.querySelector('.to-role')).toBeNull();
     click('.to-weapon');
     expect(wanted).toEqual(['weapon']);
-    set(carrying('shield-1'));
+    choose('select.hand', 'main');
+    expect(hero.items).toEqual([{ item: 'weapon-1' }]);
+    expect(all('.faults li, select.hand, .to-weapon')).toEqual([]);
+  });
+
+  it('says at a shield that the weapon takes both hands, with the ways out', () => {
+    show({ ...carrying('shield-1'), weapon: 'Greatsword' });
+    serve();
+    expect(all('.item .faults li').map(clean)).toEqual([
+      'The Greatsword needs both hands. Take Shield +1 off, or choose another weapon.',
+    ]);
+    expect(clean(find('.to-weapon'))).toBe('Change the weapon');
+    expect(page.querySelector('.to-role')).toBeNull();
+    click('.to-weapon');
+    // By the role it is the role that says which weapon.
+    set({ ...carrying('shield-1'), role: 'sustained-dps' });
     expect(clean(find('.to-weapon'))).toBe('Choose the weapon');
+    expect(clean(find('.to-role'))).toBe('Change the role');
+    click('.to-role');
+    expect(wanted).toEqual(['weapon', 'basics']);
+    set(carrying('shield-1'));
+    expect(all('.faults li, .to-weapon, .to-role')).toEqual([]);
   });
 
   it('asks what armor Elven Chain is, and leaves it to the rules first', () => {

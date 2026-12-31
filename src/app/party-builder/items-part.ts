@@ -5,7 +5,7 @@ import { ItemList, MAX_ITEMS, itemName, unusedBecause, usedItems } from '../core
 import { nameOfSlug } from '../core/party/party-spells';
 import { Hero, ItemPick } from '../core/party/party.model';
 import type { HeroPart, Issue, Know } from './hero-parts';
-import { TAKEN, attunedCount, itemClashes } from './item-faults';
+import { TAKEN, attunedCount, handFault, itemClashes } from './item-faults';
 
 /** A closed line names this many items and counts the rest. */
 const ITEMS_NAMED = 3;
@@ -45,7 +45,7 @@ function overall(hero: Hero, list: ItemList): Issue[] {
 /** The fault of one pick, if it has one. */
 function faultOf(
   pick: ItemPick,
-  { list, clash, know }: { list: ItemList; clash: string | undefined; know: Know },
+  { hero, list, clash, know }: { hero: Hero; list: ItemList; clash?: string; know: Know },
 ): Omit<Issue, 'field'> | null {
   const name = pickedName(pick.item, know);
   if (!know.items.item(pick.item)) {
@@ -53,7 +53,9 @@ function faultOf(
   }
   const unused = unusedBecause(list, pick);
   if (unused) return { text: `${name} is not used: ${unused}.`, blocks: false };
-  return clash ? { text: clashSentence(name, clash), blocks: true } : null;
+  if (clash) return { text: clashSentence(name, clash), blocks: true };
+  const hands = handFault(hero, list, hero.items!, pick, name);
+  return hands ? { text: hands, blocks: true } : null;
 }
 
 function clashSentence(name: string, clash: string): string {
@@ -65,7 +67,7 @@ function itemIssues(hero: Hero, know: Know): Issue[] {
   if (!list) return [];
   const clashes = itemClashes(list, hero.items!);
   const single = hero.items!.flatMap((pick, index) => {
-    const fault = faultOf(pick, { list, clash: clashes.get(index), know });
+    const fault = faultOf(pick, { hero, list, clash: clashes.get(index), know });
     return fault ? [{ ...fault, field: itemRowId(hero, index) }] : [];
   });
   return [...overall(hero, list), ...single];

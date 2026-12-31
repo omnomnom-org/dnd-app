@@ -3,7 +3,7 @@ import { itemList } from '../../dev/party.fixture';
 import { findItem, gradeMark, changesScore, saidOf, readItemList } from '../core/party/party-items';
 import { Hero, ItemPick } from '../core/party/party.model';
 import type { Know } from './hero-parts';
-import { barred, freeHand, itemClashes } from './item-faults';
+import { barred, freeHand, handFault, handWays, itemClashes } from './item-faults';
 import { itemsPart } from './items-part';
 
 const list = readItemList(itemList('fighter', 5))!;
@@ -99,29 +99,34 @@ describe('the row of the magic items', () => {
 
 describe('what cannot be had together', () => {
   const picks = (...list: ItemPick[]) => list;
+  // A fighter with a bow carries a sword beside it; one with a sword and shield does not.
+  const archer: Hero = { ...hero, weapon: 'Longbow' };
 
   it('takes a weapon to the hand that is free, and none when both hold one', () => {
     const main = { item: 'weapon-1' };
     const second: ItemPick = { item: 'weapon-1', choices: { on: 'second' } };
-    expect(freeHand(list, [], item('weapon'))).toBe('main');
-    expect(freeHand(list, picks(main), item('weapon'))).toBe('second');
-    expect(freeHand(list, picks(main, second), item('weapon'))).toBeNull();
+    expect(freeHand(archer, list, [], item('weapon'))).toBe('main');
+    expect(freeHand(archer, list, picks(main), item('weapon'))).toBe('second');
+    expect(freeHand(archer, list, picks(main, second), item('weapon'))).toBeNull();
+    expect(freeHand(hero, list, picks(main), item('weapon'))).toBeNull();
+    expect(barred(hero, list, picks(main), item('weapon'))).toBe('They carry no second weapon');
+    expect(barred(archer, list, picks(main), item('weapon'))).toBe('');
     expect(itemClashes(list, picks(main, second)).size).toBe(0);
     expect([...itemClashes(list, picks(main, main))]).toEqual([
       [1, 'They already hold a magic weapon: Weapon +1'],
     ]);
-    expect(barred(list, picks(main, second), item('weapon'))).toBe(
+    expect(barred(archer, list, picks(main, second), item('weapon'))).toBe(
       'They already hold a magic weapon: Weapon +1 and Weapon +1',
     );
   });
 
   it('gives no place to a weapon that is not played, and one to each other thing', () => {
-    expect(barred(list, picks({ item: 'weapon-1' }), item('flame-tongue'))).toBe('');
-    expect(barred(list, picks({ item: 'flame-tongue' }), item('weapon'))).toBe('');
-    expect(barred(list, picks({ item: 'animated-shield' }), item('shield'))).toBe(
+    expect(barred(hero, list, picks({ item: 'weapon-1' }), item('flame-tongue'))).toBe('');
+    expect(barred(hero, list, picks({ item: 'flame-tongue' }), item('weapon'))).toBe('');
+    expect(barred(hero, list, picks({ item: 'animated-shield' }), item('shield'))).toBe(
       'They already carry a shield: Animated Shield',
     );
-    expect(barred(list, picks({ item: 'armor-1' }), item('elven-chain'))).toBe(
+    expect(barred(hero, list, picks({ item: 'armor-1' }), item('elven-chain'))).toBe(
       'They already wear armor: Armor +1',
     );
   });
@@ -132,7 +137,73 @@ describe('what cannot be had together', () => {
       { item: 'ring-of-protection' },
       { item: 'amulet-of-health' },
     );
-    expect(barred(list, three, item('cloak-of-protection'))).toBe('');
+    expect(barred(hero, list, three, item('cloak-of-protection'))).toBe('');
+  });
+});
+
+describe('what their hands do not allow', () => {
+  const shield = { item: 'shield-1' };
+  const beside: ItemPick = { item: 'weapon-1', choices: { on: 'second' } };
+  const fault = (who: Hero, pick: ItemPick, ...others: ItemPick[]) =>
+    handFault(who, list, [...others, pick], pick, 'It');
+  const ways = (who: Hero, pick: ItemPick) => handWays(who, list, [pick], pick);
+
+  it('holds the fight for a shield with a weapon that takes both hands', () => {
+    expect(issues({ ...carrying('shield-1'), weapon: 'Longbow' })).toEqual([
+      [
+        'The Longbow needs both hands. Take Shield +1 off, or choose another weapon.',
+        true,
+        'item-1-0',
+      ],
+    ]);
+    expect(fault({ ...hero, role: 'sustained-dps' }, shield)).toBe(
+      'The role’s weapon needs both hands. Take It off, or choose another weapon or role.',
+    );
+    expect(fault(hero, shield)).toBe('');
+    expect(fault({ ...hero, weapon: 'Rapier' }, shield)).toBe('');
+  });
+
+  it('holds it for a magic second weapon where they carry none', () => {
+    expect(issues({ ...hero, items: [beside] })).toEqual([
+      [
+        'They carry no second weapon. Set Weapon +1 to “Main weapon”, or take it off.',
+        true,
+        'item-1-0',
+      ],
+    ]);
+    // With the main hand taken there is nowhere else for it to go.
+    expect(fault(hero, beside, { item: 'weapon-1' })).toBe(
+      'They carry no second weapon. Take It off.',
+    );
+    expect(fault({ ...hero, weapon: 'Longbow' }, beside)).toBe('');
+    expect(fault(hero, { item: 'weapon-1' })).toBe('');
+  });
+
+  it('counts the second weapon out where a magic shield takes the hand', () => {
+    const ranger: Hero = { ...hero, classSlug: 'ranger', weapon: 'Longsword' };
+    const sustained: Hero = { ...ranger, role: 'sustained-dps' };
+    expect(fault(sustained, beside)).toBe('');
+    expect(fault(sustained, beside, shield, { item: 'weapon-1' })).toBe(
+      'With a shield they carry no second weapon. Take It off.',
+    );
+    // A shield that the simulator does not play takes no hand.
+    expect(fault(sustained, beside, { item: 'animated-shield' })).toBe('');
+  });
+
+  it('says nothing of an item that is not sent', () => {
+    const wizard = readItemList(itemList('wizard', 5))!;
+    const who: Hero = { ...hero, classSlug: 'wizard', role: 'controller', weapon: 'Longbow' };
+    expect(handFault(who, wizard, [shield], shield, 'It')).toBe('');
+  });
+
+  it('points to another weapon or role only where one would do', () => {
+    expect(ways({ ...hero, weapon: 'Greatsword' }, shield)).toEqual({ weapon: true, role: false });
+    expect(ways({ ...hero, role: 'sustained-dps' }, shield)).toEqual({ weapon: true, role: true });
+    expect(ways(hero, beside)).toEqual({ weapon: true, role: false });
+    expect(ways({ ...hero, classSlug: 'barbarian' }, beside)).toEqual({
+      weapon: false,
+      role: false,
+    });
   });
 });
 
