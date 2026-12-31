@@ -99,7 +99,9 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
   const background = readBackground(raw['background']);
   const feats = arr(raw['feats'])
     .flatMap((pick) => readFeat(pick) ?? [])
-    .slice(0, MAX_FEATS);
+    // More than a character can have is said on the card, never dropped. This bound is
+    // above all the page itself lets anybody pick.
+    .slice(0, 2 * MAX_FEATS);
   return {
     name: str(raw['name']).slice(0, NAME_MAX),
     classSlug: found.slug,

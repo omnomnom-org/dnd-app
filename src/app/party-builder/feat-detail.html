@@ -1,6 +1,6 @@
 <p>{{ feat().text }}</p>
 @if (warns()) {
-  <p class="warning">This takes the place of +2 to their best score.</p>
+  <p class="warning">This takes the place of the +2 that the rules would add.</p>
 }
 
 @if (raise(); as raised) {
@@ -52,6 +52,9 @@
       </label>
     }
   </div>
+  @if (over()) {
+    <p class="hint over">{{ over() }}</p>
+  }
 }
 
 @if (feat().choices.includes('swap')) {

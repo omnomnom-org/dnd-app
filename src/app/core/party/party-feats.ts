@@ -1,7 +1,7 @@
 // A character's background and feats: the simulator's list for one class and
 // level, and what the page makes of it. Texts and grades are always the list's.
 
-import { choiceOf, orderOf } from './party-scores';
+import { arrangedScores, choiceOf, orderOf } from './party-scores';
 import { ABILITIES, AbilityKey, BackgroundPick, FeatPick, Hero } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
@@ -14,8 +14,12 @@ export interface Feat {
   fits: boolean;
   /** The level from which anybody can take it. */
   minLevel: number;
-  /** What it raises: this many points, among these abilities. */
-  raise?: { points: number; of: AbilityKey[] };
+  /** Whether one character can have it more than once. */
+  repeatable: boolean;
+  /** What it still asks of this class and level, or of the scores, in words. */
+  needs?: string;
+  /** What it raises: this many points among these abilities, no score above `most`. */
+  raise?: { points: number; of: AbilityKey[]; most: number };
   /** What is chosen with it: `swap` or `list`. */
   choices: string[];
   grade: string;
@@ -42,7 +46,13 @@ export interface FeatList {
 /** As many feats as the simulator takes for one character. */
 export const MAX_FEATS = 20;
 
-const strings = (value: unknown): string[] => arr(value).map(str).filter(Boolean);
+/** The highest a score goes where the list does not say. */
+const HIGHEST = 20;
+
+const strings = (value: unknown): string[] =>
+  arr(value)
+    .map((entry) => str(entry))
+    .filter(Boolean);
 
 /** The abilities among these values, each as often as it stands. */
 export const abilityKeys = (value: unknown): AbilityKey[] =>
@@ -52,13 +62,17 @@ function readFeat(value: unknown): Feat {
   const feat = obj(value);
   const raise = obj(feat['raise']);
   const points = num(raise['points']);
+  const most = num(raise['most']) || HIGHEST;
+  const needs = str(feat['needs']);
   return {
     slug: str(feat['slug']),
     name: str(feat['name']) || str(feat['slug']),
     category: str(feat['category']),
     fits: feat['fits'] === true,
     minLevel: num(feat['minLevel']),
-    ...(points > 0 && { raise: { points, of: abilityKeys(raise['of']) } }),
+    repeatable: feat['repeatable'] === true,
+    ...(needs && { needs }),
+    ...(points > 0 && { raise: { points, of: abilityKeys(raise['of']), most } }),
     choices: strings(feat['choices']),
     grade: str(feat['grade']),
     text: str(feat['text']),
@@ -83,7 +97,7 @@ export function readFeatList(body: unknown): FeatList | null {
   return {
     classSlug: str(list['class']),
     level: num(list['level']),
-    slots: slots.map(num).filter((level) => level > 0),
+    slots: slots.map((entry) => num(entry)).filter((level) => level > 0),
     feats: feats.map((entry) => readFeat(entry)).filter((feat) => feat.slug),
     backgrounds: backgrounds.map((entry) => readBackground(entry)).filter((b) => b.slug),
   };
@@ -108,13 +122,147 @@ export function backgroundRaise(hero: Hero, abilities: readonly AbilityKey[]): A
   return [first, first, second];
 }
 
+// ---- Room for a feat's raise ---------------------------------------------
+
+/** The best score as the array and a background make it, where the page does not know it. */
+const USUAL_BEST = 17;
+
+/** What the page knows of the scores before a feat raises them. */
+export interface Before {
+  /**
+   * Strength to Charisma. Where the six numbers are not the page's own, counted
+   * from 0, but for the best one once the rules have raised it.
+   */
+  scores: number[];
+  /** The six numbers are the page's own: the array or dice. */
+  arranged: boolean;
+  /** Nothing before this step is left to the rules: these are the simulator's scores. */
+  exact: boolean;
+  /** Each ability that another feat raises, once for each such feat. */
+  named: AbilityKey[];
+}
+
+/** Nothing is known and nothing else is raised. */
+const NOTHING: Before = { scores: [0, 0, 0, 0, 0, 0], arranged: false, exact: false, named: [] };
+
+/** The place of a feat: a level of the class, or from elsewhere. `own` is the pick that stands there. */
+export interface RaiseAt {
+  level?: number;
+  own?: FeatPick;
+}
+
+const at = (key: AbilityKey) => ABILITIES.findIndex((a) => a.key === key);
+
+/** Adds one point to the highest score below `most`, ties as the hero arranges them. */
+function addToBest(hero: Hero, scores: number[], most: number): void {
+  const open = bestFirst(
+    hero,
+    ABILITIES.map((a) => a.key),
+  ).filter((key) => scores[at(key)] < most);
+  const [best] = open.sort((a, b) => scores[at(b)] - scores[at(a)]);
+  if (best) scores[at(best)]++;
+}
+
 /**
- * What a feat raises until somebody says otherwise: all its points to the
- * ability that the hero arranges highest among those it names.
+ * The scores before the raise of the feat at this place. A level that is left to
+ * the rules counts as an improvement of the best score there is room for: an
+ * estimate, good enough for what is proposed and never said as a number.
  */
-export function featRaise(hero: Hero, raise: NonNullable<Feat['raise']>): AbilityKey[] {
-  const [first] = bestFirst(hero, raise.of);
-  return Array<AbilityKey>(raise.points).fill(first);
+export function raisedBefore(
+  hero: Hero,
+  list: Pick<FeatList, 'feats' | 'slots'>,
+  { level, own }: RaiseAt,
+): Before {
+  const picks = hero.feats ?? [];
+  const classPicks = picks.filter((p) => p.from === 'class' && p.level! <= hero.level);
+  const others = picks.filter((p) => p.from === 'other');
+  const earlierOthers = own ? others.slice(0, others.indexOf(own)) : others;
+  const earlier = level
+    ? classPicks.filter((p) => p.level! < level)
+    : [...classPicks, ...earlierOthers];
+  const byRules = list.slots.filter(
+    (slot) => slot < (level ?? hero.level + 1) && !classPicks.some((p) => p.level === slot),
+  );
+
+  const best = bestFirst(
+    hero,
+    ABILITIES.map((a) => a.key),
+  )[0];
+  const arranged = arrangedScores(hero);
+  const scores = arranged ? [...arranged] : [...NOTHING.scores];
+  if (!arranged && byRules.length) {
+    scores[at(best)] = Math.min(HIGHEST, USUAL_BEST + 2 * byRules.length);
+  }
+  const background = hero.background?.raise;
+  for (const key of background ?? []) scores[at(key)] = Math.min(HIGHEST, scores[at(key)] + 1);
+  if (arranged) {
+    // Without a background the rules give +2 and +1; each level left to them, two points.
+    if (!background) {
+      const [first, second] = [...ABILITIES.keys()].sort((a, b) => scores[b] - scores[a]);
+      scores[first] += 2;
+      scores[second] += 1;
+    }
+    for (let point = 0; point < byRules.length * 2; point++) addToBest(hero, scores, HIGHEST);
+  }
+  const named: AbilityKey[] = [];
+  for (const pick of earlier) {
+    const most = list.feats.find((f) => f.slug === pick.feat)?.raise?.most ?? HIGHEST;
+    for (const key of pick.choices?.raise ?? []) {
+      scores[at(key)] = Math.min(most, scores[at(key)] + 1);
+    }
+  }
+  // What is proposed looks at every other feat, the later ones too.
+  for (const pick of picks) {
+    if (pick === own || (pick.from === 'class' && pick.level! > hero.level)) continue;
+    named.push(...new Set(pick.choices?.raise ?? []));
+  }
+
+  return {
+    scores,
+    arranged: !!arranged,
+    exact: !!arranged && !!background && !byRules.length,
+    named,
+  };
+}
+
+/**
+ * The abilities a raise can go to, the one to propose first: those with room for
+ * all of it, then for some. Where the page does not know the scores, each gets
+ * one feat before any gets a second.
+ */
+export function proposed(
+  hero: Hero,
+  raise: NonNullable<Feat['raise']>,
+  before: Before = NOTHING,
+): AbilityKey[] {
+  const room = (key: AbilityKey) => Math.max(0, raise.most - before.scores[at(key)]);
+  const fits = (key: AbilityKey) => Math.min(raise.points, room(key));
+  const uses = (key: AbilityKey) =>
+    before.arranged ? 0 : before.named.filter((named) => named === key).length;
+  return bestFirst(hero, raise.of).sort((a, b) => fits(b) - fits(a) || uses(a) - uses(b));
+}
+
+/**
+ * What a feat raises until somebody says otherwise: all its points to one
+ * ability. With the page's own numbers, a point that would be lost goes to the
+ * next ability instead.
+ */
+export function featRaise(
+  hero: Hero,
+  raise: NonNullable<Feat['raise']>,
+  before: Before = NOTHING,
+): AbilityKey[] {
+  const [first] = proposed(hero, raise, before);
+  if (!before.arranged) return Array<AbilityKey>(raise.points).fill(first);
+  const order = bestFirst(hero, raise.of);
+  const chosen: AbilityKey[] = [];
+  for (let point = 0; point < raise.points; point++) {
+    const open = order.find(
+      (key) => before.scores[at(key)] + chosen.filter((c) => c === key).length < raise.most,
+    );
+    chosen.push(open ?? first);
+  }
+  return chosen;
 }
 
 // ---- What is sent --------------------------------------------------------

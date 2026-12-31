@@ -4,6 +4,7 @@
 import { sentFeats } from '../core/party/party-feats';
 import { nameOfSlug } from '../core/party/party-spells';
 import { ABILITIES, AbilityKey, FeatPick, Hero } from '../core/party/party.model';
+import { featFaults, rowOf } from './feat-faults';
 import type { HeroPart, Know } from './hero-parts';
 import { listed } from './old-result';
 
@@ -108,12 +109,12 @@ function levelSaid(before: Hero, after: Hero, know: Know): string {
   const [level] = changed;
   const was = classPick(before, level);
   const now = classPick(after, level);
-  if (!now) return `Level ${level}: by the rules.`;
-  if (now.feat !== was?.feat) return `Level ${level}: ${featName(now.feat, know)}.`;
+  if (!now) return `By the rules at level ${level}.`;
+  if (now.feat !== was?.feat) return `${featName(now.feat, know)} at level ${level}.`;
   if (String(now.choices?.raise) !== String(was.choices?.raise)) {
-    return `Level ${level}: ${raisePhrase(now.choices?.raise ?? [])}.`;
+    return `${raisePhrase(now.choices?.raise ?? [])} at level ${level}.`;
   }
-  return `Level ${level}: ${featName(now.feat, know)} is changed.`;
+  return `${featName(now.feat, know)} at level ${level} is changed.`;
 }
 
 export const featsPart: HeroPart = {
@@ -128,14 +129,16 @@ export const featsPart: HeroPart = {
     const from = background ? [backgroundName(background.slug, know)] : [];
     const names = [...from, ...feats.map(({ slug, pick }) => pickName(slug, pick, know))];
     const rest = names.length - PICKS_NAMED;
-    const count = `${feats.length} ${feats.length === 1 ? 'feat' : 'feats'}`;
+    // The background is named already: its own feat is not counted again.
+    const picked = feats.filter(({ pick }) => pick).length;
+    const count = `${picked} ${picked === 1 ? 'feat' : 'feats'}`;
     return {
       text:
         rest > 0
           ? `${names.slice(0, PICKS_NAMED).join(', ')} and ${rest} more`
           : names.join(', ') || 'By the rules',
       yours: true,
-      short: [...from, ...(feats.length ? [count] : [])].join(', ') || undefined,
+      short: [...from, ...(picked ? [count] : [])].join(', ') || undefined,
     };
   },
   issues(hero, know) {
@@ -155,17 +158,21 @@ export const featsPart: HeroPart = {
     for (const pick of hero.feats ?? []) {
       // The background's feat is the list's own.
       if (pick.from === 'background') continue;
-      const field = `feats-${hero.id}`;
       if (pick.from === 'class' && pick.level! > hero.level) {
         issues.push({
           text: `${featName(pick.feat, know)} is not used: they get a feat at level ${pick.level}, and they are level ${hero.level}.`,
           blocks: false,
-          field,
+          field: `feats-${hero.id}`,
         });
       } else if (!list.feats.some((feat) => feat.slug === pick.feat)) {
-        issues.push(unknown(`${nameOfSlug(pick.feat)} is not a feat the simulator knows.`, field));
+        issues.push(
+          unknown(`${nameOfSlug(pick.feat)} is not a feat the simulator knows.`, rowOf(hero, pick)),
+        );
       }
     }
+    issues.push(
+      ...featFaults(hero, list).map(({ text, field }) => ({ text, field, blocks: true })),
+    );
     return issues;
   },
   notPlayed(hero, know) {

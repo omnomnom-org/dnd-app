@@ -45,9 +45,20 @@
           class="pick"
           [attr.data-value]="option.value"
           [attr.aria-pressed]="chosen() === null ? null : option.value === chosen()"
-          (click)="picked.emit(option.value)"
+          [attr.aria-disabled]="option.barred ? true : null"
+          (click)="take(option)"
         >
           <span>{{ option.name }}</span>
+          @if (option.barred) {
+            <span class="note barred"
+              ><span class="visually-hidden">, </span>{{ option.barred }}</span
+            >
+          }
+          @if (option.needs) {
+            <span class="note needs"
+              ><span class="visually-hidden">, </span>Needs {{ option.needs }}</span
+            >
+          }
           @if (option.note) {
             <span class="note"><span class="visually-hidden">, </span>{{ option.note }}</span>
           }

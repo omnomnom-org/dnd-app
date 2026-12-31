@@ -271,12 +271,13 @@ describe('the background and the feats the browser keeps', () => {
     ]);
   });
 
-  it('keeps no background without a name, and at most 20 feats', () => {
-    const feats = Array.from({ length: 25 }, () => ({ feat: 'skilled', from: 'other' }));
+  // A character has at most 20; what is over is said on the card, so it is not dropped here.
+  it('keeps no background without a name, and no more feats than the page can name', () => {
+    const feats = Array.from({ length: 45 }, () => ({ feat: 'skilled', from: 'other' }));
     const hero = onlyHero({ ...HERO, background: { raise: ['str'] }, feats });
 
     expect(hero).not.toHaveProperty('background');
-    expect(hero.feats).toHaveLength(20);
+    expect(hero.feats).toHaveLength(40);
   });
 });
 

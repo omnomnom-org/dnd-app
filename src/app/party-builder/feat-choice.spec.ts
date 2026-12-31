@@ -21,7 +21,7 @@ describe('choosing a background and feats', () => {
   const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
   const input = (name: string, value: string) =>
     page.querySelector<HTMLInputElement>(`input[name="${name}-1"][value="${value}"]`)!;
-  const backgrounds = () => [...page.querySelectorAll('.background .option')].map(clean);
+  const backgrounds = () => [...page.querySelectorAll('.background .option')].map((e) => clean(e));
   const select = (points: 1 | 2) =>
     page.querySelector<HTMLSelectElement>(`select[data-points="${points}"]`)!;
   const swap = () => page.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -162,7 +162,7 @@ describe('choosing a background and feats', () => {
   const row = (level: number) =>
     page.querySelector<HTMLButtonElement>(`#level-1-${level} .level__row`)!;
   const rows = () => [...page.querySelectorAll('.level__row')];
-  const values = () => [...page.querySelectorAll('.level__value')].map(clean);
+  const values = () => [...page.querySelectorAll('.level__value')].map((e) => clean(e));
   const touch = (button: HTMLElement) => {
     button.click();
     fixture.detectChanges();
@@ -201,7 +201,7 @@ describe('choosing a background and feats', () => {
 
     touch(row(4));
     expect(row(4).getAttribute('aria-expanded')).toBe('true');
-    expect([...page.querySelectorAll('h4')].map(clean)).toEqual([
+    expect([...page.querySelectorAll('h4')].map((e) => clean(e))).toEqual([
       'Improvement',
       'General',
       'Origin',
@@ -290,7 +290,7 @@ describe('choosing a background and feats', () => {
     take(4, 'savage-attacker');
     expect(warning()).toBeNull();
     take(4, 'skilled');
-    expect(clean(warning()!)).toBe('This takes the place of +2 to their best score.');
+    expect(clean(warning()!)).toBe('This takes the place of the +2 that the rules would add.');
     take(4, 'two-weapon-fighting');
     expect(warning()).toBeTruthy();
     // What was taken stays in sight, though it is not played.
@@ -357,7 +357,7 @@ describe('choosing a background and feats', () => {
     expect(clean(page.querySelector('#level-1-5')!)).toContain(
       'The simulator does not know this feat.',
     );
-    expect(clean(page.querySelector('.kept')!)).toBe('Level 8: Grappler, from level 8 on');
+    expect(clean(page.querySelector('.kept .hint')!)).toBe('Level 8: Grappler, from level 8 on');
     // It can be taken back where it stands.
     touch(row(5));
     touch(page.querySelector<HTMLButtonElement>('app-pick-list button.pick')!);
@@ -406,13 +406,14 @@ describe('choosing a background and feats', () => {
 
     touch(add()!);
     touch(option('ability-score-improvement'));
+    // The rules have raised Strength at level 4: two more points would not both count.
     expect(hero.feats![1]).toEqual({
       feat: 'ability-score-improvement',
       from: 'other',
-      choices: { raise: ['str', 'str'] },
+      choices: { raise: ['con', 'con'] },
     });
-    expect(titles()).toEqual(['Alert', '+2 Strength']);
-    expect(clean(remove(1))).toBe('Remove +2 Strength');
+    expect(titles()).toEqual(['Alert', '+2 Constitution']);
+    expect(clean(remove(1))).toBe('Remove +2 Constitution');
 
     add()!.blur();
     touch(remove(0));
@@ -462,6 +463,190 @@ describe('choosing a background and feats', () => {
     expect(clean(remove(1))).toBe('Remove Lucky');
   });
 
+  const at = (selector: string) => {
+    const found = page.querySelector(selector)!;
+    const id = found.getAttribute('aria-describedby');
+    return id ? clean(page.querySelector(`#${id}`)!) : '';
+  };
+  const price = () => page.querySelector('.price');
+  const over = () => page.querySelector('.over');
+
+  it('keeps what is taken in its place, says so in words and does not let it be chosen', () => {
+    show({
+      ...fighter,
+      level: 8,
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [{ feat: 'archery', from: 'class', level: 6 }],
+    });
+    serve();
+    touch(row(4));
+    for (const slug of ['alert', 'archery']) {
+      expect(option(slug).getAttribute('aria-disabled'), slug).toBe('true');
+      expect(clean(option(slug))).toContain(', already taken');
+      // A button that is disabled outright would not be reached.
+      expect(option(slug).disabled).toBe(false);
+    }
+    expect(option('defense').getAttribute('aria-disabled')).toBeNull();
+    expect(clean(option('grappler'))).toContain(', Needs Strength or Dexterity 13');
+    touch(option('alert'));
+    expect(changes).toEqual([]);
+    expect(page.querySelector('app-pick-list')).toBeTruthy();
+
+    // What may be taken again, and the row’s own pick, stay free.
+    touch(row(6));
+    expect(option('archery').getAttribute('aria-disabled')).toBeNull();
+    expect(option('skilled').getAttribute('aria-disabled')).toBeNull();
+    touch(add()!);
+    expect(option('archery').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('says what the simulator would refuse at the row where it can be put right', () => {
+    show({
+      ...fighter,
+      classSlug: 'wizard',
+      role: 'controller',
+      level: 8,
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [
+        { feat: 'archery', from: 'class', level: 4 },
+        { feat: 'alert', from: 'other' },
+      ],
+    });
+    serve();
+    expect(at('#level-1-4')).toBe('Archery does not fit: it needs the Fighting Style feature.');
+    expect(at('#other-1-0')).toBe('Alert is taken twice: Criminal already gives it.');
+    // The same reason from the simulator is not said twice.
+    fixture.componentRef.setInput('reported', [
+      {
+        field: 'party[0].feats[1].feat',
+        message: 'Alert is taken twice: Criminal already gives it',
+      },
+    ]);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('#other-1-0-faults li')).toHaveLength(1);
+  });
+
+  it('offers only the way back at a level that gives no feat any more', () => {
+    show({
+      ...fighter,
+      classSlug: 'wizard',
+      role: 'controller',
+      level: 8,
+      feats: [{ feat: 'skilled', from: 'class', level: 6 }],
+    });
+    serve();
+    expect(at('#level-1-6')).toContain('they get no feat from their class at level 6');
+    touch(row(6));
+    expect(offered()).toEqual([]);
+    expect([...page.querySelectorAll('app-pick-list button')].map((e) => clean(e))).toEqual([
+      'By the rules: raises the best score',
+    ]);
+    expect(price()).toBeNull();
+    touch(page.querySelector<HTMLButtonElement>('app-pick-list button.pick')!);
+    expect(hero.feats).toBeUndefined();
+  });
+
+  it('removes what waits for a level with its own button', () => {
+    const feats: FeatPick[] = [
+      { feat: 'alert', from: 'class', level: 8 },
+      { feat: 'skilled', from: 'other' },
+    ];
+    show({ ...fighter, level: 4, feats });
+    serve();
+    const button = page.querySelector<HTMLButtonElement>('.kept button')!;
+    expect(clean(button)).toBe('Remove Alert');
+    touch(button);
+    expect(hero.feats).toEqual([feats[1]]);
+    expect(page.querySelector('.kept')).toBeNull();
+  });
+
+  it('says before anything is picked at a level what it takes the place of', () => {
+    show(fighter);
+    serve();
+    expect(clean(row(4).querySelector('.level__act')!)).toBe('Choose');
+    expect(price()).toBeNull();
+    touch(row(4));
+    expect(clean(price()!)).toBe('This takes the place of the +2 that the rules would add.');
+    touch(option('grappler'));
+    expect(clean(row(4).querySelector('.level__act')!)).toBe('Change');
+    // One point where the rules would add two, and a boon likewise.
+    expect(clean(warning()!)).toBe('This takes the place of the +2 that the rules would add.');
+    // From elsewhere nothing is given up.
+    touch(add()!);
+    expect(price()).toBeNull();
+    touch(option('skilled'));
+    expect(page.querySelector('.other .warning')).toBeNull();
+
+    show({ ...fighter, scores: fromSheet });
+    serve();
+    touch(row(4));
+    expect(price()).toBeNull();
+  });
+
+  it('says that no score goes above 20, and with the page’s own numbers only when a point is lost', () => {
+    show(fighter);
+    serve();
+    take(4, 'ability-score-improvement');
+    expect(clean(over()!)).toBe('No score goes above 20. What is over is lost.');
+    take(4, 'alert');
+    expect(over()).toBeNull();
+
+    // Strength 15 from the array, +2 from the background: 17 before level 4.
+    show({
+      ...fighter,
+      scores: { way: 'array', sheet: [] },
+      background: { slug: 'soldier', raise: ['str', 'str', 'con'] },
+    });
+    serve();
+    take(4, 'ability-score-improvement');
+    expect(over()).toBeNull();
+    const one: FeatPick = {
+      feat: 'ability-score-improvement',
+      from: 'class',
+      level: 4,
+      choices: { raise: ['str', 'str'] },
+    };
+    set({ ...hero, level: 8, feats: [one, { ...one, level: 6 }] });
+    serve();
+    expect(clean(page.querySelector('#level-1-6 .over')!)).toBe(
+      'No score goes above 20: Strength is 19 before this, so 1 point is lost.',
+    );
+  });
+
+  it('shares the points out to what still has room', () => {
+    show({
+      ...fighter,
+      level: 8,
+      feats: [{ feat: 'archery', from: 'class', level: 6 }],
+    });
+    serve();
+    // Level 4 is left to the rules, which raise Strength: two more would not both count.
+    take(8, 'ability-score-improvement');
+    expect(hero.feats![1].choices).toEqual({ raise: ['con', 'con'] });
+    touch(shape('two'));
+    expect(hero.feats![1].choices!.raise).toEqual(['con', 'dex']);
+    touch(shape('one'));
+    expect(hero.feats![1].choices!.raise).toEqual(['con', 'con']);
+  });
+
+  it('counts only the feats of levels the character has against the 20', () => {
+    const skilled: FeatPick = { feat: 'skilled', from: 'other' };
+    show({
+      ...fighter,
+      feats: [
+        { feat: 'alert', from: 'class', level: 8 },
+        ...Array.from({ length: 19 }, () => ({ ...skilled })),
+      ],
+    });
+    serve();
+    expect(add()).toBeTruthy();
+    set({ ...hero, level: 8 });
+    serve();
+    expect(add()).toBeNull();
+    set({ ...hero, feats: [...hero.feats!, { ...skilled }] });
+    expect(at('.feats')).toBe('21 feats are named, and a character has at most 20. Take 1 away.');
+  });
+
   it('says why the simulator refused at the row that it is about', () => {
     const grappler: FeatPick = { feat: 'grappler', from: 'class', choices: { raise: ['str'] } };
     show({
@@ -470,7 +655,7 @@ describe('choosing a background and feats', () => {
       background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
       feats: [
         { ...grappler, level: 4 },
-        { feat: 'alert', from: 'other' },
+        { feat: 'skilled', from: 'other' },
       ],
     });
     fixture.componentRef.setInput('reported', [
@@ -479,11 +664,6 @@ describe('choosing a background and feats', () => {
       { ...FEAT_REFUSALS.twice, field: 'party[0].feats[1].feat' },
     ]);
     serve();
-    const at = (selector: string) => {
-      const found = page.querySelector(selector)!;
-      const id = found.getAttribute('aria-describedby');
-      return id ? clean(page.querySelector(`#${id}`)!) : '';
-    };
     expect(at('.background')).toBe(FEAT_REFUSALS.background.message);
     expect(at('#level-1-4')).toBe(FEAT_REFUSALS.scores.message);
     expect(at('#level-1-6')).toBe('');
@@ -541,6 +721,31 @@ describe('a background on the Party Builder', () => {
 
   afterEach(() => page.remove());
 
+  it('does not play a feat that is taken twice, and says where it is', () => {
+    const level = page.querySelector<HTMLInputElement>('#party-level')!;
+    level.value = '4';
+    level.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    row().click();
+    fixture.detectChanges();
+    serve();
+    editor().querySelector<HTMLButtonElement>('.level__row')!.click();
+    fixture.detectChanges();
+    editor().querySelector<HTMLButtonElement>('button[data-value="alert"]')!.click();
+    fixture.detectChanges();
+    // Alert of the background comes after: it cannot be kept from being chosen.
+    editor().querySelector<HTMLInputElement>('input[value="criminal"]')!.click();
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+    expect([...page.querySelectorAll('.errors__list li')].map((e) => clean(e))).toEqual([
+      expect.stringContaining(
+        'Fighter 1, background and feats: Alert is taken twice: Criminal already gives it.',
+      ),
+    ]);
+    expect(http.match((r) => r.method === 'POST')).toHaveLength(0);
+  });
+
   it('is chosen from the card’s row, named there, and taken back with one touch', () => {
     // No list is asked for before the choice is opened.
     expect(http.match((r) => r.url === FEATS_URL)).toHaveLength(0);
@@ -552,7 +757,7 @@ describe('a background on the Party Builder', () => {
     editor().querySelector<HTMLInputElement>('input[value="criminal"]')!.click();
     fixture.detectChanges();
     expect(clean(row())).toContain('Criminal, Alert');
-    expect(clean(card().querySelector('.mine')!)).toBe('Yours: Criminal, 1 feat.');
+    expect(clean(card().querySelector('.mine')!)).toBe('Yours: Criminal.');
     expect(clean(editor().querySelector('.editor__said')!)).toBe('Criminal is chosen.');
 
     tap('Back to the rules', editor());

@@ -171,7 +171,7 @@ function notPlayedOf(entries: Json[], summed: boolean): string[] {
 
 function byRulesOf(hero: Json): RulesFeat[] {
   return arr(hero['feats'])
-    .map(obj)
+    .map((entry) => obj(entry))
     .filter((feat) => feat['chosenBy'] === 'standard')
     .map((feat) => ({
       level: num(feat['level']) ?? 0,

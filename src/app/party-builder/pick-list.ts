@@ -23,6 +23,10 @@ export interface PickOption {
   note: string;
   /** Not played yet: behind the button until it is asked for. */
   behind: boolean;
+  /** What it asks for, in the list's words. */
+  needs?: string;
+  /** Why it cannot be chosen, in words. It stays in its place and can be read. */
+  barred?: string;
 }
 
 export interface PickGroup {
@@ -93,6 +97,10 @@ export class PickList {
     if (!count) return `No ${this.noun()} of that name.`;
     return `${count} ${this.noun()}${count === 1 ? '' : 's'} found.`;
   });
+
+  protected take({ value, barred }: PickOption): void {
+    if (!barred) this.picked.emit(value);
+  }
 
   private only(keep: (option: PickOption) => boolean): PickGroup[] {
     return this.matched()

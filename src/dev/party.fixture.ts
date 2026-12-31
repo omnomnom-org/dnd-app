@@ -796,6 +796,9 @@ const SLOTS: Record<string, number[]> = {
   rogue: [4, 8, 10, 12, 16, 19],
 };
 const REPEATABLE = ['magic-initiate', 'skilled', 'ability-score-improvement'];
+/** From which level a category can be taken, and what a feat asks for. */
+const MIN_LEVELS: Record<string, number> = { general: 4, epic_boon: 19 };
+const FEAT_CHOICES: Record<string, string[]> = { alert: ['swap'], 'magic-initiate': ['list'] };
 const SPELLCASTING = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'wizard'];
 
 /** What a feat still needs at this class and level; empty when nothing. */
@@ -824,12 +827,15 @@ export function featList(classSlug: string, level: number) {
         slug,
         name,
         category: CATEGORIES[category],
-        minLevel: category === 'g' ? 4 : category === 'e' ? 19 : 1,
+        minLevel: MIN_LEVELS[CATEGORIES[category]] ?? 1,
         repeatable: REPEATABLE.includes(slug),
         fits: !lacks,
-        ...(lacks && { needs: lacks }),
-        ...(raise && { raise: { points: raise[0], of: raise[1].split(' ') } }),
-        choices: slug === 'alert' ? ['swap'] : slug === 'magic-initiate' ? ['list'] : [],
+        // The score Grappler asks for is named although the class and level fit.
+        ...((lacks || slug === 'grappler') && { needs: lacks || 'Strength or Dexterity 13' }),
+        ...(raise && {
+          raise: { points: raise[0], of: raise[1].split(' '), most: category === 'e' ? 30 : 20 },
+        }),
+        choices: FEAT_CHOICES[slug] ?? [],
         grade: GRADES[grade],
         text,
       };

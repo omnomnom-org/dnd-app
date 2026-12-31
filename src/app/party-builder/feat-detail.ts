@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { Feat, bestFirst, featRaise } from '../core/party/party-feats';
+import { Before, Feat, proposed } from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
 import { ABILITIES, AbilityKey, FeatChoices, Hero, MAGIC_LISTS } from '../core/party/party.model';
 import { nameOfSlug } from '../core/party/party-spells';
+import { listed } from './old-result';
 
 const nameOf = (key: AbilityKey) => ABILITIES.find((a) => a.key === key)!.name;
 
@@ -21,18 +22,40 @@ export class FeatDetail {
   readonly name = input.required<string>();
   /** It stands where the rules would raise the best score. */
   readonly forIncrease = input(false);
+  /** The scores before this feat raises them, as far as the page knows. */
+  readonly before = input.required<Before>();
   readonly changed = output<FeatChoices | undefined>();
 
   protected readonly sheet = computed(() => choiceOf(this.hero()).way === 'sheet');
   protected readonly swaps = computed(() => this.choices()?.swap !== 'never');
   protected readonly lists = MAGIC_LISTS.map((slug) => ({ slug, name: nameOfSlug(slug) }));
 
-  protected readonly warns = computed(
-    () =>
-      this.forIncrease() &&
-      !this.sheet() &&
-      (this.feat().grade === 'not-played' || this.feat().grade === 'no-effect'),
-  );
+  /** It gives less than the increase of the rules: nothing that is played, or one point. */
+  protected readonly warns = computed(() => {
+    const { grade, raise } = this.feat();
+    if (!this.forIncrease() || this.sheet()) return false;
+    return grade === 'not-played' || grade === 'no-effect' || raise?.points === 1;
+  });
+
+  /** What no score can take: said always where the page does not know the scores. */
+  protected readonly over = computed(() => {
+    const raise = this.feat().raise;
+    if (!raise || this.sheet()) return '';
+    const { scores, exact } = this.before();
+    const limit = `No score goes above ${raise.most}`;
+    if (!exact) return `${limit}. What is over is lost.`;
+    const chosen = this.choices()?.raise ?? [];
+    let lost = 0;
+    const full = ABILITIES.flatMap(({ key, name }, i) => {
+      const over = scores[i] + chosen.filter((c) => c === key).length - raise.most;
+      if (over <= 0) return [];
+      lost += over;
+      return [`${name} is ${scores[i]}`];
+    });
+    if (!lost) return '';
+    const points = lost === 1 ? '1 point is' : `${lost} points are`;
+    return `${limit}: ${listed(full)} before this, so ${points} lost.`;
+  });
 
   /** The abilities the feat raises, and those chosen among them. */
   protected readonly raise = computed(() => {
@@ -50,8 +73,9 @@ export class FeatDetail {
 
   protected shareOut(shape: 'one' | 'two'): void {
     const raise = this.feat().raise!;
-    const [first, second] = bestFirst(this.hero(), raise.of);
-    this.set({ raise: shape === 'two' ? [first, second] : featRaise(this.hero(), raise) });
+    const [first, second] = proposed(this.hero(), raise, this.before());
+    const one = Array<AbilityKey>(raise.points).fill(first);
+    this.set({ raise: shape === 'two' ? [first, second] : one });
   }
 
   /** Gives the first or the second ability; the two change places when it has the other. */

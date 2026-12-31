@@ -164,9 +164,12 @@
             >
               <span class="level__title">Level {{ row.level }}</span>
               <span class="level__value">{{ row.value }}</span>
-              <span class="level__act">{{ open() === row.level ? 'Close' : 'Choose' }}</span>
+              <span class="level__act">{{ open() === row.level ? 'Close' : row.act }}</span>
             </button>
             @if (open() === row.level) {
+              @if (!sheet() && row.groups.length) {
+                <p class="hint price">This takes the place of the +2 that the rules would add.</p>
+              }
               <app-pick-list
                 [label]="'Feat at level ' + row.level"
                 noun="feat"
@@ -180,6 +183,7 @@
                 [hero]="hero()"
                 [feat]="row.feat"
                 [choices]="row.pick!.choices"
+                [before]="row.before"
                 [name]="'level-' + hero().id + '-' + row.level"
                 [forIncrease]="true"
                 (changed)="chooseWith(row.pick!, $event)"
@@ -189,8 +193,13 @@
             }
           </div>
         }
-        @for (line of kept(); track line) {
-          <p class="hint kept">{{ line }}</p>
+        @for (row of kept(); track row.line) {
+          <div class="other__head kept">
+            <span class="hint">{{ row.line }}</span>
+            <button type="button" class="btn btn--ghost other__remove" (click)="remove(row.pick)">
+              Remove<span class="visually-hidden"> {{ row.name }}</span>
+            </button>
+          </div>
         }
       </div>
     }
@@ -224,6 +233,7 @@
               [hero]="hero()"
               [feat]="row.feat"
               [choices]="row.pick.choices"
+              [before]="row.before"
               [name]="'other-' + hero().id + '-' + $index"
               (changed)="chooseWith(row.pick, $event)"
             />

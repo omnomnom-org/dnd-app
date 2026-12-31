@@ -12,8 +12,18 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FeatLists } from '../core/party/feat-lists';
-import { FieldError, memberPath } from '../core/party/party-errors';
-import { Background, Feat, MAX_FEATS, backgroundRaise, featRaise } from '../core/party/party-feats';
+import { FieldError, memberPath, sameReason } from '../core/party/party-errors';
+import {
+  Background,
+  Feat,
+  FeatList,
+  MAX_FEATS,
+  RaiseAt,
+  backgroundRaise,
+  featRaise,
+  raisedBefore,
+  sentFeats,
+} from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
 import { gradeNote } from '../core/party/party-spells';
 import {
@@ -27,7 +37,8 @@ import {
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
 import { FeatDetail } from './feat-detail';
-import { featName, featRow, pickName } from './feats-part';
+import { barred } from './feat-faults';
+import { featName, featRow, featsPart, pickName } from './feats-part';
 import { focusAfterRender } from './focus-after-render';
 import { injectKnow } from './hero-parts';
 import { listed } from './old-result';
@@ -42,16 +53,14 @@ const CATEGORIES: Record<string, string> = {
   fighting_style: 'Fighting Style',
   epic_boon: 'Epic Boon',
 };
-const groupOf = (feat: Feat) =>
-  feat.slug === 'ability-score-improvement'
-    ? 'Improvement'
-    : Object.hasOwn(CATEGORIES, feat.category)
-      ? CATEGORIES[feat.category]
-      : 'General';
+function groupOf({ slug, category }: Feat): string {
+  if (slug === 'ability-score-improvement') return 'Improvement';
+  return Object.hasOwn(CATEGORIES, category) ? CATEGORIES[category] : 'General';
+}
 
-/** The feats that fit, in their groups. */
-function groupsOf(feats: readonly Feat[], level: number): PickGroup[] {
-  const fitting = feats.filter((feat) => feat.fits && feat.minLevel <= level);
+/** The feats that fit at this level, in their groups; `why` not, for those that cannot be taken. */
+function groupsOf(list: FeatList, level: number, why: ReadonlyMap<string, string>): PickGroup[] {
+  const fitting = list.feats.filter((feat) => feat.fits && feat.minLevel <= level);
   return GROUPS.map((title) => ({
     title,
     options: fitting
@@ -61,6 +70,8 @@ function groupsOf(feats: readonly Feat[], level: number): PickGroup[] {
         name: feat.name,
         note: gradeNote(feat.grade, feat.text),
         behind: feat.grade === 'not-played',
+        needs: feat.needs,
+        barred: why.get(feat.slug),
       })),
   })).filter((group) => group.options.length > 0);
 }
@@ -132,12 +143,17 @@ export class FeatChoice {
     };
   });
 
-  /** What was reported, by the row it stands at. */
+  /** What the page knows would be refused and what was reported, by the row it stands at. */
   protected readonly refused = computed(() => {
     const rows = new Map<string, string[]>();
+    const add = (row: string, line: string) => rows.set(row, [...(rows.get(row) ?? []), line]);
+    for (const issue of featsPart.issues(this.hero(), this.know)) {
+      if (issue.blocks) add(issue.field!, issue.text);
+    }
     for (const { field, message } of this.reported()) {
       const row = featRow(this.hero(), memberPath(field));
-      rows.set(row, [...(rows.get(row) ?? []), message]);
+      // The simulator may say what the page says already.
+      if (!rows.get(row)?.some((line) => sameReason(line, message))) add(row, message);
     }
     return rows;
   });
@@ -175,8 +191,13 @@ export class FeatChoice {
           level,
           pick,
           feat,
+          act: pick ? 'Change' : 'Choose',
           value: pick ? this.valueOf(pick) : this.byTheRules(),
-          groups: groupsOf(list.feats, level),
+          before: raisedBefore(this.hero(), list, { level, own: pick }),
+          // A level without a feat keeps its row only so that the pick can be taken back.
+          groups: list.slots.includes(level)
+            ? groupsOf(list, level, barred(this.hero(), list, pick))
+            : [],
         };
       });
   });
@@ -186,25 +207,34 @@ export class FeatChoice {
     this.classPicks()
       .filter((pick) => pick.level! > this.level())
       .sort((a, b) => a.level! - b.level!)
-      .map(
-        (pick) =>
-          `Level ${pick.level}: ${featName(pick.feat, this.know)}, from level ${pick.level} on`,
-      ),
+      .map((pick) => {
+        const name = featName(pick.feat, this.know);
+        return { pick, name, line: `Level ${pick.level}: ${name}, from level ${pick.level} on` };
+      }),
   );
 
   /** The feats that did not come from the class or the background. */
-  protected readonly others = computed(() =>
-    (this.hero().feats ?? [])
+  protected readonly others = computed(() => {
+    const list = this.list();
+    if (!list) return [];
+    return (this.hero().feats ?? [])
       .filter((pick) => pick.from === 'other')
       .map((pick) => ({
         pick,
-        feat: this.list()?.feats.find((f) => f.slug === pick.feat),
+        feat: list.feats.find((f) => f.slug === pick.feat),
         value: this.valueOf(pick),
-      })),
-  );
+        before: raisedBefore(this.hero(), list, { own: pick }),
+      }));
+  });
 
-  protected readonly elsewhere = computed(() => groupsOf(this.list()?.feats ?? [], this.level()));
-  protected readonly full = computed(() => (this.hero().feats?.length ?? 0) >= MAX_FEATS);
+  protected readonly elsewhere = computed(() => {
+    const list = this.list();
+    return list ? groupsOf(list, this.level(), barred(this.hero(), list)) : [];
+  });
+  /** No more feats can be named; those of levels the character does not have are not. */
+  protected readonly full = computed(
+    () => (sentFeats(this.hero()).feats?.length ?? 0) >= MAX_FEATS,
+  );
 
   /** For screen readers: the wait for the list, and its arrival. */
   protected readonly news = computed(() => {
@@ -272,8 +302,9 @@ export class FeatChoice {
 
   protected remove(pick: FeatPick): void {
     const feats = this.hero().feats!.filter((p) => p !== pick);
-    // The button that was tapped goes away.
-    focusAfterRender(this.host, `#add-${this.hero().id}`, this.injector);
+    // The button that was tapped goes away; with too many feats there is none to add one.
+    const id = this.hero().id;
+    focusAfterRender(this.host, [`#add-${id}`, `#feats-${id}`], this.injector);
     this.changed.emit({ feats: feats.length ? feats : undefined });
   }
 
@@ -285,13 +316,15 @@ export class FeatChoice {
     // The list, and the button that was tapped in it, go away.
     focusAfterRender(this.host, `#level-${this.hero().id}-${level} button`, this.injector);
     if ((before?.feat ?? '') === slug) return;
-    const pick = this.pickOf(slug, { from: 'class', level });
-    const next = !slug
-      ? feats.filter((p) => p !== before)
-      : before
-        ? feats.map((p) => (p === before ? pick : p))
-        : [...feats, pick];
+    const next = this.changedAt(feats, level, slug, before);
     this.changed.emit({ feats: next.length ? next : undefined });
+  }
+
+  /** The picks with this feat at the level, in the place of the one that stood there. */
+  private changedAt(feats: FeatPick[], level: number, slug: string, before?: FeatPick): FeatPick[] {
+    if (!slug) return feats.filter((p) => p !== before);
+    const pick = this.pickOf(slug, { from: 'class', level }, before);
+    return before ? feats.map((p) => (p === before ? pick : p)) : [...feats, pick];
   }
 
   protected chooseWith(pick: FeatPick, choices: FeatChoices | undefined): void {
@@ -316,13 +349,16 @@ export class FeatChoice {
     return feats?.length ? feats : undefined;
   }
 
-  /** A new pick; what it raises stands until somebody says otherwise. */
-  private pickOf(slug: string, at: Pick<FeatPick, 'from' | 'level'>): FeatPick {
-    const raise = this.list()!.feats.find((f) => f.slug === slug)?.raise;
+  /** A new pick; what it raises stands until somebody says otherwise. `own` is the one it replaces. */
+  private pickOf(slug: string, at: Pick<FeatPick, 'from' | 'level'>, own?: FeatPick): FeatPick {
+    const list = this.list()!;
+    const raise = list.feats.find((f) => f.slug === slug)?.raise;
+    if (!raise) return { feat: slug, ...at };
+    const place: RaiseAt = { level: at.level, own };
     return {
       feat: slug,
       ...at,
-      ...(raise && { choices: { raise: featRaise(this.hero(), raise) } }),
+      choices: { raise: featRaise(this.hero(), raise, raisedBefore(this.hero(), list, place)) },
     };
   }
 
@@ -333,7 +369,7 @@ export class FeatChoice {
 
   private noteOf({ abilities, feat }: Background): string {
     const name = this.list()!.feats.find((f) => f.slug === feat)?.name;
-    const scores = listed(abilities.map(nameOf));
+    const scores = listed(abilities.map((key) => nameOf(key)));
     return name ? `${scores}. Feat: ${name}.` : `${scores}.`;
   }
 }
