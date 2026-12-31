@@ -28,6 +28,7 @@
 }
 
 .ladder {
+  container-type: inline-size;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -70,6 +71,16 @@
   }
   .ladder__key {
     opacity: 0.45;
+  }
+}
+// Where name and count do not fit side by side, as with large text, the count goes below.
+@container (width < 18rem) {
+  .ladder li {
+    grid-template-columns: 1rem minmax(0, 1fr);
+  }
+  .ladder__count {
+    grid-column: 2;
+    white-space: normal;
   }
 }
 .chip {
