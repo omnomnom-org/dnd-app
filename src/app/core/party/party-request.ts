@@ -67,7 +67,7 @@ export function buildRequest(
   step: { runs: number; seed: number },
   enemies: readonly Enemy[] | null = null,
 ): SimulateRequest {
-  const base = { party: heroes.map(member), runs: step.runs, seed: step.seed };
+  const base = { party: heroes.map(member), runs: step.runs, seed: step.seed, story: true };
   if (enemies) return { ...base, enemies: [...enemies] };
   if (fight.kind === 'monsters') {
     return {

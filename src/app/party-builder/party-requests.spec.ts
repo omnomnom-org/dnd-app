@@ -60,7 +60,7 @@ describe('the request the Encounter Simulator sends', () => {
   it('is the same for six characters nobody changed', async () => {
     const classes = ['barbarian', 'bard', 'cleric', 'fighter', 'rogue', 'wizard'];
     expect(await send(classes.map((slug, i) => hero(i + 1, slug)))).toBe(
-      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"barbarian"}},{"type":"build","level":5,"name":"Hero 2","role":"buffer","genome":{"classSlug":"bard"}},{"type":"build","level":5,"name":"Hero 3","role":"healer","genome":{"classSlug":"cleric"}},{"type":"build","level":5,"name":"Hero 4","role":"tank","genome":{"classSlug":"fighter"}},{"type":"build","level":5,"name":"Hero 5","role":"burst","genome":{"classSlug":"rogue"}},{"type":"build","level":5,"name":"Hero 6","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"barbarian"}},{"type":"build","level":5,"name":"Hero 2","role":"buffer","genome":{"classSlug":"bard"}},{"type":"build","level":5,"name":"Hero 3","role":"healer","genome":{"classSlug":"cleric"}},{"type":"build","level":5,"name":"Hero 4","role":"tank","genome":{"classSlug":"fighter"}},{"type":"build","level":5,"name":"Hero 5","role":"burst","genome":{"classSlug":"rogue"}},{"type":"build","level":5,"name":"Hero 6","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"story":true,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
 
@@ -102,7 +102,7 @@ describe('the request the Encounter Simulator sends', () => {
       { slug: 'hill-giant', name: 'Hill Giant', cr: 5, count: 1 },
     ];
     expect(await send(heroes, { mode: 'monsters', picks })).toBe(
-      '{"party":[{"type":"build","level":20,"name":"Brannoch Vale","role":"tank","genome":{"classSlug":"fighter","abilityAssignment":[1,0,2,3,4,5]}},{"type":"build","level":5,"name":"Hero 2","role":"tank","genome":{"classSlug":"fighter"},"baseScores":{"str":15,"dex":18,"con":13,"int":12,"wis":9,"cha":6}},{"type":"build","level":5,"name":"Hero 3","role":"tank","genome":{"classSlug":"fighter"},"baseScores":{"str":14,"dex":18,"con":12,"int":10,"wis":9,"cha":8}},{"type":"build","level":5,"name":"Hero 4","role":"tank","genome":{"classSlug":"fighter"},"abilityScores":{"str":18,"dex":14,"con":10,"int":8,"wis":12,"cha":10}},{"type":"build","level":1,"name":"Hero 5","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longsword"}},{"type":"build","level":5,"name":"Hero 6","role":"burst","genome":{"classSlug":"rogue"}}],"runs":50,"seed":1,"enemies":[{"monsterSlug":"ogre","count":3},{"monsterSlug":"hill-giant","count":1}]}',
+      '{"party":[{"type":"build","level":20,"name":"Brannoch Vale","role":"tank","genome":{"classSlug":"fighter","abilityAssignment":[1,0,2,3,4,5]}},{"type":"build","level":5,"name":"Hero 2","role":"tank","genome":{"classSlug":"fighter"},"baseScores":{"str":15,"dex":18,"con":13,"int":12,"wis":9,"cha":6}},{"type":"build","level":5,"name":"Hero 3","role":"tank","genome":{"classSlug":"fighter"},"baseScores":{"str":14,"dex":18,"con":12,"int":10,"wis":9,"cha":8}},{"type":"build","level":5,"name":"Hero 4","role":"tank","genome":{"classSlug":"fighter"},"abilityScores":{"str":18,"dex":14,"con":10,"int":8,"wis":12,"cha":10}},{"type":"build","level":1,"name":"Hero 5","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longsword"}},{"type":"build","level":5,"name":"Hero 6","role":"burst","genome":{"classSlug":"rogue"}}],"runs":50,"seed":1,"story":true,"enemies":[{"monsterSlug":"ogre","count":3},{"monsterSlug":"hill-giant","count":1}]}',
     );
   });
 
@@ -126,7 +126,7 @@ describe('the request the Encounter Simulator sends', () => {
       }),
     ];
     expect(await send(heroes, { mode: 'cr', cr: 8, crShape: 'swarm' })).toBe(
-      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"burst","genome":{"classSlug":"wizard"},"spells":[{"prepared":["burning-hands","scorching-ray","fireball"],"cantrips":["fire-bolt","ray-of-frost"]}]},{"type":"build","level":5,"name":"Hero 2","role":"healer","genome":{"classSlug":"cleric"},"spells":[{"prepared":[],"cantrips":["sacred-flame"]}]},{"type":"build","level":5,"name":"Hero 3","role":"burst","genome":{"classSlug":"sorcerer"}},{"type":"build","level":7,"name":"Hero 4","role":"healer","genome":{"classSlug":"druid"},"spells":[{"prepared":["cure-wounds","moonbeam"],"cantrips":["produce-flame"]}]}],"runs":50,"seed":1,"challenge":{"cr":8,"shape":"swarm"}}',
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"burst","genome":{"classSlug":"wizard"},"spells":[{"prepared":["burning-hands","scorching-ray","fireball"],"cantrips":["fire-bolt","ray-of-frost"]}]},{"type":"build","level":5,"name":"Hero 2","role":"healer","genome":{"classSlug":"cleric"},"spells":[{"prepared":[],"cantrips":["sacred-flame"]}]},{"type":"build","level":5,"name":"Hero 3","role":"burst","genome":{"classSlug":"sorcerer"}},{"type":"build","level":7,"name":"Hero 4","role":"healer","genome":{"classSlug":"druid"},"spells":[{"prepared":["cure-wounds","moonbeam"],"cantrips":["produce-flame"]}]}],"runs":50,"seed":1,"story":true,"challenge":{"cr":8,"shape":"swarm"}}',
     );
   });
 
@@ -146,7 +146,7 @@ describe('the request the Encounter Simulator sends', () => {
     });
 
     expect(await send([fighter])).toBe(
-      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"story":true,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
 
@@ -159,7 +159,7 @@ describe('the request the Encounter Simulator sends', () => {
     // With a bow the fighter carries a second weapon for the magic one.
     const archer = hero(1, 'fighter', { weapon: 'Longbow', items });
     expect(await send([archer, hero(2, 'wizard', { items: [items[0]] })])).toBe(
-      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longbow"},"items":[{"item":"weapon-2","choices":{"on":"second"}},{"item":"elven-chain","choices":{"base":"Chain Mail"}}]},{"type":"build","level":5,"name":"Hero 2","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longbow"},"items":[{"item":"weapon-2","choices":{"on":"second"}},{"item":"elven-chain","choices":{"base":"Chain Mail"}}]},{"type":"build","level":5,"name":"Hero 2","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"story":true,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
 
@@ -172,7 +172,7 @@ describe('the request the Encounter Simulator sends', () => {
     const member = (id: number) =>
       `{"type":"build","level":17,"name":"Hero ${id}","role":"${classOf('warlock').roles[0]}","genome":{"classSlug":"warlock"},"spells":[{"prepared":["hex","mind-spike"],"cantrips":["eldritch-blast"]}]}`;
     expect(await send(heroes)).toBe(
-      `{"party":[${member(1)},${member(2)}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}`,
+      `{"party":[${member(1)},${member(2)}],"runs":50,"seed":1,"story":true,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}`,
     );
   });
 });

@@ -20,7 +20,7 @@ const UPSTREAM = 'https://dnd-app-sim/api/v1';
 const BODY_LIMIT = 64 * 1024;
 const MAX_RUNS = 300;
 /** What a fight request may hold at the top. The body that goes on is built from these. */
-const FIGHT_FIELDS = ['party', 'enemies', 'challenge', 'runs', 'seed'];
+const FIGHT_FIELDS = ['party', 'enemies', 'challenge', 'runs', 'seed', 'story'];
 const LIST_KEYS = ['q', 'limit'];
 /** The page asks for this many monsters at most. */
 const LIST_LIMIT = 20;

@@ -1,0 +1,95 @@
+// What the parts of the story of the fight share: their spacing, the bar, and
+// the patterns of its marks. Each kind of mark has a pattern of its own, so
+// that no two are told apart by colour alone; the colours are in styles.scss.
+
+@mixin part {
+  :host {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
+  h3,
+  h4 {
+    font-size: var(--text-base);
+  }
+}
+
+// Stretches as wide as their share, which the host of each sets as `flex-grow`.
+@mixin bar {
+  display: flex;
+  gap: 2px;
+  height: 1.5rem;
+
+  > .mark {
+    flex: 0 1 0;
+    min-width: 4px;
+  }
+}
+
+@mixin mark {
+  .mark {
+    box-sizing: border-box;
+    border: 1px solid var(--mark);
+    border-radius: 2px;
+    // The patterns are backgrounds: forced colours and print would leave an empty box.
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+  }
+  // Every mark in the text's colour, told apart by its pattern. Named twice to
+  // outweigh the colour each kind sets for itself below.
+  @media (forced-colors: active) {
+    .mark.mark {
+      --mark: CanvasText;
+    }
+  }
+}
+
+@mixin solid($color) {
+  --mark: var(#{$color});
+  background: var(--mark);
+}
+
+@mixin stripes($color, $angle) {
+  --mark: var(#{$color});
+  background: repeating-linear-gradient($angle, var(--mark) 0 3px, transparent 3px 6px);
+}
+
+@mixin dots($color) {
+  --mark: var(#{$color});
+  background: radial-gradient(var(--mark) 1.5px, transparent 2px) 0 0 / 5px 5px;
+}
+
+@mixin cross($color) {
+  --mark: var(#{$color});
+  background:
+    repeating-linear-gradient(45deg, var(--mark) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, var(--mark) 0 2px, transparent 2px 5px);
+}
+
+// The kinds of a hero's turns, in the bar and in its key.
+@mixin turns {
+  @include mark;
+  .mark--attacked {
+    @include solid(--chart-party);
+  }
+  .mark--helped {
+    @include stripes(--chart-help, 90deg);
+  }
+  .mark--other {
+    @include stripes(--chart-neutral, 0deg);
+  }
+  .mark--lost {
+    @include stripes(--chart-neutral, 135deg);
+  }
+  .mark--down {
+    @include dots(--chart-neutral);
+  }
+  .mark--dead {
+    @include cross(--chart-dead);
+  }
+}

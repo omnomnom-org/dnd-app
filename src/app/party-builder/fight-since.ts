@@ -5,8 +5,8 @@ import { Between } from './old-result';
 import { simLink } from './sim-pages';
 
 /** "22 points better"; the points are those between the two percentages that are shown. */
-function verdict(points: number): string {
-  if (!points) return 'The same';
+function verdict(points: number, alike: boolean): string {
+  if (!points) return alike ? 'The same' : 'About the same';
   const size = Math.abs(points);
   return `${size} ${size === 1 ? 'point' : 'points'} ${points > 0 ? 'better' : 'worse'}`;
 }
@@ -35,7 +35,7 @@ export class FightSince {
     const now = chanceOf(this.now().wins, this.now().runs);
     const points = now.point - then.point;
     return {
-      verdict: verdict(points),
+      verdict: verdict(points, then.headline === now.headline),
       was: then.headline,
       is: now.headline,
       // Where nothing differs there is nothing to put down to chance.

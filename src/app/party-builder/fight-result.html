@@ -128,12 +128,25 @@
     </section>
   }
 
+  @if (story(); as told) {
+    <section class="panel">
+      <app-story-ladder [ladder]="told.ladder" [runs]="told.runs" />
+    </section>
+    <section class="panel">
+      <app-story-course [tiles]="tiles()" [runs]="told.runs" />
+    </section>
+  }
+
   <section class="panel">
     <h3 id="results-each" tabindex="-1">What each one did, per fight</h3>
-    <p class="hint">
-      A character who is neither standing nor killed is down at 0 Hit Points. When nobody in the
-      party stands, the fight is lost, even if nobody was killed.
-    </p>
+    @if (story(); as told) {
+      <app-story-turns-key [runs]="told.runs" />
+    } @else {
+      <p class="hint">
+        A character who is neither standing nor killed is down at 0 Hit Points. When nobody in the
+        party stands, the fight is lost, even if nobody was killed.
+      </p>
+    }
     @if (hasSheet()) {
       <p class="hint">
         Compare Hit Points and Armor Class with your sheet; they cannot be typed in yet.
@@ -142,10 +155,17 @@
     <ul class="members">
       @for (row of members(); track row.id) {
         <li>
-          <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{ row.name }}</strong>
+          <span>
+            <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{
+              row.name
+            }}</strong><span class="members__class">{{ row.classLevel }}</span>
+          </span>
           <p>{{ row.line }}</p>
           @if (row.was) {
             <p class="hint member__was">{{ row.was }}</p>
+          }
+          @if (row.turns) {
+            <app-story-turns [node]="row.turns" [runs]="story()!.runs" />
           }
           @if (row.sheet) {
             <p class="hint">{{ row.sheet }}</p>
@@ -249,6 +269,9 @@
         </li>
       }
     </ul>
+    @if (story(); as told) {
+      <app-story-monsters [monsters]="told.monsters" [runs]="told.runs" />
+    }
   </section>
 
   <section class="panel trust">

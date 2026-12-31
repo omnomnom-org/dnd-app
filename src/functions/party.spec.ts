@@ -287,6 +287,13 @@ describe('POST /api/party/simulate', () => {
     }
   });
 
+  it('passes on the question for the story', async () => {
+    const { res, fetchStub } = await post({ ...FIGHT, story: true });
+
+    expect(res.status).toBe(200);
+    expect(sent(fetchStub).body).toMatchObject({ story: true });
+  });
+
   it('refuses and names every other field at the top', async () => {
     for (const name of ['level', 'includeLog', '__proto__']) {
       const body = `{"runs":50,${JSON.stringify(name)}:1}`;

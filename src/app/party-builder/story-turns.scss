@@ -1,0 +1,13 @@
+@use 'story-marks';
+@use 'party-parts';
+
+@include story-marks.part;
+@include story-marks.turns;
+
+:host {
+  gap: var(--space-1);
+}
+.turnbar {
+  @include story-marks.bar;
+  max-width: 46rem;
+}

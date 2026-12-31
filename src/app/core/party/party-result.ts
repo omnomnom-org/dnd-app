@@ -4,6 +4,7 @@
 
 import { abilityKeys } from './party-feats';
 import { gradeNote } from './party-spells';
+import { Story, readStory } from './party-story';
 import { ABILITIES, AbilityKey, ScoreChoice } from './party.model';
 
 export interface Note {
@@ -108,6 +109,8 @@ export interface PartyResult {
   wins: number;
   members: MemberResult[];
   fight: FightFacts;
+  /** How the fights went; `null` where the simulator does not tell. */
+  story: Story | null;
 }
 
 type Json = Record<string, unknown>;
@@ -332,11 +335,13 @@ export function readAnswer(body: unknown): PartyResult | null {
   const point = num(obj(answer['winRate'])['point']);
   const members = arr(answer['members']).filter((member) => obj(member)['side'] !== 'enemy');
   if (runs === null || runs <= 0 || point === null || members.length === 0) return null;
+  const wins = Math.round(point * runs);
   return {
     runs,
-    wins: Math.round(point * runs),
+    wins,
     members: members.map(memberOf),
     fight: fightOf(answer),
+    story: readStory(answer['story'], runs, wins),
   };
 }
 
@@ -357,6 +362,14 @@ export function percentOf(fraction: number): number {
   if (fraction <= 0) return 0;
   if (fraction >= 1) return 100;
   return Math.min(99, Math.max(1, Math.round(fraction * 100)));
+}
+
+/** The share of the fights as it is said: in words where rounding would make it none or all. */
+export function shareSaid(fights: number, runs: number): string {
+  const rounded = Math.round((100 * fights) / runs);
+  if (fights > 0 && rounded === 0) return 'less than 1%';
+  if (fights < runs && rounded === 100) return 'more than 99%';
+  return `${percentOf(fights / runs)}%`;
 }
 
 export interface Chance {
@@ -395,8 +408,7 @@ export function chanceOf(wins: number, runs: number): Chance {
   const low = Math.round(lo * 100);
   const high = Math.round(hi * 100);
   return {
-    // 99.8% is not 99%, and not yet 100%.
-    headline: Math.round((wins / runs) * 100) === 100 ? 'more than 99%' : `${point}%`,
+    headline: shareSaid(wins, runs),
     sentence: `of ${runs} fights won. With this many fights the true number lies most likely between ${low}% and ${high}%.`,
     point,
     lo: low,
