@@ -139,6 +139,7 @@ describe('FightResult', () => {
     const hero = {
       maxHp: 52,
       ac: 15,
+      scores: null,
       weaponName: 'Shortbow',
       armorName: 'Leather Armor',
       from: { weaponName: 'role', armorName: 'standard' },

@@ -1,18 +1,74 @@
 <div class="card" [class.card--open]="open()">
-  <h3 class="card__who">
-    <button
-      type="button"
-      class="card__toggle"
-      [attr.aria-expanded]="open()"
-      (click)="openChange.emit(!open())"
-    >
-      <span class="card__text">
-        <span class="hero__name">{{ hero().name || 'No name' }}</span>
-        <span class="hero__sub">{{ heroClass().name }} {{ hero().level }}, {{ role() }}</span>
-      </span>
-      <app-icon name="chevron-down" [size]="20" />
-    </button>
-  </h3>
+  <div class="face">
+    <h3 class="card__who">
+      <button
+        type="button"
+        class="card__toggle"
+        [attr.aria-expanded]="open()"
+        (click)="openChange.emit(!open())"
+      >
+        <span class="card__text">
+          <span class="hero__name">{{ hero().name || 'No name' }}</span>
+          <span class="hero__sub">{{ heroClass().name }} {{ hero().level }}, {{ role() }}</span>
+        </span>
+        <app-icon name="chevron-down" [size]="20" />
+      </button>
+    </h3>
+
+    @if (numbers(); as known) {
+      <dl class="nums" [class.nums--old]="old()">
+        <div class="nums__main">
+          <dt><span aria-hidden="true">HP</span><span class="visually-hidden">Hit Points</span></dt>
+          <dd>{{ known.hp ?? '–' }}</dd>
+        </div>
+        <div class="nums__main">
+          <dt>
+            <span aria-hidden="true">AC</span><span class="visually-hidden">Armor Class</span>
+          </dt>
+          <dd>{{ known.ac ?? '–' }}</dd>
+        </div>
+        @for (ability of abilities; track ability.key; let i = $index) {
+          <div>
+            <dt>
+              <span aria-hidden="true">{{ ability.short }}</span><span class="visually-hidden">{{
+                ability.name
+              }}</span>
+            </dt>
+            <dd>{{ known.scores?.[i] ?? '–' }}</dd>
+          </div>
+        }
+      </dl>
+    }
+
+    <p class="mine">
+      @if (numbers() && old()) {
+        <span class="hint mine__old">The numbers are from before your change.</span>
+      }
+      @if (yours()) {
+        <b>Yours:</b> {{ yours() }}.
+      } @else {
+        <span class="hint">Everything by the rules and the role.</span>
+      }
+    </p>
+
+    @if (!open()) {
+      @for (problem of problems(); track problem.text) {
+        <button
+          type="button"
+          class="bad"
+          [class.bad--blocks]="problem.blocks"
+          [attr.data-part]="problem.part"
+          (click)="edit.emit(problem.part)"
+        >
+          <app-icon name="alert" [size]="18" />
+          <span class="bad__text">{{ problem.text }}</span>
+          <span class="bad__change">
+            Change <span class="visually-hidden">{{ problem.title }} of {{ name() }}</span>
+          </span>
+        </button>
+      }
+    }
+  </div>
 
   @if (open()) {
     <ul class="rows">
@@ -50,20 +106,51 @@
       }
     </ul>
 
+    @if (summary() || story()) {
+      <div class="after">
+        @if (summary()) {
+          <p class="after__summary">{{ summary() }}</p>
+        }
+        @if (story()) {
+          <button type="button" class="after__story" (click)="storyWanted.emit()">
+            What {{ name() }} did in the last fight
+          </button>
+        }
+      </div>
+    }
+
     <div class="card__actions">
+      <button
+        type="button"
+        class="btn card__move card__up"
+        [attr.aria-disabled]="first() ? 'true' : null"
+        (click)="moved.emit(-1)"
+      >
+        <app-icon name="chevron-up" [size]="18" />
+        <span class="visually-hidden">Move {{ name() }} up</span>
+      </button>
+      <button
+        type="button"
+        class="btn card__move card__down"
+        [attr.aria-disabled]="last() ? 'true' : null"
+        (click)="moved.emit(1)"
+      >
+        <app-icon name="chevron-down" [size]="18" />
+        <span class="visually-hidden">Move {{ name() }} down</span>
+      </button>
       @if (!full()) {
-        <button type="button" class="btn" (click)="copied.emit()">
+        <button type="button" class="btn card__copy" (click)="copied.emit()">
           <app-icon name="copy" [size]="18" /> Copy
-          <span class="visually-hidden">{{ hero().name }}</span>
+          <span class="visually-hidden">{{ name() }}</span>
         </button>
-        <button type="button" class="btn" (click)="filled.emit()">
+        <button type="button" class="btn card__fill" (click)="filled.emit()">
           Fill the party with copies
-          <span class="visually-hidden">of {{ hero().name }}</span>
+          <span class="visually-hidden">of {{ name() }}</span>
         </button>
       }
       <button type="button" class="btn btn--ghost card__remove" (click)="removed.emit()">
         <app-icon name="x" [size]="18" /> Remove
-        <span class="visually-hidden">{{ hero().name }}</span>
+        <span class="visually-hidden">{{ name() }}</span>
       </button>
     </div>
   }

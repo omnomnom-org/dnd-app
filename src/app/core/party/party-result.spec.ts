@@ -18,6 +18,7 @@ const member: MemberResult = {
   alive: 0.81,
   maxHp: null,
   ac: null,
+  scores: null,
   filled: [],
   given: { scores: '', weapon: '' },
   notes: [],
@@ -132,6 +133,14 @@ describe('readAnswer', () => {
       { side: 'enemy', avgDamageDealt: 99 },
     ],
   };
+
+  it('reads the six scores as numbers, Strength first, and none where one is missing', () => {
+    const abilityScores = { cha: 10, str: 16, dex: 12, con: 15, int: 8, wis: 13 };
+    const read = (hero: object) => readAnswer({ ...answer, members: [{ hero }] })!.members[0];
+    expect(read({ abilityScores }).scores).toEqual([16, 12, 15, 8, 13, 10]);
+    expect(readAnswer(answer)!.members[0].scores).toBeNull();
+    expect(read({}).scores).toBeNull();
+  });
 
   it('counts wins and leaves the monsters out of the members', () => {
     const result = readAnswer(answer)!;

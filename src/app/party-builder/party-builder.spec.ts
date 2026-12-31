@@ -114,7 +114,12 @@ describe('PartyBuilder', () => {
     expect(text()).not.toContain('Add a character');
     openCard(0);
     // A full party has no room for a copy, so the card does not offer one.
-    expect(page.querySelector('.card__actions')!.textContent!.trim()).toBe('Remove Rogue 1');
+    const offered = [...page.querySelectorAll('.card__actions button')];
+    expect(offered.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'Move Rogue 1 up',
+      'Move Rogue 1 down',
+      'Remove Rogue 1',
+    ]);
   });
 
   it('copies and removes a character', () => {

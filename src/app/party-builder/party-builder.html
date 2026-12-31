@@ -49,12 +49,26 @@
       />
     }
 
+    @if (unfought()) {
+      <p class="hint party__unfought">
+        Hit Points, Armor Class and scores stand on each card after the first fight.
+      </p>
+    }
+
     @for (hero of heroes(); track hero.id) {
       <app-hero-card
         [attr.data-hero]="hero.id"
         [hero]="hero"
         [open]="openId() === hero.id"
         [full]="full()"
+        [first]="$first"
+        [last]="$last"
+        [numbers]="numbersOf(hero)"
+        [old]="isOld(hero)"
+        [summary]="summaryOf(hero)"
+        [story]="toldOf(hero)"
+        (moved)="move(hero, $event)"
+        (storyWanted)="seeStory(hero)"
         (openChange)="toggled(hero, $event)"
         (edit)="edit(hero, $event)"
         (copied)="copy(hero)"

@@ -8,7 +8,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { chanceOf } from '../core/party/party-result';
+import { MemberResult, chanceOf } from '../core/party/party-result';
+import { sameHero } from '../core/party/party-draft';
 import { Subscription } from 'rxjs';
 import {
   FieldError,
@@ -18,7 +19,7 @@ import {
   spellAt,
 } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
-import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
+import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party/party-roster';
 import { abilityAt, withChange } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
@@ -42,7 +43,7 @@ import { Icon } from '../shared/icon/icon';
 import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
-import { HeroCard } from './hero-card';
+import { CardNumbers, HeroCard } from './hero-card';
 import { HeroEditor } from './hero-editor';
 import { HERO_PARTS, PartId, droppedWeapon } from './hero-parts';
 import { Asked, called, oldSentence, readyText } from './old-result';
@@ -55,6 +56,13 @@ const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgo
 /** A reason on the page; `at` says whose it is and how it came. */
 interface Reason extends FieldError {
   at?: { id: number; message: string };
+}
+
+/** What a fight said of one character, and who they were when it was asked for. */
+interface Fought {
+  then: Hero;
+  numbers: CardNumbers;
+  summary: string;
 }
 
 @Component({
@@ -98,6 +106,12 @@ export class PartyBuilder {
   private readonly asked = signal<Asked | null>(null);
   // What the result on the page was asked for; "Try again" asks for the same.
   private readonly resultOf = signal<Asked | null>(null);
+  // By id, from the last fight that came back: it stays while the next one is played.
+  private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
+  /** No card has numbers yet. */
+  protected readonly unfought = computed(
+    () => !!this.heroes().length && !this.heroes().some((hero) => this.numbersOf(hero)),
+  );
   /** The percentage of the result that the newest one replaces. */
   protected readonly before = signal<number | null>(null);
 
@@ -202,7 +216,7 @@ export class PartyBuilder {
   }
 
   protected add(classSlug: string): void {
-    const heroes = addHero(this.heroes(), classSlug, this.level());
+    const heroes = addHero(this.heroes(), classSlug, this.level(), this.takenId());
     const added = heroes.at(-1)!;
     this.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
     this.choosing.set(false);
@@ -210,14 +224,14 @@ export class PartyBuilder {
   }
 
   protected copy(hero: Hero): void {
-    const heroes = copyHero(this.heroes(), hero);
+    const heroes = copyHero(this.heroes(), hero, this.takenId());
     const added = heroes.at(-1)!;
     this.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
     this.open(added.id);
   }
 
   protected fill(hero: Hero): void {
-    const heroes = fillParty(this.heroes(), hero);
+    const heroes = fillParty(this.heroes(), hero, this.takenId());
     const added = heroes.length - this.heroes().length;
     const copies = added === 1 ? '1 copy is' : `${added} copies are`;
     this.change(`${copies} added. ${heroes.length} of ${MAX_PARTY}.`, { heroes });
@@ -231,6 +245,42 @@ export class PartyBuilder {
     const next = heroes[Math.min(index, heroes.length - 1)];
     if (next) this.focusCard(next.id);
     else this.focus('.add-hero');
+  }
+
+  protected move(hero: Hero, by: -1 | 1): void {
+    const heroes = moveHero(this.heroes(), hero, by);
+    const place = heroes.findIndex((h) => h.id === hero.id);
+    if (heroes[place] === this.heroes()[place]) {
+      this.say(`${called(hero)} is ${by < 0 ? 'first' : 'last'} already.`);
+      return;
+    }
+    const text = `${called(hero)} is now number ${place + 1} of ${heroes.length}.`;
+    this.change(text, { heroes }, { heroId: hero.id });
+    // The card moves in the page, and the button loses the focus on the way.
+    this.focus(`[data-hero="${hero.id}"] .card__${by < 0 ? 'up' : 'down'}`);
+  }
+
+  /** A card's numbers. They come from here alone, so that one day they can come without a fight. */
+  protected numbersOf(hero: Hero): CardNumbers | null {
+    return this.fought().get(hero.id)?.numbers ?? null;
+  }
+
+  protected isOld(hero: Hero): boolean {
+    const then = this.fought().get(hero.id)?.then;
+    return !!then && !sameHero(hero, then);
+  }
+
+  protected summaryOf(hero: Hero): string {
+    return this.fought().get(hero.id)?.summary ?? '';
+  }
+
+  /** The result on the page says what this character did. */
+  protected toldOf(hero: Hero): boolean {
+    return !!this.shown()?.result && this.fought().has(hero.id);
+  }
+
+  protected seeStory(hero: Hero): void {
+    this.focus(`#did-${hero.id}`);
   }
 
   protected edit(hero: Hero, part: PartId): void {
@@ -378,9 +428,29 @@ export class PartyBuilder {
       const onPlay = !arrived && !!state.result && !!document.activeElement?.matches('.bar__play');
       arrived ||= !!state.result;
       this.state.set(state);
+      if (state.result) this.keepFought(state.result.members);
       if (state.failure?.kind === 'refused' && !state.result) this.showErrors();
       else if (onCancel || onPlay) this.focusResult();
     });
+  }
+
+  // The simulator counts the party by place, as it was when the fight was asked for.
+  private keepFought(members: readonly MemberResult[]): void {
+    const heroes = this.resultOf()!.heroes;
+    this.fought.set(
+      new Map(
+        members.slice(0, heroes.length).map((member, i) => {
+          const { maxHp: hp, ac, scores, summary } = member;
+          return [heroes[i].id, { then: heroes[i], numbers: { hp, ac, scores }, summary }];
+        }),
+      ),
+    );
+  }
+
+  // The numbers and the result know characters by id, so such an id is not given again.
+  private takenId(): number {
+    const asked = this.resultOf()?.heroes ?? [];
+    return Math.max(0, ...this.fought().keys(), ...asked.map((hero) => hero.id));
   }
 
   private setLevel(level: number): void {

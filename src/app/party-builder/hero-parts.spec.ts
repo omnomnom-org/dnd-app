@@ -205,6 +205,19 @@ describe('a new part', () => {
     expect(row.querySelector('.row__yours')).not.toBeNull();
   });
 
+  it('counts to the two problems of a closed card like any other', async () => {
+    const fixture = await create(HeroCard);
+    const sheet = { way: 'sheet', sheet: ['', '', '', '', '', ''] } as const;
+    fixture.componentRef.setInput('hero', { ...hero, name: '', scores: sheet });
+    fixture.detectChanges();
+    const boxes = () => [...fixture.nativeElement.querySelectorAll('.bad')] as HTMLElement[];
+    expect(boxes().map((box) => box.dataset['part'])).toEqual(['basics', 'scores']);
+    fixture.componentRef.setInput('hero', hero);
+    fixture.detectChanges();
+    expect(boxes().map((box) => box.dataset['part'])).toEqual(['items']);
+    expect(boxes()[0].classList).not.toContain('bad--blocks');
+  });
+
   it('has its editor, the next button of the part before it, and a way back', async () => {
     const fixture = await create(HeroEditor);
     const changes: Partial<Hero>[] = [];

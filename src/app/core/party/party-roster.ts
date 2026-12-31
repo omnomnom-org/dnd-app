@@ -14,30 +14,43 @@ export function nextName(heroes: readonly Hero[], base: string, from = 1): strin
   }
 }
 
-const nextId = (heroes: readonly Hero[]) => Math.max(0, ...heroes.map((hero) => hero.id)) + 1;
+// `taken`: the highest id that something else still knows a character by.
+const nextId = (heroes: readonly Hero[], taken: number) =>
+  Math.max(taken, ...heroes.map((hero) => hero.id)) + 1;
 
-export function addHero(heroes: readonly Hero[], classSlug: string, level: number): Hero[] {
+export function addHero(
+  heroes: readonly Hero[],
+  classSlug: string,
+  level: number,
+  taken = 0,
+): Hero[] {
   if (heroes.length >= MAX_PARTY) return [...heroes];
   const { slug, name, roles } = classOf(classSlug);
   return [
     ...heroes,
-    { id: nextId(heroes), name: nextName(heroes, name), classSlug: slug, role: roles[0], level },
+    {
+      id: nextId(heroes, taken),
+      name: nextName(heroes, name),
+      classSlug: slug,
+      role: roles[0],
+      level,
+    },
   ];
 }
 
-export function copyHero(heroes: readonly Hero[], source: Hero): Hero[] {
+export function copyHero(heroes: readonly Hero[], source: Hero, taken = 0): Hero[] {
   if (heroes.length >= MAX_PARTY) return [...heroes];
   const name = source.name.trim();
   // "Agent 47" is followed by "Agent 48". A number too long to count stays part of the name.
   const numbered = / (\d{1,6})$/.exec(name);
   const base = name.slice(0, numbered?.index) || classOf(source.classSlug).name;
   const from = numbered ? Number(numbered[1]) + 1 : 1;
-  return [...heroes, { ...source, id: nextId(heroes), name: nextName(heroes, base, from) }];
+  return [...heroes, { ...source, id: nextId(heroes, taken), name: nextName(heroes, base, from) }];
 }
 
-export function fillParty(heroes: readonly Hero[], source: Hero): Hero[] {
+export function fillParty(heroes: readonly Hero[], source: Hero, taken = 0): Hero[] {
   let filled = [...heroes];
-  while (filled.length < MAX_PARTY) filled = copyHero(filled, source);
+  while (filled.length < MAX_PARTY) filled = copyHero(filled, source, taken);
   return filled;
 }
 

@@ -36,6 +36,8 @@ describe('HeroCard', () => {
     card.copied.subscribe(() => said.push('copy'));
     card.filled.subscribe(() => said.push('fill'));
     card.removed.subscribe(() => said.push('remove'));
+    card.moved.subscribe((by) => said.push(`move ${by}`));
+    card.storyWanted.subscribe(() => said.push('story'));
     fixture.detectChanges();
     page = fixture.nativeElement;
   });
@@ -97,23 +99,110 @@ describe('HeroCard', () => {
   it('passes on copying, filling and removing, and names whom', () => {
     show('open', true);
     expect(acts().map(clean)).toEqual([
+      'Move Ash up',
+      'Move Ash down',
       'Copy Ash',
       'Fill the party with copies of Ash',
       'Remove Ash',
     ]);
     for (const button of acts()) (button as HTMLButtonElement).click();
-    expect(said).toEqual(['copy', 'fill', 'remove']);
+    expect(said).toEqual(['move -1', 'move 1', 'copy', 'fill', 'remove']);
   });
 
   it('offers no copy when the party is full', () => {
     show('open', true);
     show('full', true);
-    expect(acts().map(clean)).toEqual(['Remove Ash']);
+    expect(acts().map(clean)).toEqual(['Move Ash up', 'Move Ash down', 'Remove Ash']);
   });
 
   it('reads no spell list for somebody who picked nothing', () => {
     show('open', true);
     show('hero', { ...hero, classSlug: 'wizard', role: 'controller' });
     TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('has no numbers until a fight gave them, and then eight of them', () => {
+    expect(page.querySelector('.nums')).toBeNull();
+    show('numbers', { hp: 44, ac: 18, scores: [16, 13, 15, 8, 12, 10] });
+    const read = [...page.querySelectorAll('.nums div')].map((pair) => [
+      clean(pair.querySelector('dt [aria-hidden]')!),
+      clean(pair.querySelector('dt .visually-hidden')!),
+      clean(pair.querySelector('dd')!),
+    ]);
+    expect(read).toEqual([
+      ['HP', 'Hit Points', '44'],
+      ['AC', 'Armor Class', '18'],
+      ['STR', 'Strength', '16'],
+      ['DEX', 'Dexterity', '13'],
+      ['CON', 'Constitution', '15'],
+      ['INT', 'Intelligence', '8'],
+      ['WIS', 'Wisdom', '12'],
+      ['CHA', 'Charisma', '10'],
+    ]);
+  });
+
+  it('shows a gap for a number that did not come', () => {
+    show('numbers', { hp: null, ac: null, scores: null });
+    expect([...page.querySelectorAll('.nums dd')].map(clean)).toEqual(Array(8).fill('–'));
+  });
+
+  it('says when the numbers are from before a change', () => {
+    show('old', true);
+    expect(page.textContent).not.toContain('before your change');
+    show('numbers', { hp: 44, ac: 18, scores: null });
+    expect(page.querySelector('.nums')!.classList).toContain('nums--old');
+    expect(clean(page.querySelector('.mine')!)).toContain(
+      'The numbers are from before your change.',
+    );
+    show('old', false);
+    expect(page.querySelector('.nums')!.classList).not.toContain('nums--old');
+    expect(page.textContent).not.toContain('before your change');
+  });
+
+  it('says in a line what is theirs, in the order of the parts', () => {
+    const mine = () => clean(page.querySelector('.mine')!);
+    expect(mine()).toBe('Everything by the rules and the role.');
+    show('hero', { ...hero, weapon: 'Longsword', scores: { way: 'array' } });
+    expect(mine()).toBe('Yours: standard array, Longsword.');
+  });
+
+  it('shows what is wrong while closed, at most twice, each with its way there', () => {
+    const boxes = () => [...page.querySelectorAll<HTMLButtonElement>('.bad')];
+    expect(boxes()).toEqual([]);
+    const sheet = { way: 'sheet', sheet: ['', '', '', '', '', ''] } as const;
+    show('hero', { ...hero, name: '', scores: sheet });
+    expect(boxes().map((b) => b.dataset['part'])).toEqual(['basics', 'scores']);
+    expect(clean(boxes()[0])).toBe(
+      'Every character needs a name. Change name, class, level and role of A character',
+    );
+    expect(boxes()[0].classList).toContain('bad--blocks');
+    boxes()[1].click();
+    expect(said).toEqual(['edit scores']);
+    // The open card says it on the rows.
+    show('open', true);
+    expect(boxes()).toEqual([]);
+  });
+
+  it('moves no further than the party goes', () => {
+    show('open', true);
+    const move = (way: string) => page.querySelector(`.card__${way}`)!;
+    expect(move('up').getAttribute('aria-disabled')).toBeNull();
+    show('first', true);
+    expect(move('up').getAttribute('aria-disabled')).toBe('true');
+    expect(move('down').getAttribute('aria-disabled')).toBeNull();
+    show('last', true);
+    expect(move('down').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('says below the rows how the character fought, after a fight they were in', () => {
+    show('open', true);
+    expect(page.querySelector('.after')).toBeNull();
+    show('summary', 'Weaker than at the table.');
+    show('story', true);
+    expect(clean(page.querySelector('.after__summary')!)).toBe('Weaker than at the table.');
+    const link = page.querySelector<HTMLButtonElement>('.after__story')!;
+    expect(clean(link)).toBe('What Ash did in the last fight');
+    link.click();
+    expect(said).toEqual(['story']);
   });
 });

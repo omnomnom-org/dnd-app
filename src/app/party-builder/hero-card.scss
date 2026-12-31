@@ -1,11 +1,24 @@
 :host {
   display: block;
+  container: card / inline-size;
 }
 
 .card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
+}
+
+.face {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.face:hover {
+  background: color-mix(in srgb, var(--accent-gold) 7%, transparent);
 }
 
 .card__who {
@@ -32,9 +45,22 @@
   justify-content: space-between;
   gap: var(--space-2);
   min-height: 2.75rem;
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
+  padding: 0;
   background: none;
+}
+// The whole face opens the card; the buttons for what is wrong lie above this.
+.card__toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+}
+.card__toggle:focus-visible {
+  outline: none;
+}
+.card__toggle:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 .card__toggle app-icon {
   flex: none;
@@ -55,6 +81,90 @@
 .hero__sub {
   font-size: var(--text-sm);
   color: var(--text-muted);
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1.25fr)) repeat(6, minmax(0, 1fr));
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.nums div {
+  display: flex;
+  flex-direction: column;
+}
+.nums dt {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.nums dd {
+  margin: 0;
+  line-height: 1.3;
+}
+.nums .nums__main dd {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.16;
+}
+.nums .nums__main + div:not(.nums__main) {
+  border-left: 1px solid var(--border);
+}
+.nums.nums--old dd {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.mine {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.mine b {
+  color: var(--gold-text);
+}
+
+.bad {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--gold-text);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bad app-icon {
+  flex: none;
+  color: var(--gold-text);
+}
+.bad--blocks {
+  border-color: var(--danger);
+}
+.bad--blocks app-icon {
+  color: var(--danger);
+}
+.bad__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bad__change {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .rows {
@@ -132,6 +242,38 @@
   vertical-align: text-bottom;
 }
 
+.after {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding: var(--space-3) var(--space-3) 0;
+  font-size: var(--text-sm);
+}
+.after__summary {
+  margin: 0;
+}
+.after__story {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--link);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.card__move {
+  min-width: 2.75rem;
+}
+.card__move[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .card__actions {
   display: flex;
   flex-wrap: wrap;
@@ -140,4 +282,30 @@
 }
 .card__remove {
   margin-left: auto;
+}
+
+@container card (min-width: 32rem) {
+  .face {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: center;
+  }
+  .nums {
+    grid-area: 1 / 2;
+  }
+  .mine,
+  .bad {
+    grid-column: 1 / -1;
+  }
+  .card__toggle app-icon {
+    order: -1;
+  }
+  .card__text {
+    flex: 1;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .card {
+    border-color: var(--border-strong);
+  }
 }
