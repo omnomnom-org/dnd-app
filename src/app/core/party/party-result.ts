@@ -1,0 +1,265 @@
+// Reads the simulator's answer and turns numbers into sentences. Everything is
+// read defensively: unknown fields and codes are ignored, missing ones leave a
+// gap on the page and never break it.
+
+export interface Note {
+  code: string;
+  text: string;
+}
+
+export interface MemberResult {
+  damage: number;
+  healing: number;
+  prevented: number;
+  /** Fraction of fights at whose end the character had not died. */
+  alive: number;
+  maxHp: number | null;
+  ac: number | null;
+  /** What the simulator chose, grouped by where it came from. */
+  filled: { from: string; items: string[] }[];
+  notes: Note[];
+  /** What is not, or only partly, played for this character. */
+  notPlayed: string[];
+}
+
+export interface Opponent {
+  slug: string;
+  name: string;
+  cr: number | null;
+  count: number;
+}
+
+export interface Budget {
+  low: number;
+  moderate: number;
+  high: number;
+}
+
+/** What the answer says about the fight itself. */
+export interface FightFacts {
+  xp: number | null;
+  budget: Budget | null;
+  enemies: Opponent[];
+  /** The XP spent against the plain budget, as a difference in percent. */
+  reachedPercent: number | null;
+  sameAsUnchanged: boolean;
+  warnings: string[];
+}
+
+export interface PartyResult {
+  runs: number;
+  wins: number;
+  members: MemberResult[];
+  fight: FightFacts;
+}
+
+type Json = Record<string, unknown>;
+
+const obj = (value: unknown): Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
+const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const num = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+const GEAR_FIELDS = [
+  'abilityScores',
+  'weaponName',
+  'armorName',
+  'shield',
+  'twoHanded',
+  'fightingStyle',
+  'spells',
+] as const;
+
+function gearText(field: (typeof GEAR_FIELDS)[number], hero: Json): string {
+  const value = hero[field];
+  switch (field) {
+    case 'abilityScores': {
+      const scores = Object.entries(obj(value)).filter(([, score]) => num(score) !== null);
+      return scores.map(([ability, score]) => `${ability.toUpperCase()} ${score}`).join(', ');
+    }
+    case 'weaponName':
+      return str(value);
+    case 'armorName':
+      return str(value) || 'no armor';
+    case 'shield':
+      return value === true ? 'shield' : '';
+    case 'twoHanded':
+      return value === true ? 'weapon held in both hands' : '';
+    case 'fightingStyle':
+      return str(value) ? `${str(value).replace(/-/g, ' ')} fighting style` : '';
+    case 'spells':
+      return arr(value).length ? 'spells' : '';
+  }
+}
+
+function filledOf(hero: Json): MemberResult['filled'] {
+  const from = obj(hero['from']);
+  const groups = new Map<string, string[]>();
+  for (const field of GEAR_FIELDS) {
+    const source = str(from[field]);
+    const text = source && source !== 'user' ? gearText(field, hero) : '';
+    if (text) groups.set(source, [...(groups.get(source) ?? []), text]);
+  }
+  return [...groups].map(([source, items]) => ({ from: source, items }));
+}
+
+// The contract does not fix where `fidelity` stands, so both places are read.
+function notPlayedOf(member: Json, hero: Json): string[] {
+  const fidelity = obj(hero['fidelity'] ?? member['fidelity']);
+  return arr(fidelity['entries'])
+    .map(obj)
+    .filter((entry) => entry['grade'] !== 'full')
+    .map((entry) => [str(entry['name']), str(entry['text'])].filter(Boolean).join(': '))
+    .filter(Boolean);
+}
+
+function memberOf(value: unknown): MemberResult {
+  const member = obj(value);
+  const hero = obj(member['hero']);
+  return {
+    damage: num(member['avgDamageDealt']) ?? 0,
+    healing: num(member['avgHealingDone']) ?? 0,
+    prevented: num(member['avgActionsDenied']) ?? 0,
+    alive: num(member['survivalRate']) ?? 0,
+    maxHp: num(hero['maxHp']),
+    ac: num(hero['ac']),
+    filled: filledOf(hero),
+    notes: arr(hero['notes'])
+      .map(obj)
+      .map((note) => ({ code: str(note['code']), text: str(note['text']) }))
+      .filter((note) => note.text),
+    notPlayed: notPlayedOf(member, hero),
+  };
+}
+
+function fightOf(answer: Json): FightFacts {
+  const difficulty = obj(answer['difficulty']);
+  const challenge = obj(answer['challenge']);
+  const budget = obj(difficulty['budget']);
+  const low = num(budget['low']);
+  const moderate = num(budget['moderate']);
+  const high = num(budget['high']);
+  return {
+    xp: num(difficulty['xp']) ?? num(challenge['xp']),
+    budget: low !== null && moderate !== null && high !== null ? { low, moderate, high } : null,
+    enemies: arr(challenge['enemies'])
+      .map(obj)
+      .map((enemy) => ({
+        slug: str(enemy['monsterSlug']),
+        name: str(enemy['name']) || str(enemy['monsterSlug']),
+        cr: num(enemy['cr']),
+        count: num(enemy['count']) ?? 1,
+      }))
+      .filter((enemy) => enemy.slug),
+    reachedPercent: num(challenge['reachedPercent']),
+    sameAsUnchanged: challenge['sameAsUnchanged'] === true,
+    warnings: arr(difficulty['warnings'])
+      .map((warning) => str(obj(warning)['text']))
+      .filter(Boolean),
+  };
+}
+
+/** `null` when the body is not an answer this page can count. */
+export function readAnswer(body: unknown): PartyResult | null {
+  const answer = obj(body);
+  const runs = num(answer['runs']);
+  const point = num(obj(answer['winRate'])['point']);
+  const members = arr(answer['members']).filter((member) => obj(member)['side'] !== 'enemy');
+  if (runs === null || runs <= 0 || point === null || members.length === 0) return null;
+  return {
+    runs,
+    wins: Math.round(point * runs),
+    members: members.map(memberOf),
+    fight: fightOf(answer),
+  };
+}
+
+// ---- Words ---------------------------------------------------------------
+
+/** 95 % Wilson score interval of `wins` out of `runs`, as fractions. */
+export function wilson(wins: number, runs: number): { lo: number; hi: number } {
+  const z = 1.96;
+  const p = wins / runs;
+  const scale = 1 + (z * z) / runs;
+  const centre = (p + (z * z) / (2 * runs)) / scale;
+  const half = (z / scale) * Math.sqrt((p * (1 - p)) / runs + (z * z) / (4 * runs * runs));
+  return { lo: Math.max(0, centre - half), hi: Math.min(1, centre + half) };
+}
+
+/** A whole percentage that says 0 or 100 only when it is exactly so. */
+export function percentOf(fraction: number): number {
+  if (fraction <= 0) return 0;
+  if (fraction >= 1) return 100;
+  return Math.min(99, Math.max(1, Math.round(fraction * 100)));
+}
+
+export interface Chance {
+  headline: string;
+  sentence: string;
+  /** For the range bar, in percent. */
+  point: number;
+  lo: number;
+  hi: number;
+}
+
+// Never a bare 0 % or 100 %: a number of fights cannot show either.
+export function chanceOf(wins: number, runs: number): Chance {
+  const { lo, hi } = wilson(wins, runs);
+  if (wins >= runs) {
+    const least = Math.floor(lo * 100);
+    return {
+      headline: `at least ${least}%`,
+      sentence: `The party won all ${runs} fights.`,
+      point: 100,
+      lo: least,
+      hi: 100,
+    };
+  }
+  if (wins <= 0) {
+    const most = Math.ceil(hi * 100);
+    return {
+      headline: `at most ${most}%`,
+      sentence: `The party won none of the ${runs} fights.`,
+      point: 0,
+      lo: 0,
+      hi: most,
+    };
+  }
+  const point = percentOf(wins / runs);
+  const low = Math.round(lo * 100);
+  const high = Math.round(hi * 100);
+  return {
+    // 99.8% is not 99%, and not yet 100%.
+    headline: Math.round((wins / runs) * 100) === 100 ? 'more than 99%' : `${point}%`,
+    sentence: `of ${runs} fights won. With this many fights the true number lies most likely between ${low}% and ${high}%.`,
+    point,
+    lo: low,
+    hi: high,
+  };
+}
+
+export function memberLine(member: MemberResult): string {
+  const did = [`${Math.round(member.damage)} damage`];
+  if (Math.round(member.healing) > 0) did.push(`${Math.round(member.healing)} healed`);
+  const prevented = member.prevented.toFixed(1);
+  if (Number(prevented) > 0) did.push(`${prevented} enemy turns prevented`);
+  return `${did.join(', ')}. Alive at the end in ${percentOf(member.alive)}% of fights.`;
+}
+
+const SOURCES: Record<string, string> = {
+  role: 'By role',
+  standard: 'Class standard',
+};
+
+export function filledLine(group: MemberResult['filled'][number]): string {
+  return `${SOURCES[group.from] ?? 'Filled in'}: ${group.items.join(', ')}.`;
+}
+
+// For an answer without `challenge.reachedPercent`; rounds as the contract does,
+// half away from zero.
+export function reachedPercent(xp: number, budget: number): number {
+  const percent = ((xp - budget) * 100) / budget;
+  return Math.sign(percent) * Math.round(Math.abs(percent)) || 0;
+}

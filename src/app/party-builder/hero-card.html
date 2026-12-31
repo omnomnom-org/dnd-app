@@ -1,0 +1,68 @@
+<details class="hero" [open]="open()" #card (toggle)="openChange.emit(card.open)">
+  <summary>
+    <strong class="hero__name">{{ hero().name || 'No name' }}</strong>
+    <span class="hero__sub">
+      {{ heroClass().name }} {{ hero().level }}, {{ roleNames[hero().role].toLowerCase() }}
+    </span>
+  </summary>
+
+  <div class="hero__body">
+    <label class="hero__field hero__field--wide">
+      Name
+      <input
+        #nameField
+        class="field"
+        type="text"
+        autocomplete="off"
+        [maxLength]="nameMax"
+        [value]="hero().name"
+        (input)="changed.emit({ name: nameField.value })"
+      />
+    </label>
+    <label class="hero__field">
+      Level
+      <input
+        #levelField
+        class="field"
+        type="number"
+        inputmode="numeric"
+        [min]="minLevel"
+        [max]="maxLevel"
+        [value]="hero().level"
+        (input)="typeLevel(levelField.value)"
+        (change)="leaveLevel(levelField)"
+      />
+    </label>
+    <label class="hero__field">
+      Class
+      <select #classField class="field" (change)="classChanged.emit(classField.value)">
+        @for (c of classes; track c.slug) {
+          <option [value]="c.slug" [selected]="c.slug === hero().classSlug">{{ c.name }}</option>
+        }
+      </select>
+    </label>
+    <label class="hero__field hero__field--wide">
+      Role
+      <select #roleField class="field" (change)="setRole(roleField.value)">
+        @for (role of heroClass().roles; track role) {
+          <option [value]="role" [selected]="role === hero().role">{{ roleNames[role] }}</option>
+        }
+      </select>
+    </label>
+
+    <div class="hero__actions">
+      <button type="button" class="btn" [disabled]="full()" (click)="copied.emit()">
+        <app-icon name="copy" [size]="18" /> Copy
+        <span class="visually-hidden">{{ hero().name }}</span>
+      </button>
+      <button type="button" class="btn" [disabled]="full()" (click)="filled.emit()">
+        Fill the party with copies
+        <span class="visually-hidden">of {{ hero().name }}</span>
+      </button>
+      <button type="button" class="btn btn--ghost" (click)="removed.emit()">
+        <app-icon name="x" [size]="18" /> Remove
+        <span class="visually-hidden">{{ hero().name }}</span>
+      </button>
+    </div>
+  </div>
+</details>
