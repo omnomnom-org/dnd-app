@@ -99,6 +99,8 @@ export class PartyEditing {
   /** The steps of "Undo", the newest last: the very objects `last` has been. */
   readonly changes: Signal<readonly Change[]> = this.steps.asReadonly();
   readonly canUndo = computed(() => this.steps().length > 0);
+  /** How often another tab's party was read in; the steps start anew each time. */
+  readonly rereads = signal(0);
 
   /** False once the browser refused to read or write the party. */
   readonly kept = signal(true);
@@ -203,6 +205,7 @@ export class PartyEditing {
     const heroes = numbered(theirs.draft.heroes, this.heroes(), ours.draft.heroes, takenId);
     this.put({ ...theirs.draft, heroes });
     this.steps.set([]);
+    this.rereads.update((count) => count + 1);
     // It is another party: it starts with no card open.
     this.openId.set(null);
     this.notice.set(theirs.lost ? lostText(theirs) : '');

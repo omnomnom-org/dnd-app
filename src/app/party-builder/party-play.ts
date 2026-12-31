@@ -275,7 +275,8 @@ export class PartyPlay {
       this.asked.set({ heroes, fight: settings });
       return false;
     }
-    const asked = { heroes, fight: settings, changes: this.editing.changes() };
+    const { changes, rereads } = this.editing;
+    const asked = { heroes, fight: settings, changes: changes(), rereads: rereads() };
     this.sentFor.set(asked);
     const { know } = this.rules;
     const sent = withUsedItems(
