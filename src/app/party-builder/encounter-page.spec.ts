@@ -166,6 +166,34 @@ describe('the Encounter Builder', () => {
     expect(clean(find('.sum'))).toBe('');
   });
 
+  it('asks again for a list that failed, each time the sub-page is entered anew', async () => {
+    keep({ mode: 'monsters', picks: [picked('ogre', 'Ogre', 2)] });
+    const fail = async () => {
+      http.expectOne(LIST_URL).flush({}, { status: 500, statusText: 'No' });
+      await tick();
+      // Once: what failed is not asked for again while the sub-page stays.
+      await tick(5000);
+      http.expectNone(LIST_URL);
+    };
+    const leave = async () => press('nav a[href="/encounter-simulator/party"]');
+
+    await start();
+    await enter();
+    await fail();
+    await leave();
+    http.expectNone(LIST_URL);
+    await enter();
+    await fail();
+    await leave();
+    await enter();
+    await come();
+    expect(clean(find('.sum'))).toBe('900 XP in all.');
+
+    await leave();
+    await enter();
+    http.expectNone(LIST_URL);
+  });
+
   it('gives no XP, no sum and no "Details" for a slug that the list does not know', async () => {
     keep({ mode: 'monsters', picks: [picked('ogre', 'Ogre', 2), picked('troll', 'Troll', 1)] });
     await start();

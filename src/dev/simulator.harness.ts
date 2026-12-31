@@ -39,7 +39,7 @@ function scrollAfterNavigating(): void {
  */
 const noMonsterList: Provider = {
   provide: GameDataService,
-  useValue: { monsters: { hasValue: () => false } },
+  useValue: { monsters: { hasValue: () => false, error: () => undefined } },
 };
 
 /**

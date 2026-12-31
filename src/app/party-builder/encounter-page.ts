@@ -57,7 +57,8 @@ import { SimDesk } from './sim-desk';
 })
 export class EncounterPage {
   private readonly desk = inject(SimDesk);
-  private readonly data = inject(GameDataService);
+  // The site's own list, for the XP and the details.
+  private readonly list = inject(GameDataService).monsters;
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly editing = inject(PartyEditing);
@@ -65,11 +66,16 @@ export class EncounterPage {
 
   /** The line whose "Details" are open. */
   protected readonly details = signal('');
-  // The site's own list, for the XP and the details. A list that did not load has no value.
+  // A list that did not load has no value.
   protected readonly monsters = computed(() => {
-    const list = this.data.monsters;
-    return new Map((list.hasValue() ? list.value() : []).map((row) => [row.monsterSlug, row]));
+    const rows = this.list.hasValue() ? this.list.value() : [];
+    return new Map(rows.map((row) => [row.monsterSlug, row]));
   });
+
+  constructor() {
+    // A list that failed is asked for again each time somebody comes here anew.
+    if (this.list.error()) this.list.reload();
+  }
 
   protected change(fight: FightSettings): void {
     this.desk.change('The encounter is changed.', { fight });
