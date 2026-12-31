@@ -5,7 +5,8 @@
       #weapon
       class="field"
       [id]="'weapon-' + hero().id"
-      [attr.aria-describedby]="hint() ? 'weapon-hint-' + hero().id : null"
+      [attr.aria-invalid]="fault() ? true : null"
+      [attr.aria-describedby]="described()"
       (change)="choose(weapon.value)"
     >
       <option value="" [selected]="!hero().weapon">By the role</option>
@@ -13,6 +14,9 @@
         <option [value]="name" [selected]="name === hero().weapon">{{ name }}</option>
       }
     </select>
+    @if (fault()) {
+      <p class="fault" [id]="'weapon-fault-' + hero().id">{{ fault() }}</p>
+    }
     @if (hint()) {
       <p class="hint" [id]="'weapon-hint-' + hero().id">
         The role picks this without looking at the scores. If another weapon suits them better,

@@ -78,6 +78,14 @@ export class ScoreChoice {
     return fields.filter((field) => field.fault);
   });
 
+  // What is reported about no one ability; the dice and typed numbers say their own.
+  protected readonly unplaced = computed(() =>
+    this.reported()
+      .filter((error) => abilityAt(error.field) === null)
+      .filter((error) => this.way() !== 'rolled' || !error.field.endsWith('.baseScores'))
+      .map((error) => error.message),
+  );
+
   protected readonly kept = computed(() => orderKept(this.hero()));
 
   protected choose(way: ScoreWay): void {

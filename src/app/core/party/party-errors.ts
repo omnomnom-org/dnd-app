@@ -25,16 +25,37 @@ export function spellAt(field: string, picks: SpellPicks | undefined): string | 
   return match ? (picks?.[match[1] as SpellListKey]?.[Number(match[2])] ?? null) : null;
 }
 
+/** The path inside the character that an error names: `name` for `party[2].name`. */
+export function memberPath(field: string): string {
+  return field.replace(/^party\[\d+\]\.?(genome\.)?/, '');
+}
+
 // The simulator's own message for a name is a pattern, which helps nobody.
-// `part` is the name of the spell or ability the field points at, added where the
-// message does not say it.
-export function memberErrorText(
+const refusedName = (name: string) =>
+  `“${name}” cannot be used as a name. Start it with a letter or number, and use only letters, numbers, spaces, full stops, commas, apostrophes and hyphens.`;
+
+/**
+ * What stands at the field itself, where nobody has to be named. `part` is the name of
+ * the spell or ability the field points at, added where the message does not say it.
+ */
+export function fieldErrorText(
   { field, message }: FieldError,
   name: string,
   part: string | null = null,
 ): string {
-  if (/^party\[\d+\]\.name$/.test(field)) {
-    return `“${name}” cannot be used as a name. Start it with a letter or number, and use only letters, numbers, spaces, full stops, commas, apostrophes and hyphens.`;
-  }
-  return part && !message.includes(part) ? `${name}, ${part}: ${message}` : `${name}: ${message}`;
+  if (memberPath(field) === 'name') return refusedName(name);
+  return part && !message.includes(part) ? `${part}: ${message}` : message;
+}
+
+/** The same in a list of the whole party: who, and in which part, comes first. */
+export function memberErrorText(
+  error: FieldError,
+  name: string,
+  part: string | null = null,
+  title: string | null = null,
+): string {
+  const who = title ? `${name || 'No name'}, ${title}` : name;
+  const text = fieldErrorText(error, name, part);
+  if (memberPath(error.field) === 'name') return title ? `${who}: ${text}` : text;
+  return text === error.message ? `${who}: ${text}` : `${who}, ${text}`;
 }

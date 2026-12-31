@@ -32,7 +32,7 @@ describe('HeroCard', () => {
     said = [];
     const card = fixture.componentInstance;
     card.openChange.subscribe((open) => said.push(`open ${open}`));
-    card.edit.subscribe((part) => said.push(`edit ${part}`));
+    card.edit.subscribe((at) => said.push(`edit ${at.part}`));
     card.copied.subscribe(() => said.push('copy'));
     card.filled.subscribe(() => said.push('fill'));
     card.removed.subscribe(() => said.push('remove'));
@@ -58,6 +58,28 @@ describe('HeroCard', () => {
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     toggle().click();
     expect(said).toEqual(['open true', 'open false']);
+  });
+
+  it('shows what the last Play said of them, once, with its way to the field', () => {
+    const sheet = { way: 'sheet', sheet: ['8', '18', '14', '10', '12', ''] } as const;
+    show('hero', { ...hero, scores: sheet });
+    show('errors', [
+      { part: 'scores', field: 'sheet-1-cha', text: 'Charisma is missing.' },
+      { part: 'weapon', field: 'weapon-1', text: 'No such weapon.' },
+    ]);
+    const problems = () => [...page.querySelectorAll<HTMLButtonElement>('button.bad')];
+    expect(problems().map((b) => clean(b.querySelector('.bad__text')!))).toEqual([
+      'Charisma is missing.',
+      'No such weapon.',
+    ]);
+    expect(problems()[1].classList).toContain('bad--blocks');
+    let asked: unknown;
+    fixture.componentInstance.edit.subscribe((at) => (asked = at));
+    problems()[1].click();
+    expect(asked).toEqual({ part: 'weapon', field: 'weapon-1' });
+    show('open', true);
+    expect(clean(row('weapon'))).toContain('No such weapon.');
+    expect(clean(row('scores')).split('Charisma is missing.')).toHaveLength(2);
   });
 
   it('has a row for each part of the class, with its value', () => {

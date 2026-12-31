@@ -2,7 +2,7 @@
 // editor opens. A new part is one more entry here, with its editor.
 
 import { InjectionToken } from '@angular/core';
-import { choiceOf, scoreIssue, scoresLine } from '../core/party/party-scores';
+import { choiceOf, ownFault, ownOf, scoreIssue, scoresLine } from '../core/party/party-scores';
 import { castsSpells, effectivePicks, overLimits, unfitting } from '../core/party/party-spells';
 import {
   ABILITIES,
@@ -21,6 +21,22 @@ export type PartId = 'basics' | 'scores' | 'weapon' | 'spells';
 export interface Issue {
   text: string;
   blocks: boolean;
+  /** The id of the control that gets the focus when somebody goes to set it right. */
+  field?: string;
+}
+
+/** A reason from outside the part that stands with it on the card. */
+export interface PartReason {
+  part: PartId;
+  /** The id of the control it is about. */
+  field?: string;
+  text: string;
+}
+
+/** What the editor is opened on; with `field`, at that control. */
+export interface EditAt {
+  part: PartId;
+  field?: string;
 }
 
 /** What has been loaded. A list that has not gives no issue and no count. */
@@ -29,6 +45,10 @@ export type Know = Pick<SpellLists, 'listOf' | 'spell'>;
 export interface HeroPart {
   id: PartId;
   title: string;
+  /** The paths of the simulator's errors that belong here, as they stand after `party[n].`. */
+  paths: readonly string[];
+  /** The id of the control that says what is wrong at such a path. */
+  control?(hero: Hero, path: string): string | undefined;
   /** Absent: every character has it. */
   shown?(hero: Hero): boolean;
   /** `yours`: somebody chose it. `short` names the choice in a few words. */
@@ -46,15 +66,27 @@ export interface HeroPart {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const roleName = (hero: Hero) => ROLE_NAMES[hero.role].toLowerCase();
 
+/** Where the editor says what it cannot put at one of its fields. */
+export const OTHER_FAULTS = 'hero-faults';
+
 const basics: HeroPart = {
   id: 'basics',
   title: 'Name, class, level and role',
+  paths: ['name', 'level', 'role', 'classSlug', 'type'],
+  control(hero, path) {
+    if (path === 'name') return 'hero-name';
+    if (path === 'level') return 'hero-level';
+    if (path === 'role') return `hero-role-${hero.role}`;
+    return path === 'classSlug' || path === 'type' ? 'hero-class' : OTHER_FAULTS;
+  },
   line: (hero) => ({
     text: `${classOf(hero.classSlug).name}, level ${hero.level}, ${roleName(hero)}`,
     yours: false,
   }),
   issues: (hero) =>
-    hero.name.trim() ? [] : [{ text: 'Every character needs a name.', blocks: true }],
+    hero.name.trim()
+      ? []
+      : [{ text: 'Every character needs a name.', blocks: true, field: 'hero-name' }],
   said(before, after) {
     if (after.name !== before.name) return 'The name is changed.';
     if (after.level !== before.level) return `${called(after)} is level ${after.level}.`;
@@ -76,9 +108,21 @@ const SHORT_WAY: Partial<Record<ScoreWay, string>> = {
   sheet: 'scores from the sheet',
 };
 
+// An ability's own field; otherwise where what is said of all six stands.
+function scoreControl(hero: Hero, path: string): string {
+  const { way, typed } = choiceOf(hero);
+  const named = ABILITIES.find(({ key }) => path.endsWith(`.${key}`))?.key;
+  if (named) return `${way === 'sheet' ? 'sheet' : 'place'}-${hero.id}-${named}`;
+  if (way !== 'rolled' || path !== 'baseScores') return `unplaced-${hero.id}`;
+  const faulty = typed ? ownOf(hero).findIndex((raw, i) => ownFault(raw, i) !== '') : -1;
+  return faulty < 0 ? `roll-${hero.id}` : `own-${hero.id}-${faulty}`;
+}
+
 const scores: HeroPart = {
   id: 'scores',
   title: 'Ability scores',
+  paths: ['abilityScores', 'abilityAssignment', 'baseScores'],
+  control: scoreControl,
   line(hero) {
     const { way } = choiceOf(hero);
     if (way === 'role') return { text: 'By the role', yours: false };
@@ -86,7 +130,9 @@ const scores: HeroPart = {
   },
   issues(hero) {
     const issue = scoreIssue(hero);
-    return issue ? [{ text: issue.message, blocks: true }] : [];
+    return issue
+      ? [{ text: issue.message, blocks: true, field: scoreControl(hero, issue.part) }]
+      : [];
   },
   said(before, after) {
     const was = choiceOf(before);
@@ -113,6 +159,8 @@ const scores: HeroPart = {
 const weapon: HeroPart = {
   id: 'weapon',
   title: 'Weapon',
+  paths: ['weaponName'],
+  control: (hero) => `weapon-${hero.id}`,
   shown: (hero) => !!classOf(hero.classSlug).weapons,
   line: (hero) => ({
     text: hero.weapon ?? 'By the role',
@@ -145,9 +193,13 @@ const STANDARD_AGAIN = 'The spells are the standard list again.';
 const slugsOf = (picks: SpellPicks | undefined): string[] => Object.values(picks ?? {}).flat();
 const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
+const spellControl = (hero: Hero) => `spells-${hero.id}`;
+
 const spells: HeroPart = {
   id: 'spells',
   title: 'Spells',
+  paths: ['spells'],
+  control: spellControl,
   shown: (hero) => castsSpells(hero.classSlug),
   line(hero, know) {
     if (!hero.spells) return { text: 'The class’s standard list', yours: false };
@@ -172,7 +224,7 @@ const spells: HeroPart = {
     return [
       ...unfitting(list, hero.spells!, know.spell).map((spell) => spell.message),
       ...overLimits(list, effectivePicks(list, hero.spells)),
-    ].map((message) => ({ text: `${message}.`, blocks: true }));
+    ].map((message) => ({ text: `${message}.`, blocks: true, field: spellControl(hero) }));
   },
   notPlayed(hero, know) {
     const list = know.listOf(hero);
@@ -211,3 +263,15 @@ export const HERO_PARTS = new InjectionToken<readonly HeroPart[]>('HERO_PARTS', 
 
 export const partsOf = (parts: readonly HeroPart[], hero: Hero): HeroPart[] =>
   parts.filter((part) => part.shown?.(hero) ?? true);
+
+/**
+ * The part that a path of the simulator's errors belongs to. What no part of this
+ * character claims stands with their name, class, level and role.
+ */
+export function partAt(parts: readonly HeroPart[], hero: Hero, path: string): HeroPart {
+  const first = /^\w*/.exec(path)![0];
+  return (
+    partsOf(parts, hero).find((part) => part.paths.includes(first)) ??
+    parts.find((part) => part.id === 'basics')!
+  );
+}

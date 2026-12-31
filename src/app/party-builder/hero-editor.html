@@ -41,6 +41,7 @@
             @case ('basics') {
               <app-hero-basics
                 [hero]="who"
+                [reported]="reported()"
                 (changed)="changed.emit($event)"
                 (classChanged)="classChanged.emit($event)"
               />
@@ -53,10 +54,18 @@
               />
             }
             @case ('weapon') {
-              <app-weapon-choice [hero]="who" (changed)="changed.emit($event)" />
+              <app-weapon-choice
+                [hero]="who"
+                [reported]="reported()"
+                (changed)="changed.emit($event)"
+              />
             }
             @case ('spells') {
-              <app-spell-choice [hero]="who" (changed)="changed.emit($event)" />
+              <app-spell-choice
+                [hero]="who"
+                [reported]="reported()"
+                (changed)="changed.emit($event)"
+              />
             }
           }
         }

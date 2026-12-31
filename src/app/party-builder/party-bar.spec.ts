@@ -22,9 +22,9 @@ describe('the bar and the old result of the Party Builder', () => {
     fixture.detectChanges();
   };
   const add = (className: string) => {
-    tap('Add a character');
-    http.match((r) => r.url === '/api/party/monsters');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap(className);
+    http.match((r) => r.url === '/api/party/monsters');
   };
   const playButton = () => find<HTMLButtonElement>('.bar__play');
   const play = () => {
@@ -96,7 +96,7 @@ describe('the bar and the old result of the Party Builder', () => {
 
   it('asks for a character when "Play" is tapped without one', () => {
     play();
-    expect(find('.party [role="alert"]')).toBeTruthy();
+    expect(find('.party .errors')).toBeTruthy();
     http.expectNone(SIMULATE_URL);
   });
 

@@ -81,6 +81,7 @@
             <select
               #number
               class="field"
+              [id]="'place-' + hero().id + '-' + ability.key"
               [attr.aria-invalid]="ability.fault ? true : null"
               [attr.aria-describedby]="
                 ability.fault ? 'fault-' + hero().id + '-' + ability.key : null
@@ -109,7 +110,10 @@
     }
   </p>
 
-  <ul class="scores__notices" aria-live="polite">
+  <ul class="scores__notices" tabindex="-1" [id]="'unplaced-' + hero().id" aria-live="polite">
+    @for (message of unplaced(); track $index) {
+      <li>{{ message }}</li>
+    }
     @for (field of faults(); track field.key) {
       <li [id]="'fault-' + hero().id + '-' + field.key">{{ field.fault }}</li>
     }

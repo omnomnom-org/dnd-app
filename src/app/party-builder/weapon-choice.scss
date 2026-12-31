@@ -23,3 +23,11 @@ p {
 .weapon .field {
   min-height: 2.75rem;
 }
+.fault {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--danger);
+}
+.field[aria-invalid] {
+  border: 2px solid var(--danger);
+}

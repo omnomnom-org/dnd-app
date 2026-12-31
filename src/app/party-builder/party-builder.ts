@@ -14,13 +14,15 @@ import { Subscription } from 'rxjs';
 import {
   FieldError,
   aboutFight,
+  fieldErrorText,
   memberErrorText,
   memberIndex,
+  memberPath,
   spellAt,
 } from '../core/party/party-errors';
-import { findProblem } from '../core/party/party-request';
+import { fightProblem, findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party/party-roster';
-import { abilityAt, withChange } from '../core/party/party-scores';
+import { abilityAt, scoreProblem, withChange } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -45,17 +47,43 @@ import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { CardNumbers, HeroCard } from './hero-card';
 import { HeroEditor } from './hero-editor';
-import { HERO_PARTS, PartId, droppedWeapon } from './hero-parts';
+import {
+  EditAt,
+  HERO_PARTS,
+  PartId,
+  PartReason,
+  droppedWeapon,
+  partAt,
+  partsOf,
+} from './hero-parts';
 import { Asked, called, oldSentence, readyText } from './old-result';
 import { PartyBar } from './party-bar';
 import { ChangeAt, PartyEditing } from './party-editing';
 
 const NOTHING: FieldError[] = [];
+const NO_REASONS: PartReason[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
 
-/** A reason on the page; `at` says whose it is and how it came. */
+/** A reason on the page; `at` says whose it is and where it can be set right. */
 interface Reason extends FieldError {
-  at?: { id: number; message: string };
+  at?: {
+    id: number;
+    part: PartId;
+    /** The id of the control in the editor. */
+    control?: string;
+    /** As it stands on the card. */
+    said: string;
+    /** The simulator's, as it stands at its field; the page's own are told by the fields. */
+    reported?: FieldError;
+  };
+}
+
+/** Why the page itself did not ask for a fight. */
+interface Held {
+  /** Whose characters stood in the way; what still does is read off the party. */
+  theirs: ReadonlySet<number>;
+  /** About the fight, or about there being nobody. */
+  others: FieldError[];
 }
 
 /** What a fight said of one character, and who they were when it was asked for. */
@@ -90,8 +118,8 @@ export class PartyBuilder {
   protected readonly heroes = this.editing.heroes;
   protected readonly level = this.editing.level;
   protected readonly openId = signal<number | null>(null);
-  /** What the editor is open on. */
-  protected readonly editAt = signal<{ id: number; part: PartId } | null>(null);
+  /** What the editor is open on; `then` is the character when it was opened at a problem. */
+  protected readonly editAt = signal<(EditAt & { id: number; then?: Hero }) | null>(null);
   protected readonly edited = computed(() => {
     const at = this.editAt();
     return (at && this.heroes().find((hero) => hero.id === at.id)) ?? null;
@@ -102,7 +130,7 @@ export class PartyBuilder {
   protected readonly said = signal('');
   protected readonly state = signal<PlayState | null>(null);
   protected readonly played = signal<Played | null>(null);
-  private readonly problem = signal<FieldError | null>(null);
+  private readonly held = signal<Held | null>(null);
   private readonly asked = signal<Asked | null>(null);
   // What the result on the page was asked for; "Try again" asks for the same.
   private readonly resultOf = signal<Asked | null>(null);
@@ -116,53 +144,84 @@ export class PartyBuilder {
   protected readonly before = signal<number | null>(null);
 
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
+  /** Open while there is nobody, and while characters are being added. */
+  protected readonly classesOpen = computed(() => this.choosing() || !this.heroes().length);
+  /** The level of everyone; null where it is not the same. */
+  protected readonly commonLevel = computed(() => {
+    const [first, ...others] = this.heroes();
+    return first && others.every((hero) => hero.level === first.level) ? first.level : null;
+  });
 
   // Why the last Play was not played. An error goes away when what it is about changes.
   private readonly errors = computed<Reason[]>(() => {
     const asked = this.asked();
     if (!asked) return [];
-    const problem = this.problem();
-    const failure = this.state()?.failure;
-    let errors: FieldError[] = problem ? [problem] : [];
-    if (!problem && failure?.kind === 'refused') {
-      errors = failure.errors.length ? failure.errors : [{ field: '', message: failure.message }];
-    }
     const heroes = this.heroes();
     const sameParty = heroes === asked.heroes;
     const sameFight = this.fight() === asked.fight;
+    const held = this.held();
+    if (held) {
+      return [
+        ...heroes.filter((hero) => held.theirs.has(hero.id)).flatMap((hero) => this.blocking(hero)),
+        ...held.others.filter(({ field }) => (aboutFight(field) ? sameFight : sameParty)),
+      ];
+    }
+    const failure = this.state()?.failure;
+    if (failure?.kind !== 'refused') return [];
+    const errors = failure.errors.length
+      ? failure.errors
+      : [{ field: '', message: failure.message }];
     return errors.flatMap((error) => {
-      const { field, message } = error;
+      const { field } = error;
       if (aboutFight(field)) return sameFight ? [error] : [];
       const index = memberIndex(field);
       // The simulator numbers the party it was sent, which "Try again" keeps.
-      // The page's own reasons number the party as it was asked.
-      const numbered = problem ? asked.heroes : this.played()?.heroes;
-      const sent = index === null ? undefined : numbered?.[index];
+      const sent = index === null ? undefined : this.played()?.heroes[index];
       if (!sent) return sameParty && (field !== '' || sameFight) ? [error] : [];
       const before = asked.heroes.find((hero) => hero.id === sent.id);
-      return before && heroes.includes(before)
-        ? [{ field, message: this.errorText(error, sent), at: { id: sent.id, message } }]
-        : [];
+      return before && heroes.includes(before) ? [this.about(error, sent, before)] : [];
     });
   });
-  // What is reported about each character, in the words it came in, for the fields it names.
-  private readonly reported = computed(() => {
-    const byHero = new Map<number, FieldError[]>();
-    for (const { field, at } of this.errors()) {
-      if (at) byHero.set(at.id, [...(byHero.get(at.id) ?? []), { field, message: at.message }]);
+  // What is said of each character, for the card and for the editor.
+  private readonly reasonsOf = computed(() => {
+    const byHero = new Map<number, NonNullable<Reason['at']>[]>();
+    for (const { at } of this.errors()) {
+      if (at) byHero.set(at.id, [...(byHero.get(at.id) ?? []), at]);
     }
     return byHero;
   });
+  protected readonly cardReasons = computed(
+    () =>
+      new Map<number, PartReason[]>(
+        [...this.reasonsOf()].map(([id, reasons]) => [
+          id,
+          reasons.map(({ part, control, said }) => ({ part, field: control, text: said })),
+        ]),
+      ),
+  );
   protected readonly fightErrors = computed(() =>
     this.errors()
       .filter((error) => aboutFight(error.field))
       .map((error) => error.message),
   );
-  protected readonly partyErrors = computed(() =>
-    this.errors()
-      .filter((error) => !aboutFight(error.field))
-      .map((error) => error.message),
+  protected readonly partyReasons = computed(() =>
+    this.errors().filter((error) => !aboutFight(error.field)),
   );
+  /** What the fields of the editor are told. */
+  protected readonly reported = computed<FieldError[]>(() => {
+    const at = this.editAt();
+    const hero = this.edited();
+    if (!at || !hero) return NOTHING;
+    const reported = (this.reasonsOf().get(hero.id) ?? [])
+      .filter((reason) => reason.part === at.part && reason.reported)
+      .map((reason) => reason.reported!);
+    // The scores are judged without being asked where somebody is sent to set them right:
+    // until the character changes, as a refused Play leaves them.
+    const held = !!this.held()?.theirs.has(hero.id) && !!this.asked()?.heroes.includes(hero);
+    const sent = at.part === 'scores' && (held || at.then === hero);
+    const problem = sent ? scoreProblem([hero]) : null;
+    return problem ? [...reported, problem] : reported;
+  });
 
   // A refusal whose reason is gone leaves nothing to say about that fight.
   protected readonly shown = computed(() => {
@@ -206,8 +265,8 @@ export class PartyBuilder {
     inject(DestroyRef).onDestroy(() => this.run?.unsubscribe());
   }
 
-  protected reportedAt(hero: Hero): FieldError[] {
-    return this.reported().get(hero.id) ?? NOTHING;
+  protected reasonsAt(hero: Hero): PartReason[] {
+    return this.cardReasons().get(hero.id) ?? NO_REASONS;
   }
 
   protected startChoosing(): void {
@@ -218,9 +277,11 @@ export class PartyBuilder {
   protected add(classSlug: string): void {
     const heroes = addHero(this.heroes(), classSlug, this.level(), this.takenId());
     const added = heroes.at(-1)!;
+    this.service.warmUp();
     this.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
-    this.choosing.set(false);
-    this.open(added.id);
+    // The choice stays, and the focus on the class, for the next one.
+    this.choosing.set(heroes.length < MAX_PARTY);
+    if (heroes.length === MAX_PARTY) this.focus('#party-title');
   }
 
   protected copy(hero: Hero): void {
@@ -283,14 +344,22 @@ export class PartyBuilder {
     this.focus(`#did-${hero.id}`);
   }
 
-  protected edit(hero: Hero, part: PartId): void {
+  protected edit(hero: Hero, { part, field }: EditAt): void {
     // The dialog has its own live region, which starts out silent.
     this.said.set('');
-    this.editAt.set({ id: hero.id, part });
+    this.editAt.set({ id: hero.id, part, field, then: field ? hero : undefined });
+  }
+
+  /** From the list of reasons to the field that one of them is about. */
+  protected goTo({ id, part, control }: NonNullable<Reason['at']>): void {
+    this.edit(
+      this.heroes().find((hero) => hero.id === id)!,
+      { part, field: control },
+    );
   }
 
   protected showPart(part: PartId): void {
-    this.editAt.update((at) => at && { ...at, part });
+    this.editAt.update((at) => at && { id: at.id, part });
   }
 
   protected closeEditor(): void {
@@ -366,25 +435,69 @@ export class PartyBuilder {
   }
 
   protected leaveLevel(field: HTMLInputElement): void {
-    const level = clampWhole(field.value, MIN_LEVEL, MAX_LEVEL, this.level());
+    const shown = this.commonLevel();
+    if (!field.value.trim()) {
+      field.value = String(shown ?? '');
+      return;
+    }
+    const level = clampWhole(field.value, MIN_LEVEL, MAX_LEVEL, shown ?? this.level());
     field.value = String(level);
-    if (level !== this.level()) this.setLevel(level);
+    if (level !== shown) this.setLevel(level);
   }
 
-  // What an error points at is named where its message does not: a spell or an ability.
-  private errorText(error: FieldError, sent: Hero): string {
+  /** From the highest level of the party, one up or down for everyone. */
+  protected stepLevel(by: -1 | 1): void {
+    const highest = Math.max(...this.heroes().map((hero) => hero.level));
+    this.setLevel(Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, highest + by)));
+  }
+
+  // A reason of the simulator that is about one character: who, in which part, where.
+  private about(error: FieldError, sent: Hero, hero: Hero): Reason {
+    // What an error points at is named where its message does not: a spell or an ability.
     const slug = spellAt(error.field, sent.spells);
     const spell = slug && (this.spells.spell(slug)?.name ?? slug);
-    return memberErrorText(error, sent.name.trim(), spell ?? abilityAt(error.field));
+    const named = spell ?? abilityAt(error.field);
+    const name = sent.name.trim();
+    const path = memberPath(error.field);
+    const part = partAt(this.parts, hero, path);
+    return {
+      field: error.field,
+      message: memberErrorText(error, name, named, part.title.toLowerCase()),
+      at: {
+        id: hero.id,
+        part: part.id,
+        control: part.control?.(hero, path),
+        said: fieldErrorText(error, name, named),
+        reported: { field: error.field, message: fieldErrorText(error, name, spell) },
+      },
+    };
+  }
+
+  // What the parts of one character themselves say stands in the way of a fight.
+  private blocking(hero: Hero): Reason[] {
+    return partsOf(this.parts, hero).flatMap((part) =>
+      part
+        .issues(hero, this.spells)
+        .filter((issue) => issue.blocks)
+        .map((issue) => ({
+          field: 'party',
+          message: `${hero.name.trim() || 'No name'}, ${part.title.toLowerCase()}: ${issue.text}`,
+          at: { id: hero.id, part: part.id, control: issue.field, said: issue.text },
+        })),
+    );
   }
 
   protected play(): void {
     const heroes = this.heroes();
     const fight = fightOf(this.fight());
-    const problem =
-      findProblem(heroes, fight) ?? spellProblem(heroes, this.spells.listOf, this.spells.spell);
-    if (problem) {
-      this.problem.set(problem);
+    const theirs = heroes.filter((hero) => this.blocking(hero).length);
+    // What is wrong with a character is listed already; the fight is checked all the same.
+    const problem = theirs.length
+      ? fightProblem(fight)
+      : (findProblem(heroes, fight) ?? spellProblem(heroes, this.spells.listOf, this.spells.spell));
+    if (theirs.length || problem) {
+      const others = problem ? [problem] : [];
+      this.held.set({ theirs: new Set(theirs.map((hero) => hero.id)), others });
       this.asked.set({ heroes, fight: this.fight() });
       this.showErrors();
       return;
@@ -418,7 +531,7 @@ export class PartyBuilder {
 
   private start(played: Played): void {
     this.run?.unsubscribe();
-    this.problem.set(null);
+    this.held.set(null);
     this.asked.set({ heroes: this.heroes(), fight: this.fight() });
     this.played.set(played);
     let arrived = false;

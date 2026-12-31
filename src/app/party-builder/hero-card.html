@@ -58,7 +58,7 @@
           class="bad"
           [class.bad--blocks]="problem.blocks"
           [attr.data-part]="problem.part"
-          (click)="edit.emit(problem.part)"
+          (click)="edit.emit({ part: problem.part, field: problem.field })"
         >
           <app-icon name="alert" [size]="18" />
           <span class="bad__text">{{ problem.text }}</span>
@@ -79,7 +79,7 @@
             class="row"
             [class.row--role]="!row.line.yours && row.id !== 'basics'"
             [attr.data-part]="row.id"
-            (click)="edit.emit(row.id)"
+            (click)="edit.emit({ part: row.id })"
           >
             <span class="row__title">{{ row.title }}</span>
             <span class="row__value">{{ row.line.text }}</span>

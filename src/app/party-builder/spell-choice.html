@@ -1,5 +1,12 @@
-<div class="spells" tabindex="-1">
-  <ul class="spells__notices" aria-live="polite">
+<div
+  class="spells"
+  tabindex="-1"
+  role="group"
+  [id]="'spells-' + hero().id"
+  [attr.aria-label]="'Spells of ' + hero().name"
+  [attr.aria-describedby]="'spells-said-' + hero().id + ' spells-faults-' + hero().id"
+>
+  <ul class="spells__notices" aria-live="polite" [id]="'spells-said-' + hero().id">
     @for (spell of unfit(); track spell.key + spell.slug) {
       <li>
         {{ spell.message }}
@@ -7,6 +14,11 @@
           Remove {{ spell.name }}
         </button>
       </li>
+    }
+  </ul>
+  <ul class="spells__faults" aria-live="polite" [id]="'spells-faults-' + hero().id">
+    @for (fault of faults(); track $index) {
+      <li>{{ fault }}</li>
     }
   </ul>
 

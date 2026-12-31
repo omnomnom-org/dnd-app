@@ -31,9 +31,9 @@ describe('PartyBuilder', () => {
   };
   const names = () => [...page.querySelectorAll('.hero__name')].map((e) => e.textContent!.trim());
   const addRogue = () => {
-    tap('Add a character');
-    http.match((r) => r.method === 'GET');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap('Rogue');
+    http.match((r) => r.method === 'GET');
   };
   const openCard = (index: number) => {
     const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
@@ -65,7 +65,10 @@ describe('PartyBuilder', () => {
     fixture.detectChanges();
   };
   const select = (selector: string) => page.querySelector<HTMLElement>(selector);
-  const alert = (where: 'party' | 'fight') => select(`.${where} [role="alert"]`);
+  const alert = (where: 'party' | 'fight') =>
+    select(where === 'party' ? '.party .errors' : '.fight [role="alert"]');
+  const errorList = () =>
+    [...page.querySelectorAll('.errors__list li')].map((li) => li.textContent!.trim());
   const choose = (selector: string) => {
     select(selector)!.click();
     fixture.detectChanges();
@@ -103,9 +106,9 @@ describe('PartyBuilder', () => {
   });
 
   it('gives six rogues in three taps', () => {
-    tap('Add a character');
-    http.match((r) => r.method === 'GET');
     tap('Rogue');
+    http.match((r) => r.method === 'GET');
+    openCard(0);
     tap('Fill the party with copies of Rogue 1');
 
     expect(names()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Rogue ${n}`));
@@ -124,6 +127,7 @@ describe('PartyBuilder', () => {
 
   it('copies and removes a character', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
     expect(names()).toEqual(['Rogue 1', 'Rogue 2']);
     openCard(0);
@@ -144,14 +148,13 @@ describe('PartyBuilder', () => {
 
   it('says what is missing and sends nothing', () => {
     play();
-    expect(page.querySelector('.party [role="alert"]')!.textContent).toContain(
-      'Add a character first.',
-    );
+    expect(errorList()).toEqual(['Add a character first.']);
     http.expectNone(SIMULATE_URL);
   });
 
   it('plays a fight and shows the result', () => {
     addRogue();
+    openCard(0);
     tap('Fill the party with copies of Rogue 1');
     play();
 
@@ -174,6 +177,7 @@ describe('PartyBuilder', () => {
 
   it('says once, not on every card, that a role is incomplete', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
     play();
     const request = http.expectOne(SIMULATE_URL);
@@ -231,7 +235,7 @@ describe('PartyBuilder', () => {
         { field: 'challenge.shape', message: 'No such group.' },
       ],
     });
-    expect(alert('party')!.textContent!.trim()).toBe('Rogue 1: Bad level.');
+    expect(errorList()).toEqual(['Rogue 1, name, class, level and role: Bad level.']);
     expect(alert('fight')!.textContent).toContain('Bad monster.');
     expect(alert('fight')!.textContent).toContain('No such group.');
     expect(document.activeElement).toBe(alert('party'));
@@ -240,6 +244,7 @@ describe('PartyBuilder', () => {
 
   it('says whose name was refused, in words', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
     editBasics(1);
     type(nameField(), 'Bo 🗡');
@@ -329,6 +334,7 @@ describe('PartyBuilder', () => {
 
   it('keeps one card open at a time', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
     const expanded = () =>
       [...page.querySelectorAll('.card__toggle')].map((t) => t.getAttribute('aria-expanded'));
@@ -340,8 +346,10 @@ describe('PartyBuilder', () => {
   it('follows a new and a removed character with the focus', () => {
     const summary = (i: number) => page.querySelectorAll('.card__toggle')[i];
     addRogue();
-    expect(document.activeElement).toBe(summary(0));
-    tap('Copy Rogue 1');
+    // Another of the same class is one tap away, so the focus stays on it.
+    button('Rogue').focus();
+    tap('Rogue');
+    expect(document.activeElement).toBe(button('Rogue'));
     openCard(0);
     tap('Copy Rogue 1');
     expect(document.activeElement).toBe(summary(2));

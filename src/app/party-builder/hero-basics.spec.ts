@@ -66,4 +66,33 @@ describe('name, class, level and role in the editor', () => {
     const told = page.querySelector(`#${name().getAttribute('aria-describedby')}`)!;
     expect(told.textContent).toContain('Every character needs a name.');
   });
+
+  it('says at each field what the simulator said of it, and the rest above', () => {
+    fixture.componentRef.setInput('reported', [
+      { field: 'party[0].level', message: 'Bad level.' },
+      { field: 'party[0].role', message: 'Bad role.' },
+      { field: 'party[0].type', message: 'Bad class.' },
+      { field: 'party[0].name', message: 'Bad name.' },
+      { field: 'party[0].genome.weaponName', message: 'No weapon here.' },
+    ]);
+    fixture.detectChanges();
+    const told = (field: Element) =>
+      page.querySelector(`#${field.getAttribute('aria-describedby')}`)!.textContent!.trim();
+    for (const [field, message] of [
+      [name(), 'Bad name.'],
+      [level(), 'Bad level.'],
+      [find('.hero-class'), 'Bad class.'],
+      [find('#hero-role-tank'), 'Bad role.'],
+    ] as const) {
+      expect(told(field), message).toBe(message);
+      expect(field.getAttribute('aria-invalid'), message).toBe('true');
+    }
+    expect(find('#hero-faults').textContent!.trim()).toBe('No weapon here.');
+
+    fixture.componentRef.setInput('reported', []);
+    fixture.detectChanges();
+    expect(level().getAttribute('aria-invalid')).not.toBe('true');
+    expect(level().getAttribute('aria-describedby')).toBeNull();
+    expect(page.querySelector('.fault')).toBeNull();
+  });
 });

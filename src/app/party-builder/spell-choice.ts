@@ -15,8 +15,10 @@ import {
   effectivePicks,
   unfitting,
   withoutPick,
+  overLimits,
 } from '../core/party/party-spells';
 import { Hero } from '../core/party/party.model';
+import { FieldError } from '../core/party/party-errors';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
@@ -37,6 +39,8 @@ export class SpellChoice {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly hero = input.required<Hero>();
+  /** Why the last fight was not played, where it is about the spells. */
+  readonly reported = input<readonly FieldError[]>([]);
   readonly changed = output<Partial<Hero>>();
 
   private readonly classSlug = computed(() => this.hero().classSlug);
@@ -58,6 +62,13 @@ export class SpellChoice {
     const list = this.list();
     const picks = this.hero().spells;
     return list && picks ? unfitting(list, picks, this.lists.spell) : [];
+  });
+
+  /** What is wrong with the list as a whole, and what was reported about it. */
+  protected readonly faults = computed(() => {
+    const list = this.list();
+    const over = list ? overLimits(list, this.picks()!).map((message) => `${message}.`) : [];
+    return [...over, ...this.reported().map((error) => error.message)];
   });
 
   /** For screen readers: the wait for the list, and its arrival. */

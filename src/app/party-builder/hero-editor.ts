@@ -54,6 +54,8 @@ export class HeroEditor {
   readonly hero = input<Hero | null>(null);
   readonly part = input<PartId>('basics');
   readonly reported = input<readonly FieldError[]>([]);
+  /** The id of the control to open at; without one the editor opens at its title. */
+  readonly field = input<string>();
   /** For screen readers: what the last change did. */
   readonly said = input('');
   /** The last change, while it is one of this part. */
@@ -152,7 +154,9 @@ export class HeroEditor {
     this.location.go(this.location.path(true), '', state);
     this.open = true;
     this.dialog().nativeElement.showModal();
-    focusAfterRender(this.host, '#ed-title', this.injector);
+    const field = this.field();
+    if (field) focusAfterRender(this.host, [`#${field}`, '#ed-title'], this.injector, true);
+    else focusAfterRender(this.host, '#ed-title', this.injector);
   }
 
   private left(): void {

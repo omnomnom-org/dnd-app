@@ -17,7 +17,8 @@ p {
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
-.spells__notices {
+.spells__notices,
+.spells__faults {
   margin: 0;
   padding: 0;
   list-style: none;

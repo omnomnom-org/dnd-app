@@ -42,9 +42,9 @@ describe('the closed cards of the party', () => {
     await click(card(index).querySelector<HTMLElement>(selector)!);
   };
   const add = async (name: string) => {
-    await tap('Add a character');
-    http.match((r) => r.method === 'GET');
+    if (!page.querySelector('.class-choice')) await tap('Add a character');
     await tap(name);
+    http.match((r) => r.method === 'GET');
   };
   const hp = (index: number) => card(index).querySelector('.nums dd')?.textContent!.trim();
   const isOld = (index: number) => !!card(index).querySelector('.nums--old');

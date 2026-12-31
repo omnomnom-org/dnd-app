@@ -33,9 +33,9 @@ describe('picking spells on the Party Builder', () => {
     fixture.detectChanges();
   };
   const add = (className: string) => {
-    tap('Add a character');
-    http.match((r) => r.url === '/api/party/monsters');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap(className);
+    http.match((r) => r.url === '/api/party/monsters');
   };
   const addWizard = (level = 5) => {
     add('Wizard');
@@ -98,7 +98,7 @@ describe('picking spells on the Party Builder', () => {
   const count = (section: string, within: Element = editor()) =>
     clean(within.querySelector(`[data-section="${section}"] .count`)!);
   const notices = () => clean(editor().querySelector('.spells__notices')!);
-  const alert = () => clean(page.querySelector('.party [role="alert"]')!);
+  const alert = () => clean(page.querySelector('.party .errors__list')!);
   const play = () => {
     page.querySelector<HTMLButtonElement>('.bar__play')!.click();
     fixture.detectChanges();
@@ -281,9 +281,13 @@ describe('picking spells on the Party Builder', () => {
     tick(free.find((input) => !input.checked)!.value);
     expect(count('cantrips')).toBe('Cantrips: 3 of 2 chosen, 1 too many');
     expect(notices()).toBe('');
+    // At the field itself too, where the list of problems leads to.
+    expect(clean(editor().querySelector('.spells__faults')!)).toBe(
+      '3 cantrips chosen, there are 2 places.',
+    );
 
     play();
-    expect(alert()).toContain('Wizard 1: 3 cantrips chosen, there are 2 places');
+    expect(alert()).toContain('Wizard 1, spells: 3 cantrips chosen, there are 2 places');
     http.expectNone(SIMULATE_URL);
 
     done();
@@ -315,7 +319,7 @@ describe('picking spells on the Party Builder', () => {
 
     const slug = sentSpells.cantrips![1];
     const name = spellList('wizard', 5)!.spells.find((s) => s.slug === slug)!.name;
-    expect(alert()).toContain(`Wizard 1, ${name}: is not for this wizard`);
+    expect(alert()).toContain(`Wizard 1, spells, ${name}: is not for this wizard`);
   });
 
   it('asks for a level only once it stands', () => {
@@ -358,7 +362,7 @@ describe('picking spells on the Party Builder', () => {
       'Fireball is a level 3 spell; a wizard of level 1 has slots up to level 1',
     );
     play();
-    expect(alert()).toContain('Wizard 1: ');
+    expect(alert()).toContain('Wizard 1, spells: ');
     expect(alert()).toContain('slots up to level 1');
     http.expectNone(SIMULATE_URL);
 

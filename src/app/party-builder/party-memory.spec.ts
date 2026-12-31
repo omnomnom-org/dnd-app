@@ -32,9 +32,9 @@ describe('undo and memory of the Party Builder', () => {
     fixture.detectChanges();
   };
   const add = (className: string) => {
-    tap('Add a character');
-    TestBed.inject(HttpTestingController).match((r) => r.url === '/api/party/monsters');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap(className);
+    TestBed.inject(HttpTestingController).match((r) => r.url === '/api/party/monsters');
   };
   const card = (index = 0) => page.querySelectorAll<HTMLElement>('app-hero-card')[index];
   const names = () => [...page.querySelectorAll('.hero__name')].map(clean);

@@ -29,6 +29,7 @@ describe('the editor of one part of a character', () => {
     TestBed.tick();
   };
   const openOn = async (part: string) => {
+    if (!page.querySelector(`[data-part="${part}"]`)) click('.card__toggle');
     click(`[data-part="${part}"]`);
     await settle();
   };

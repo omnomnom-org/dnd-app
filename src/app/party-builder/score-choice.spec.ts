@@ -29,9 +29,9 @@ describe('ability scores and weapon on the Party Builder', () => {
     fixture.detectChanges();
   };
   const add = (className: string) => {
-    tap('Add a character');
-    http.match((r) => r.url === '/api/party/monsters');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap(className);
+    http.match((r) => r.url === '/api/party/monsters');
     http.match((r) => r.url.startsWith('/api/party/content'));
   };
 
@@ -212,7 +212,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(faults()).toBe('');
     play();
     http.expectNone(SIMULATE_URL);
-    expect(partyErrors()).toEqual(['Fighter 1: Charisma is missing.']);
+    expect(partyErrors()).toEqual(['Fighter 1, ability scores: Charisma is missing.']);
     type(sheetFields()[5], '10');
     expect(partyErrors()).toEqual([]);
   });
@@ -508,12 +508,14 @@ describe('ability scores and weapon on the Party Builder', () => {
     fill(['8', '18', '14', '10', '12', '10'], 1);
     play();
     refuse('party[1].abilityScores.str', 'must be between 1 and 30');
-    expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 1 and 30']);
+    expect(partyErrors()).toEqual([
+      'Fighter 2, ability scores, Strength: must be between 1 and 30',
+    ]);
     type(sheetFields(1)[0], '9');
     expect(partyErrors()).toEqual([]);
     play();
     refuse('party[1].genome.weaponName', 'a fighter cannot use that');
-    expect(partyErrors()).toEqual(['Fighter 2: a fighter cannot use that']);
+    expect(partyErrors()).toEqual(['Fighter 2, weapon: a fighter cannot use that']);
   });
 
   describe('rolled', () => {
@@ -603,7 +605,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       type(own()[2], '14');
       play();
       http.expectNone(SIMULATE_URL);
-      expect(partyErrors()).toEqual(['Fighter 1: Number 6 is missing.']);
+      expect(partyErrors()).toEqual(['Fighter 1, ability scores: Number 6 is missing.']);
 
       type(own()[5], '7');
       expect(shown()).toEqual(['16', '12', '14', '7', '11', '9']);
@@ -628,14 +630,18 @@ describe('ability scores and weapon on the Party Builder', () => {
     it('asks for numbers before playing, and takes dice and copies along', () => {
       play();
       http.expectNone(SIMULATE_URL);
-      expect(partyErrors()).toEqual(['Fighter 1: Roll the dice or type in six numbers.']);
+      expect(partyErrors()).toEqual([
+        'Fighter 1, ability scores: Roll the dice or type in six numbers.',
+      ]);
       press('Roll');
       expect(partyErrors()).toEqual([]);
       act('Copy Fighter 1');
       expect(line(1)).toBe(line(0));
       play();
       refuse('party[1].baseScores.str', 'must be between 3 and 18');
-      expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 3 and 18']);
+      expect(partyErrors()).toEqual([
+        'Fighter 2, ability scores, Strength: must be between 3 and 18',
+      ]);
     });
 
     const KEPT = 'The numbers stay in the order you set; they were not arranged again.';

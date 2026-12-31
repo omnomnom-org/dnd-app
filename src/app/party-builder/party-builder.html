@@ -18,34 +18,68 @@
       <p class="hint party__notice">{{ editing.notice() }}</p>
     }
 
-    @if (partyErrors().length) {
-      <ul class="errors" role="alert" tabindex="-1">
-        @for (error of partyErrors(); track $index) {
-          <li>{{ error }}</li>
-        }
-      </ul>
+    @if (partyReasons().length) {
+      <div class="errors" role="group" tabindex="-1" aria-labelledby="errors-title">
+        <h3 class="errors__title" id="errors-title">The fight cannot be played yet</h3>
+        <ul class="errors__list">
+          @for (reason of partyReasons(); track $index) {
+            <li>
+              @if (reason.at; as at) {
+                <button type="button" class="errors__go" (click)="goTo(at)">
+                  {{ reason.message }}
+                </button>
+              } @else {
+                {{ reason.message }}
+              }
+            </li>
+          }
+        </ul>
+      </div>
     }
 
     @if (heroes().length) {
-      <label class="party__level">
-        Level of the whole party
-        <input
-          #levelField
-          class="field"
-          type="number"
-          inputmode="numeric"
-          [min]="minLevel"
-          [max]="maxLevel"
-          [value]="level()"
-          (input)="typeLevel(levelField.value)"
-          (change)="leaveLevel(levelField)"
-        />
-      </label>
+      <div class="party__level">
+        <label for="party-level">Level of the whole party</label>
+        <span class="party__step">
+          <button
+            type="button"
+            class="btn party__down"
+            [attr.aria-disabled]="commonLevel() === minLevel ? 'true' : null"
+            (click)="stepLevel(-1)"
+          >
+            <app-icon name="minus" [size]="18" />
+            <span class="visually-hidden">One level lower for everyone</span>
+          </button>
+          <input
+            #levelField
+            id="party-level"
+            class="field"
+            type="number"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="mixed"
+            [min]="minLevel"
+            [max]="maxLevel"
+            [value]="commonLevel() ?? ''"
+            (input)="typeLevel(levelField.value)"
+            (change)="leaveLevel(levelField)"
+          />
+          <button
+            type="button"
+            class="btn party__up"
+            [attr.aria-disabled]="commonLevel() === maxLevel ? 'true' : null"
+            (click)="stepLevel(1)"
+          >
+            <app-icon name="plus" [size]="18" />
+            <span class="visually-hidden">One level higher for everyone</span>
+          </button>
+        </span>
+      </div>
     } @else {
       <app-empty-state
         icon="shield"
         heading="No characters yet"
-        message="Add one, then fill the party with copies."
+        message="Tap a class for each character. Everything else is chosen by the rules until you change it."
       />
     }
 
@@ -67,6 +101,7 @@
         [old]="isOld(hero)"
         [summary]="summaryOf(hero)"
         [story]="toldOf(hero)"
+        [errors]="reasonsAt(hero)"
         (moved)="move(hero, $event)"
         (storyWanted)="seeStory(hero)"
         (openChange)="toggled(hero, $event)"
@@ -83,13 +118,13 @@
       <button
         type="button"
         class="btn add-hero"
-        [attr.aria-expanded]="choosing()"
+        [attr.aria-expanded]="classesOpen()"
         (click)="startChoosing()"
       >
         <app-icon name="plus" [size]="18" /> Add a character
       </button>
-      @if (choosing()) {
-        <div class="class-choice" role="group" aria-label="Class of the new character">
+      @if (classesOpen()) {
+        <div class="class-choice" role="group" aria-label="Pick a class for each new character">
           @for (c of classes; track c.slug) {
             <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
           }
@@ -134,7 +169,8 @@
 <app-hero-editor
   [hero]="edited()"
   [part]="editAt()?.part ?? 'basics'"
-  [reported]="edited() ? reportedAt(edited()!) : []"
+  [reported]="reported()"
+  [field]="editAt()?.field"
   [said]="said()"
   [last]="lastHere()"
   (changed)="changeEdited($event)"

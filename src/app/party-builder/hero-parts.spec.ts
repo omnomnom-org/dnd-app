@@ -8,7 +8,17 @@ import { effectivePicks, readSpellList } from '../core/party/party-spells';
 import { Hero } from '../core/party/party.model';
 import { HeroCard } from './hero-card';
 import { HeroEditor } from './hero-editor';
-import { HERO_PARTS, HeroPart, Know, PARTS, PartId, droppedWeapon, partsOf } from './hero-parts';
+import {
+  HERO_PARTS,
+  HeroPart,
+  Know,
+  OTHER_FAULTS,
+  PARTS,
+  PartId,
+  droppedWeapon,
+  partAt,
+  partsOf,
+} from './hero-parts';
 
 const hero: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
 const wizard: Hero = { ...hero, classSlug: 'wizard', role: 'controller' };
@@ -33,12 +43,55 @@ describe('the parts of a character', () => {
     expect(ids({ ...hero, classSlug: 'monk' })).toEqual(['basics', 'scores']);
   });
 
+  it('claim the paths of the simulator’s errors, and leave the rest with the name', () => {
+    const id = (who: Hero, path: string) => partAt(PARTS, who, path).id;
+    for (const path of ['name', 'level', 'role', 'classSlug', 'type', '', 'surprise']) {
+      expect(id(hero, path), path).toBe('basics');
+    }
+    for (const path of ['abilityScores.str', 'abilityAssignment', 'baseScores.cha']) {
+      expect(id(hero, path), path).toBe('scores');
+    }
+    expect(id(hero, 'weaponName')).toBe('weapon');
+    expect(id(wizard, 'spells[0].prepared[2]')).toBe('spells');
+    // A part that this class does not have is not one to send somebody to.
+    expect(id(wizard, 'weaponName')).toBe('basics');
+    expect(id(hero, 'spells')).toBe('basics');
+  });
+
+  it('name the field that a path of an error is about', () => {
+    const at = (id: PartId, who: Hero, path: string) => part(id).control!(who, path);
+    expect(at('basics', hero, 'name')).toBe('hero-name');
+    expect(at('basics', hero, 'level')).toBe('hero-level');
+    expect(at('basics', hero, 'role')).toBe('hero-role-tank');
+    expect(at('basics', hero, 'classSlug')).toBe('hero-class');
+    expect(at('basics', hero, 'type')).toBe('hero-class');
+    expect(at('basics', hero, 'surprise')).toBe(OTHER_FAULTS);
+    expect(at('weapon', hero, 'weaponName')).toBe('weapon-1');
+    expect(at('spells', wizard, 'spells[0]')).toBe('spells-1');
+
+    const scored = (scores: Partial<NonNullable<Hero['scores']>>, path: string) =>
+      at('scores', { ...hero, scores: { way: 'role', sheet: [], ...scores } }, path);
+    const dice = [16, 14, 13, 12, 10, 8].map(() => [6, 5, 4, 1]);
+    expect(scored({ way: 'sheet' }, 'abilityScores.wis')).toBe('sheet-1-wis');
+    expect(scored({ way: 'sheet' }, 'abilityScores')).toBe('unplaced-1');
+    expect(scored({ way: 'array' }, 'abilityAssignment.dex')).toBe('place-1-dex');
+    expect(scored({ way: 'array' }, 'abilityAssignment')).toBe('unplaced-1');
+    expect(scored({ way: 'rolled', dice }, 'abilityAssignment')).toBe('unplaced-1');
+    expect(scored({ way: 'rolled' }, 'baseScores')).toBe('roll-1');
+    expect(scored({ way: 'rolled', dice }, 'baseScores')).toBe('roll-1');
+    expect(scored({ way: 'rolled', dice }, 'baseScores.con')).toBe('place-1-con');
+    const own = ['16', '14', '99', '12', '', '8'];
+    expect(scored({ way: 'rolled', typed: true, own }, 'baseScores')).toBe('own-1-2');
+    const fine = ['16', '14', '13', '12', '10', '8'];
+    expect(scored({ way: 'rolled', typed: true, own: fine }, 'baseScores')).toBe('roll-1');
+  });
+
   it('say who somebody is, and that the name is missing', () => {
     const basics = part('basics');
     expect(basics.line(hero, unloaded)).toEqual({ text: 'Fighter, level 5, tank', yours: false });
     expect(basics.issues(hero, unloaded)).toEqual([]);
     expect(basics.issues({ ...hero, name: ' ' }, unloaded)).toEqual([
-      { text: 'Every character needs a name.', blocks: true },
+      { text: 'Every character needs a name.', blocks: true, field: 'hero-name' },
     ]);
     const said = (change: Partial<Hero>) => basics.said(hero, { ...hero, ...change }, unloaded);
     expect(said({ name: 'Bo' })).toBe('The name is changed.');
@@ -62,7 +115,7 @@ describe('the parts of a character', () => {
     });
     expect(scores.issues(hero, unloaded)).toEqual([]);
     expect(scores.issues(sheet, unloaded)).toEqual([
-      { text: 'Charisma is missing.', blocks: true },
+      { text: 'Charisma is missing.', blocks: true, field: 'sheet-1-cha' },
     ]);
     expect(scores.back).toBeUndefined();
   });
@@ -145,7 +198,7 @@ describe('the parts of a character', () => {
     const two = list.spells.filter((s) => s.level === 0).slice(0, 2);
     const crowded: Hero = { ...wizard, spells: { ...standard, cantrips: two.map((s) => s.slug) } };
     expect(spells.issues(crowded, tight)).toEqual([
-      { text: '2 cantrips chosen, there is 1 place.', blocks: true },
+      { text: '2 cantrips chosen, there is 1 place.', blocks: true, field: 'spells-1' },
     ]);
     const unplayed = list.spells.find((s) => s.grade === 'not-played' && s.level > 0)!;
     const odd: Hero = { ...wizard, spells: { ...without, prepared: [unplayed.slug] } };
@@ -168,6 +221,7 @@ describe('a new part', () => {
   const items: HeroPart = {
     id: 'items' as PartId,
     title: 'Magic items',
+    paths: ['items'],
     line: () => ({ text: 'A made-up wand', yours: true }),
     issues: () => [{ text: 'The wand needs attunement.', blocks: false }],
     back: {

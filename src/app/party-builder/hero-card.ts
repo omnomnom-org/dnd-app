@@ -13,7 +13,7 @@ import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
 import { SpellLists } from '../core/party/spell-lists';
 import { Icon } from '../shared/icon/icon';
-import { HERO_PARTS, PartId, partsOf } from './hero-parts';
+import { EditAt, HERO_PARTS, Issue, PartReason, partsOf } from './hero-parts';
 import { called } from './old-result';
 
 /** How long a level has to stand before its list is asked for: "1" may become "12". */
@@ -29,6 +29,14 @@ export interface CardNumbers {
 
 /** A card shows no more problems than this while closed. */
 const PROBLEMS_SHOWN = 2;
+
+// A part's own issues, then what else was said of it and is not said already.
+function withReasons(issues: Issue[], reasons: readonly PartReason[]): Issue[] {
+  const more = reasons
+    .filter(({ text }) => !issues.some((issue) => issue.text === text))
+    .map(({ text, field }) => ({ text, field, blocks: true }));
+  return [...issues, ...more];
+}
 
 /** One character: who they are, what is theirs, and, opened, a row for each part. */
 @Component({
@@ -55,10 +63,12 @@ export class HeroCard {
   readonly summary = input('');
   /** The result on the page says what this character did. */
   readonly story = input(false);
+  /** Why the last fight was not played, where it is about this character. */
+  readonly errors = input<readonly PartReason[]>([]);
 
   readonly openChange = output<boolean>();
-  /** A row was taken: the editor opens on that part. */
-  readonly edit = output<PartId>();
+  /** A row or a problem was taken: the editor opens on that part, or at that control. */
+  readonly edit = output<EditAt>();
   readonly copied = output();
   readonly filled = output();
   readonly removed = output();
@@ -76,7 +86,10 @@ export class HeroCard {
       id: part.id,
       title: part.title,
       line: part.line(hero, this.lists),
-      issues: part.issues(hero, this.lists),
+      issues: withReasons(
+        part.issues(hero, this.lists),
+        this.errors().filter((error) => error.part === part.id),
+      ),
       notPlayed: part.notPlayed?.(hero, this.lists),
     }));
   });
