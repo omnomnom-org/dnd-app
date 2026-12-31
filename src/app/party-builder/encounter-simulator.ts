@@ -127,7 +127,7 @@ export class EncounterSimulator {
   });
 
   // How a fight ended while another sub-page was shown, until it is looked at or something
-  // is changed: "Undo" never takes back a change that the bar does not name.
+  // is changed.
   private readonly unseen = computed(() => {
     const waits = this.plays.unseen() && this.desk.page() !== 'results';
     return waits ? this.plays.justEnded() : null;
@@ -138,20 +138,20 @@ export class EncounterSimulator {
   protected readonly barText = computed(() => {
     const state = this.plays.shown();
     if (state?.playing) return progressText(state);
-    const unseen = this.unseen();
-    if (unseen) return endText(unseen);
-    // After a fight the bar speaks of it, not of what was changed before it.
+    // After a fight the bar speaks of it, and names what "Undo" would take back. One that
+    // brought nothing is spoken of only while nobody has seen it.
     const ended = this.plays.justEnded();
-    const fought = ended?.result ? ended : null;
-    const last = fought ? '' : this.lastChange();
+    const fought = this.unseen() ?? (ended?.result ? ended : null);
+    const last = this.lastChange();
+    if (fought) return endText(fought, this.plays.old(), last);
     if (last) return last;
     if (this.plays.old()) return 'The result is from before your changes.';
-    return fought ? endText(fought) : readyText(this.editing.heroes(), this.editing.fight());
+    return readyText(this.editing.heroes(), this.editing.fight());
   });
 
   constructor() {
     // Another tab may have changed the party since this page was last here.
-    this.editing.reread();
+    this.editing.reread(this.plays.takenId());
     // The party and its fights stay as the page is left. What was typed last is written down,
     // and the reasons against a fight are dropped.
     inject(DestroyRef).onDestroy(() => {
