@@ -193,7 +193,9 @@ export class PartyPlay {
   /** How many things of the party stand in the way of a fight, as far as the page knows. */
   readonly toSettle = computed(() => {
     const own = this.editing.heroes().flatMap((hero) => blockingReasons(hero, this.rules));
-    return new Set([...own, ...this.partyReasons()].map((reason) => reason.message)).size;
+    // One reason said twice counts once; two characters of one name are two.
+    const all = [...own, ...this.partyReasons()];
+    return new Set(all.map(({ at, message }) => `${at?.id} ${message}`)).size;
   });
   readonly playLabel = computed(() => (this.standing() ? 'Play again' : 'Play'));
   /** No card has numbers yet. */
