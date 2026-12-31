@@ -209,14 +209,16 @@ const spells: HeroPart = {
     const picks = effectivePicks(list, hero.spells);
     const cantrips = picks.cantrips?.length ?? 0;
     const others = picks.prepared.length + (picks.magicalDiscoveries?.length ?? 0);
+    const arcanum = picks.mysticArcanum?.length ?? 0;
     const parts = [
       ...(list.allowed.cantrips > 0 ? [counted(cantrips, 'cantrip')] : []),
       counted(others, 'prepared spell'),
+      ...(arcanum ? [counted(arcanum, 'Mystic Arcanum spell')] : []),
     ];
     return {
       text: `Your own list: ${parts.join(', ')}`,
       yours: true,
-      short: counted(cantrips + others, 'spell'),
+      short: counted(cantrips + others + arcanum, 'spell'),
     };
   },
   issues(hero, know) {
@@ -246,6 +248,12 @@ const spells: HeroPart = {
     const was = slugsOf(before.spells ?? (list ? effectivePicks(list) : undefined));
     const now = slugsOf(after.spells);
     const nameOf = (slug: string) => know.spell(slug)?.name ?? slug;
+    // Of each level there is one: the spell that was there makes way.
+    const arcanum = after.spells.mysticArcanum ?? [];
+    const held = before.spells?.mysticArcanum ?? [];
+    const taken = arcanum.find((slug) => !held.includes(slug));
+    const left = held.find((slug) => !arcanum.includes(slug));
+    if (taken && left) return `${nameOf(taken)} takes the place of ${nameOf(left)}.`;
     const added = now.find((slug) => !was.includes(slug));
     if (added) return `${nameOf(added)} is chosen.`;
     const gone = was.find((slug) => !now.includes(slug));

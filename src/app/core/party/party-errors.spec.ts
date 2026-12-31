@@ -34,6 +34,9 @@ describe('errors of a fight', () => {
     expect(spellAt('party[0].spells[0].prepared[7]', picks)).toBeNull();
     expect(spellAt('party[0].spells[0].magicalDiscoveries[0]', picks)).toBeNull();
     expect(spellAt('party[0].spells[0].prepared', picks)).toBeNull();
+    const arcanum = { prepared: [], mysticArcanum: ['eyebite', 'weird'] };
+    expect(spellAt('party[0].spells[0].mysticArcanum[1]', arcanum)).toBe('weird');
+    expect(spellAt('party[0].spells[0].mysticArcanum', arcanum)).toBeNull();
     expect(spellAt('party[0].spells[0].prepared[0]', undefined)).toBeNull();
   });
 

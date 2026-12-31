@@ -119,6 +119,7 @@ function readSpells(value: unknown): SpellPicks | undefined {
     ...(Array.isArray(raw['magicalDiscoveries']) && {
       magicalDiscoveries: slugs(raw['magicalDiscoveries']),
     }),
+    ...(Array.isArray(raw['mysticArcanum']) && { mysticArcanum: slugs(raw['mysticArcanum']) }),
   };
 }
 
@@ -218,6 +219,8 @@ const played = ({ classSlug, role, level, weapon, spells, ...hero }: Hero) => {
     spells?.cantrips ?? null,
     spells?.prepared ?? null,
     spells?.magicalDiscoveries ?? null,
+    // None is what is sent for no list, too.
+    spells?.mysticArcanum?.length ? spells.mysticArcanum : null,
     choiceOf(whole).way,
     sentScores(whole),
   ];

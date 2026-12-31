@@ -188,6 +188,15 @@ describe('the parts of a character', () => {
     });
   });
 
+  it('count a Mystic Arcanum with the other spells', () => {
+    const eleven = readSpellList(spellList('warlock', 11))!;
+    const spells = { cantrips: [], prepared: ['fly'], mysticArcanum: ['circle-of-death'] };
+    const warlock: Hero = { ...wizard, classSlug: 'warlock', level: 11, spells };
+    expect(part('spells').line(warlock, { ...loaded, listOf: () => eleven }).short).toBe(
+      '2 spells',
+    );
+  });
+
   it('name the picks that are too many or not played', () => {
     const spells = part('spells');
     // Two cantrips picked where there is one place.

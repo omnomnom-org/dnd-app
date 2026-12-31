@@ -207,13 +207,14 @@ export interface HandOrder {
   role: PartyRole;
 }
 
-export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries';
+export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries' | 'mysticArcanum';
 
 /** Slugs. A list that is left out means the standard one, `[]` means none. */
 export interface SpellPicks {
   cantrips?: string[];
   prepared: string[];
   magicalDiscoveries?: string[];
+  mysticArcanum?: string[];
 }
 
 export type Difficulty = 'low' | 'moderate' | 'high';

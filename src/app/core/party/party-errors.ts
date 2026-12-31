@@ -26,7 +26,8 @@ export function memberIndex(field: string): number | null {
 
 /** The picked spell that an error names, as `party[1].spells[0].prepared[2]` does. */
 export function spellAt(field: string, picks: SpellPicks | undefined): string | null {
-  const match = /\.spells\[0\]\.(cantrips|prepared|magicalDiscoveries)\[(\d+)\]$/.exec(field);
+  const match =
+    /\.spells\[0\]\.(cantrips|prepared|magicalDiscoveries|mysticArcanum)\[(\d+)\]$/.exec(field);
   return match ? (picks?.[match[1] as SpellListKey]?.[Number(match[2])] ?? null) : null;
 }
 
