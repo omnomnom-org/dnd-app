@@ -159,8 +159,71 @@ function addToBest(hero: Hero, scores: number[], most: number): void {
     hero,
     ABILITIES.map((a) => a.key),
   ).filter((key) => scores[at(key)] < most);
-  const [best] = open.sort((a, b) => scores[at(b)] - scores[at(a)]);
+  open.sort((a, b) => scores[at(b)] - scores[at(a)]);
+  const [best] = open;
   if (best) scores[at(best)]++;
+}
+
+/** The feats of the class levels the character has. */
+const classPicksOf = (hero: Hero) =>
+  (hero.feats ?? []).filter((p) => p.from === 'class' && p.level! <= hero.level);
+
+/** The feats that have raised their scores by the time of the feat at this place. */
+function earlierPicks(hero: Hero, { level, own }: RaiseAt): FeatPick[] {
+  const classPicks = classPicksOf(hero);
+  if (level) return classPicks.filter((p) => p.level! < level);
+  const others = (hero.feats ?? []).filter((p) => p.from === 'other');
+  return [...classPicks, ...(own ? others.slice(0, others.indexOf(own)) : others)];
+}
+
+/** How many improvements before this place are left to the rules. */
+function leftToRules(hero: Hero, slots: readonly number[], level: number | undefined): number {
+  const classPicks = classPicksOf(hero);
+  const upTo = level ?? hero.level + 1;
+  return slots.filter((slot) => slot < upTo && !classPicks.some((p) => p.level === slot)).length;
+}
+
+/** What the page starts from: the hero's own six numbers, or what is usual. */
+function startScores(hero: Hero, arranged: readonly number[] | null, byRules: number): number[] {
+  const scores = arranged ? [...arranged] : [...NOTHING.scores];
+  if (!arranged && byRules) {
+    const best = bestFirst(
+      hero,
+      ABILITIES.map((a) => a.key),
+    )[0];
+    scores[at(best)] = Math.min(HIGHEST, USUAL_BEST + 2 * byRules);
+  }
+  return scores;
+}
+
+/** What the rules add to the hero's own six numbers: without a background +2 and +1, each level left to them two points. */
+function raiseByRules(hero: Hero, scores: number[], byRules: number): void {
+  if (!hero.background?.raise) {
+    const order = [...ABILITIES.keys()];
+    order.sort((a, b) => scores[b] - scores[a]);
+    const [first, second] = order;
+    scores[first] += 2;
+    scores[second] += 1;
+  }
+  for (let point = 0; point < byRules * 2; point++) addToBest(hero, scores, HIGHEST);
+}
+
+/** Adds what the picked feats raise, each only as far as it may. */
+function addRaises(scores: number[], list: Pick<FeatList, 'feats'>, picks: FeatPick[]): void {
+  for (const pick of picks) {
+    const most = list.feats.find((f) => f.slug === pick.feat)?.raise?.most ?? HIGHEST;
+    for (const key of pick.choices?.raise ?? []) {
+      scores[at(key)] = Math.min(most, scores[at(key)] + 1);
+    }
+  }
+}
+
+/** What is proposed looks at every other feat, the later ones too. */
+function raisedByOthers(hero: Hero, own: FeatPick | undefined): AbilityKey[] {
+  const others = (hero.feats ?? []).filter(
+    (p) => p !== own && !(p.from === 'class' && p.level! > hero.level),
+  );
+  return others.flatMap((p) => [...new Set(p.choices?.raise ?? [])]);
 }
 
 /**
@@ -171,57 +234,20 @@ function addToBest(hero: Hero, scores: number[], most: number): void {
 export function raisedBefore(
   hero: Hero,
   list: Pick<FeatList, 'feats' | 'slots'>,
-  { level, own }: RaiseAt,
+  place: RaiseAt,
 ): Before {
-  const picks = hero.feats ?? [];
-  const classPicks = picks.filter((p) => p.from === 'class' && p.level! <= hero.level);
-  const others = picks.filter((p) => p.from === 'other');
-  const earlierOthers = own ? others.slice(0, others.indexOf(own)) : others;
-  const earlier = level
-    ? classPicks.filter((p) => p.level! < level)
-    : [...classPicks, ...earlierOthers];
-  const byRules = list.slots.filter(
-    (slot) => slot < (level ?? hero.level + 1) && !classPicks.some((p) => p.level === slot),
-  );
-
-  const best = bestFirst(
-    hero,
-    ABILITIES.map((a) => a.key),
-  )[0];
+  const byRules = leftToRules(hero, list.slots, place.level);
   const arranged = arrangedScores(hero);
-  const scores = arranged ? [...arranged] : [...NOTHING.scores];
-  if (!arranged && byRules.length) {
-    scores[at(best)] = Math.min(HIGHEST, USUAL_BEST + 2 * byRules.length);
-  }
+  const scores = startScores(hero, arranged, byRules);
   const background = hero.background?.raise;
   for (const key of background ?? []) scores[at(key)] = Math.min(HIGHEST, scores[at(key)] + 1);
-  if (arranged) {
-    // Without a background the rules give +2 and +1; each level left to them, two points.
-    if (!background) {
-      const [first, second] = [...ABILITIES.keys()].sort((a, b) => scores[b] - scores[a]);
-      scores[first] += 2;
-      scores[second] += 1;
-    }
-    for (let point = 0; point < byRules.length * 2; point++) addToBest(hero, scores, HIGHEST);
-  }
-  const named: AbilityKey[] = [];
-  for (const pick of earlier) {
-    const most = list.feats.find((f) => f.slug === pick.feat)?.raise?.most ?? HIGHEST;
-    for (const key of pick.choices?.raise ?? []) {
-      scores[at(key)] = Math.min(most, scores[at(key)] + 1);
-    }
-  }
-  // What is proposed looks at every other feat, the later ones too.
-  for (const pick of picks) {
-    if (pick === own || (pick.from === 'class' && pick.level! > hero.level)) continue;
-    named.push(...new Set(pick.choices?.raise ?? []));
-  }
-
+  if (arranged) raiseByRules(hero, scores, byRules);
+  addRaises(scores, list, earlierPicks(hero, place));
   return {
     scores,
     arranged: !!arranged,
-    exact: !!arranged && !!background && !byRules.length,
-    named,
+    exact: !!arranged && !!background && !byRules,
+    named: raisedByOthers(hero, place.own),
   };
 }
 
@@ -253,7 +279,7 @@ export function featRaise(
   before: Before = NOTHING,
 ): AbilityKey[] {
   const [first] = proposed(hero, raise, before);
-  if (!before.arranged) return Array<AbilityKey>(raise.points).fill(first);
+  if (!before.arranged) return new Array<AbilityKey>(raise.points).fill(first);
   const order = bestFirst(hero, raise.of);
   const chosen: AbilityKey[] = [];
   for (let point = 0; point < raise.points; point++) {

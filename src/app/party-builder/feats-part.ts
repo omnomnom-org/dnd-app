@@ -80,7 +80,7 @@ function otherSaid(before: Hero, after: Hero, know: Know): string {
   const was = picksFrom(before, 'other');
   const now = picksFrom(after, 'other');
   if (now.length === was.length + 1) {
-    return `${featName(now[now.length - 1].feat, know)} is added.`;
+    return `${featName(now.at(-1)!.feat, know)} is added.`;
   }
   const at = was.findIndex((pick, i) => !same(pick, now[i]));
   if (at < 0) return '';

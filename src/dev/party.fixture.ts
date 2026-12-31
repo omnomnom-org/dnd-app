@@ -795,11 +795,19 @@ const SLOTS: Record<string, number[]> = {
   fighter: [4, 6, 8, 12, 14, 16, 19],
   rogue: [4, 8, 10, 12, 16, 19],
 };
-const REPEATABLE = ['magic-initiate', 'skilled', 'ability-score-improvement'];
+const REPEATABLE = new Set(['magic-initiate', 'skilled', 'ability-score-improvement']);
 /** From which level a category can be taken, and what a feat asks for. */
 const MIN_LEVELS: Record<string, number> = { general: 4, epic_boon: 19 };
 const FEAT_CHOICES: Record<string, string[]> = { alert: ['swap'], 'magic-initiate': ['list'] };
-const SPELLCASTING = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'wizard'];
+const SPELLCASTING = new Set([
+  'bard',
+  'cleric',
+  'druid',
+  'paladin',
+  'ranger',
+  'sorcerer',
+  'wizard',
+]);
 
 /** What a feat still needs at this class and level; empty when nothing. */
 function lacking(slug: string, category: string, classSlug: string, level: number): string {
@@ -811,7 +819,7 @@ function lacking(slug: string, category: string, classSlug: string, level: numbe
   }
   if (category !== 'epic_boon') return '';
   if (level < 19) return 'level 19';
-  return slug === 'boon-of-spell-recall' && !SPELLCASTING.includes(classSlug)
+  return slug === 'boon-of-spell-recall' && !SPELLCASTING.has(classSlug)
     ? 'the Spellcasting feature'
     : '';
 }
@@ -828,7 +836,7 @@ export function featList(classSlug: string, level: number) {
         name,
         category: CATEGORIES[category],
         minLevel: MIN_LEVELS[CATEGORIES[category]] ?? 1,
-        repeatable: REPEATABLE.includes(slug),
+        repeatable: REPEATABLE.has(slug),
         fits: !lacks,
         // The score Grappler asks for is named although the class and level fit.
         ...((lacks || slug === 'grappler') && { needs: lacks || 'Strength or Dexterity 13' }),
