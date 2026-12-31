@@ -105,6 +105,16 @@ describe('PartyBuilder', () => {
     ]);
   });
 
+  it('takes "Add a character" with nobody to the first class', async () => {
+    // Only what is in the document can have the focus.
+    document.body.append(page);
+    tap('Add a character');
+    http.match((r) => r.method === 'GET');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(select('.class-choice button'));
+    page.remove();
+  });
+
   it('gives six rogues in three taps', () => {
     tap('Rogue');
     http.match((r) => r.method === 'GET');

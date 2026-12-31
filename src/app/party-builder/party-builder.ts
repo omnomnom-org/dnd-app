@@ -270,8 +270,10 @@ export class PartyBuilder {
   }
 
   protected startChoosing(): void {
-    this.choosing.update((open) => !open);
     this.service.warmUp();
+    // With nobody the classes are open already: the press leads to them.
+    if (this.heroes().length) this.choosing.update((open) => !open);
+    else this.focus('.class-choice button');
   }
 
   protected add(classSlug: string): void {
