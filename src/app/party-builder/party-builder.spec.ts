@@ -250,6 +250,20 @@ describe('PartyBuilder', () => {
     expect(editorSaid()).toBe('The simulator did not answer. Nothing is lost.');
   });
 
+  it('keeps a refusal of "Try again" off a character that has changed since', () => {
+    addRogue();
+    play();
+    fail(500);
+    editBasics(0);
+    type(nameField(), 'Wren');
+    tap('Try again');
+    // The same fight as before, so the refusal is about the rogue as they were.
+    fail(422, { errors: [{ field: 'party[0].level', message: 'Bad level.' }] });
+    expect(alert('party')).toBeNull();
+    expect(select('app-hero-card .bad')).toBeNull();
+    expect(select('.editor')!.textContent).not.toContain('Bad level.');
+  });
+
   it('shows errors about the fight there and all others above the cards', () => {
     addRogue();
     play();

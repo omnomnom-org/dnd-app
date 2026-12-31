@@ -503,15 +503,17 @@ export class PartyBuilder {
       return;
     }
     this.keepPercentage();
-    this.resultOf.set({ heroes, fight: this.fight() });
-    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight });
+    const asked = { heroes, fight: this.fight() };
+    this.resultOf.set(asked);
+    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight }, asked);
   }
 
   /** The same fight again, as it was asked. */
   protected retry(): void {
     const played = this.played();
     if (!played) return;
-    this.start(played);
+    // A refusal is about the characters as they were then, not as they may be now.
+    this.start(played, this.resultOf()!);
     // "Try again" goes away with the failure it stood under.
     this.focusResult();
   }
@@ -529,10 +531,10 @@ export class PartyBuilder {
     if (result) this.before.set(chanceOf(result.wins, result.runs).point);
   }
 
-  private start(played: Played): void {
+  private start(played: Played, asked: Asked): void {
     this.run?.unsubscribe();
     this.held.set(null);
-    this.asked.set({ heroes: this.heroes(), fight: this.fight() });
+    this.asked.set(asked);
     this.played.set(played);
     let arrived = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
