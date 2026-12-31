@@ -303,6 +303,69 @@ describe('choosing a species', () => {
     expect(page.querySelector('.cantrip app-pick-list')).toBeNull();
   });
 
+  it('leaves the cantrip behind with another species', () => {
+    show(highElf('fire-bolt'));
+    serve();
+    click(head('dwarf'));
+    click('.choose');
+    expect(changes).toStrictEqual([{ species: { species: 'dwarf' } }]);
+  });
+
+  it('no longer says that theirs is Prestidigitation once they chose another', () => {
+    const radio = () => clean(find('input[value="elven-lineage-high-elf"]').parentElement!);
+    const usual = 'Their cantrip, Prestidigitation, does nothing in a fight.';
+    const elf = () => clean(find(`${head('elf')} .one__line`));
+    show(highElf());
+    serve();
+    expect(radio()).toContain(`Partly played. ${usual} Once between Long Rests`);
+    set(highElf('fire-bolt'));
+    expect(radio()).not.toContain('Prestidigitation');
+    expect(radio()).toContain('High Elf, Partly played. Once between Long Rests');
+    expect(elf()).toContain('Elven Lineage');
+    set(highElf('prestidigitation'));
+    expect(radio()).toContain(usual);
+    set(highElf('fire-bolt'));
+    // The other lineages read as they did.
+    expect(clean(find('input[value="elven-lineage-drow"]').parentElement!)).toContain('Drow,');
+  });
+
+  it('shows nothing of the lineage where that sentence was all of it', () => {
+    const list = speciesList('fighter', 1);
+    const usual = 'Their cantrip, Prestidigitation, does nothing in a fight.';
+    const worded = (text: string) => ({
+      ...list,
+      species: list.species.map((one) => ({
+        ...one,
+        options: one.options.map((option) =>
+          option.slug === 'elven-lineage-high-elf'
+            ? { ...option, traits: [{ name: 'Elven Lineage: High Elf', grade: 'no-effect', text }] }
+            : option,
+        ),
+      })),
+    });
+    const radio = () => clean(find('input[value="elven-lineage-high-elf"]').parentElement!);
+    show({ ...highElf('fire-bolt'), level: 1 });
+    asked(SPECIES_URL)[0].flush(worded(usual));
+    fixture.detectChanges();
+    expect(radio()).toBe('High Elf');
+  });
+
+  it('keeps the list’s sentence where it is worded another way', () => {
+    show(highElf('fire-bolt'));
+    const list = speciesList('fighter', 5);
+    const text = 'Prestidigitation does nothing in a fight.';
+    const species = list.species.map((one) => ({
+      ...one,
+      options: one.options.map((option) => ({
+        ...option,
+        traits: option.traits.map((trait) => ({ ...trait, text })),
+      })),
+    }));
+    asked(SPECIES_URL)[0].flush({ ...list, species });
+    fixture.detectChanges();
+    expect(clean(find('input[value="elven-lineage-high-elf"]').parentElement!)).toContain(text);
+  });
+
   it('shows a kept cantrip that is not offered as the usual one, and says why', () => {
     show(highElf('eldritch-blast'));
     serve();

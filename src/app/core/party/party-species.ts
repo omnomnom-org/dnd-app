@@ -163,6 +163,30 @@ export function cantripsOf(pick: SpeciesPick, list: SpeciesList | null | undefin
   return species?.options.find(({ slug }) => slug === pick.option)?.cantrips ?? [];
 }
 
+/** The list's sentence of a high elf's lineage that names the usual cantrip as theirs. */
+const USUAL_CANTRIP_SAID = 'Their cantrip, Prestidigitation, does nothing in a fight.';
+
+/** The trait without that sentence; no trait where it said nothing else. */
+function withoutUsualSaid(trait: Trait): Trait[] {
+  if (!trait.text.startsWith(USUAL_CANTRIP_SAID)) return [trait];
+  const text = trait.text.slice(USUAL_CANTRIP_SAID.length).trim();
+  return text ? [{ ...trait, text }] : [];
+}
+
+/**
+ * The species as it reads for somebody with this pick: with another cantrip than the usual one,
+ * the lineage does not say that theirs is Prestidigitation.
+ */
+export function saidFor(species: Species, { option, cantrip }: SpeciesPick): Species {
+  if (!cantrip || cantrip === DEFAULT_CANTRIP) return species;
+  const options = species.options.map((entry) =>
+    entry.slug === option
+      ? { ...entry, traits: entry.traits.flatMap((trait) => withoutUsualSaid(trait)) }
+      : entry,
+  );
+  return { ...species, options };
+}
+
 /** A cantrip kept where the list offers no such one. */
 export function strayCantrip(hero: Hero, list: SpeciesList | null | undefined): string | undefined {
   const pick = hero.species;

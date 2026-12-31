@@ -27,6 +27,7 @@ import {
   inFight,
   playedFirst,
   playedGrade,
+  saidFor,
   sortedTraits,
   speciesFeat,
   withoutSpeciesFeat,
@@ -133,12 +134,16 @@ export class SpeciesChoice {
     const state = this.state();
     return state?.status === 'failed' ? state.message : '';
   });
+  /** What of the character's pick a fight goes by. */
+  private readonly played = computed(() => asPlayed(this.hero(), this.list(), null).species);
   protected readonly rows = computed(() => {
     const list = this.list();
     if (!list) return null;
     const theirs = { option: this.option(), feat: this.human()?.feat };
     return list.species.map((species) =>
-      rowsOf(species, this.level(), species.slug === this.chosen() ? theirs : undefined),
+      species.slug === this.chosen()
+        ? rowsOf(saidFor(species, this.played()!), this.level(), theirs)
+        : rowsOf(species, this.level()),
     );
   });
 
@@ -167,7 +172,7 @@ export class SpeciesChoice {
 
   /** The cantrip of a high elf, and those to choose it from; null where there is no such choice. */
   protected readonly cantrip = computed(() => {
-    const pick = asPlayed(this.hero(), this.list(), null).species;
+    const pick = this.played();
     const offered = pick ? cantripsOf(pick, this.list()) : [];
     if (!offered.length) return null;
     const chosen = pick!.cantrip ?? DEFAULT_CANTRIP;
@@ -290,7 +295,6 @@ export class SpeciesChoice {
   }
 
   protected chooseOption(option: string): void {
-    this.picking.set(false);
     this.changed.emit({ species: { species: this.chosen(), option } });
   }
 
