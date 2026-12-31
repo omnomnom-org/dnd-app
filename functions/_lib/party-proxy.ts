@@ -243,8 +243,8 @@ export async function monsters({ request, env }: Context): Promise<Response> {
 // Both parameters, once each, and nothing else.
 function spellQuery(search: string): URLSearchParams | null {
   const sent = new URLSearchParams(search);
-  if ([...sent.keys()].sort().join() !== 'class,level') return null;
-  const [classSlug, level] = [sent.get('class')!, sent.get('level')!];
+  const [classSlug, level] = [sent.get('class'), sent.get('level')];
+  if ([...sent.keys()].length !== 2 || classSlug === null || level === null) return null;
   if (!/^[a-z]{1,20}$/.test(classSlug) || !/^([1-9]|1\d|20)$/.test(level)) return null;
   return new URLSearchParams({ class: classSlug, level });
 }

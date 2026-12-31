@@ -145,12 +145,12 @@ function spellsOf(entries: Json[], hero: Json): SpellReport | null {
   if (!spells.length) return null;
   const single = spells.filter((entry) => entry['name'] !== 'spells' && str(entry['name']));
   // An entry's `from` does not say it; the character's spells in the answer do.
-  const always = arr(hero['spells']).flatMap((block) => arr(obj(block)['alwaysPrepared']));
+  const always = new Set(arr(hero['spells']).flatMap((block) => arr(obj(block)['alwaysPrepared'])));
   const noted = (list: Json[]) =>
     list.map((entry) => ({
       slug: str(entry['name']),
       note: gradeNote(str(entry['grade']), str(entry['text'])),
-      always: always.includes(entry['name']),
+      always: always.has(entry['name']),
     }));
   return {
     whole: str(spells.find((entry) => entry['name'] === 'spells')?.['text']),

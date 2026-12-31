@@ -5,9 +5,18 @@ import { titleCase } from '../game-data/game-format';
 import { FieldError } from './party-errors';
 import { Hero, SpellListKey, SpellPicks, classOf } from './party.model';
 
-const CASTERS = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'];
+const CASTERS = new Set([
+  'bard',
+  'cleric',
+  'druid',
+  'paladin',
+  'ranger',
+  'sorcerer',
+  'warlock',
+  'wizard',
+]);
 
-export const castsSpells = (classSlug: string): boolean => CASTERS.includes(classSlug);
+export const castsSpells = (classSlug: string): boolean => CASTERS.has(classSlug);
 
 export interface Spell {
   slug: string;
@@ -198,10 +207,10 @@ export function overLimits(list: SpellList, picked: SpellPicks): string[] {
   ];
   return counts
     .filter(([chosen, places]) => chosen > places && places > 0)
-    .map(
-      ([chosen, places, what]) =>
-        `${chosen} ${what} chosen, there ${places === 1 ? 'is 1 place' : `are ${places} places`}`,
-    );
+    .map(([chosen, places, what]) => {
+      const room = places === 1 ? 'is 1 place' : `are ${places} places`;
+      return `${chosen} ${what} chosen, there ${room}`;
+    });
 }
 
 /** The first reason the page itself has not to send the picks of this party. */

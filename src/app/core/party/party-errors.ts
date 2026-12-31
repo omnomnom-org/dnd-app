@@ -33,9 +33,10 @@ export function memberErrorText(
   name: string,
   spell: string | null = null,
 ): string {
-  return /^party\[\d+\]\.name$/.test(field)
-    ? `“${name}” cannot be used as a name. Start it with a letter or number, and use only letters, numbers, spaces, full stops, commas, apostrophes and hyphens.`
-    : spell && !message.includes(spell)
-      ? `${name}, ${spell}: ${message}`
-      : `${name}: ${message}`;
+  if (/^party\[\d+\]\.name$/.test(field)) {
+    return `“${name}” cannot be used as a name. Start it with a letter or number, and use only letters, numbers, spaces, full stops, commas, apostrophes and hyphens.`;
+  }
+  return spell && !message.includes(spell)
+    ? `${name}, ${spell}: ${message}`
+    : `${name}: ${message}`;
 }
