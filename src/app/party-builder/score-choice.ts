@@ -6,15 +6,17 @@ import {
   computed,
   inject,
   input,
-  linkedSignal,
   output,
   signal,
 } from '@angular/core';
+import { FieldError } from '../core/party/party-errors';
 import {
+  abilityAt,
   arrayOrder,
   choiceOf,
+  handOrder,
   modifierText,
-  roleOrder,
+  orderKept,
   scoresLine,
   sheetFault,
   swapped,
@@ -43,6 +45,8 @@ export class ScoreChoice {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly hero = input.required<Hero>();
+  /** Why the last fight was not played, where it is about this character. */
+  readonly reported = input<readonly FieldError[]>([]);
   readonly changed = output<Partial<Hero>>();
 
   protected readonly ways = SCORE_WAYS;
@@ -54,25 +58,25 @@ export class ScoreChoice {
   protected readonly typing = signal<number | null>(null);
   /** For screen readers: what a choice did to the other ability. */
   protected readonly swap = signal('');
+  /** Presses of "Arrange as the role would": each puts its words in anew, to be read out again. */
+  protected readonly presses = signal(0);
 
   protected readonly way = computed(() => choiceOf(this.hero()).way);
   protected readonly line = computed(() => scoresLine(this.hero()));
 
   protected readonly sheet = computed(() =>
-    choiceOf(this.hero()).sheet.map((raw, i) => ({
-      ...ABILITIES[i],
-      raw,
-      modifier: modifierText(raw),
+    choiceOf(this.hero()).sheet.map((raw, i) => {
+      const ability = ABILITIES[i];
+      const reported = this.reported().find((error) => abilityAt(error.field) === ability.name);
       // An empty field is said when the fight is asked for.
-      fault: raw.trim() === '' || this.typing() === i ? '' : sheetFault(raw, i),
-    })),
+      const unjudged = raw.trim() === '' || this.typing() === i;
+      let fault = unjudged ? '' : sheetFault(raw, i);
+      if (reported) fault = sheetFault(raw, i) || `${ability.name}: ${reported.message}`;
+      return { ...ability, raw, modifier: modifierText(raw), fault };
+    }),
   );
   protected readonly faults = computed(() =>
-    this.way() === 'sheet'
-      ? this.sheet()
-          .map((field) => field.fault)
-          .filter(Boolean)
-      : [],
+    this.way() === 'sheet' ? this.sheet().filter((field) => field.fault) : [],
   );
 
   protected readonly arranged = computed(() => {
@@ -81,19 +85,7 @@ export class ScoreChoice {
     return ABILITIES.map((ability, i) => ({ ...ability, place: order[i], numbers }));
   });
 
-  /** Set when another class or role would arrange otherwise than the order made by hand. */
-  protected readonly kept = linkedSignal<Hero, boolean>({
-    source: () => this.hero(),
-    computation: (hero, previous) => {
-      const { way, order } = choiceOf(hero);
-      if (!previous || way !== 'array' || !order) return false;
-      const before = previous.source;
-      if (before.classSlug !== hero.classSlug || before.role !== hero.role) {
-        return roleOrder(hero).some((place, i) => place !== order[i]);
-      }
-      return previous.value && choiceOf(before).order === order;
-    },
-  });
+  protected readonly kept = computed(() => orderKept(this.hero()));
 
   protected toggle(): void {
     this.open.update((open) => !open);
@@ -104,9 +96,10 @@ export class ScoreChoice {
     this.change({ way });
   }
 
-  /** The button that was tapped goes away. */
+  /** Forgets the order set by hand. The button that was tapped goes away. */
   protected byRole(): void {
-    this.choose('role');
+    this.swap.set('');
+    this.change({ way: 'role', order: undefined });
     focusAfterRender(this.host, '.scores__toggle', this.injector);
   }
 
@@ -129,11 +122,12 @@ export class ScoreChoice {
         ? ''
         : `${ABILITIES[other].name} now has ${STANDARD_ARRAY[before[ability]]}.`,
     );
-    this.change({ order });
+    this.change({ order: handOrder(this.hero(), order) });
   }
 
   protected asTheRole(): void {
     this.swap.set('Arranged as the role would.');
+    this.presses.update((presses) => presses + 1);
     this.change({ order: undefined });
   }
 

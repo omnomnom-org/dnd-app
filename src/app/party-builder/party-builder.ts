@@ -18,7 +18,7 @@ import {
 } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
-import { abilityAt } from '../core/party/party-scores';
+import { abilityAt, withChange } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -41,6 +41,13 @@ import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { HeroCard } from './hero-card';
+
+const NOTHING: FieldError[] = [];
+
+/** A reason on the page; `at` says whose it is and how it came. */
+interface Reason extends FieldError {
+  at?: { id: number; message: string };
+}
 
 /** The form as it was when Play was last tapped. */
 interface Asked {
@@ -80,7 +87,7 @@ export class PartyBuilder {
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
 
   // Why the last Play was not played. An error goes away when what it is about changes.
-  private readonly errors = computed<FieldError[]>(() => {
+  private readonly errors = computed<Reason[]>(() => {
     const asked = this.asked();
     if (!asked) return [];
     const problem = this.problem();
@@ -103,9 +110,17 @@ export class PartyBuilder {
       if (!sent) return sameParty && (field !== '' || sameFight) ? [error] : [];
       const before = asked.heroes.find((hero) => hero.id === sent.id);
       return before && heroes.includes(before)
-        ? [{ field, message: this.errorText({ field, message }, sent) }]
+        ? [{ field, message: this.errorText(error, sent), at: { id: sent.id, message } }]
         : [];
     });
+  });
+  // What is reported about each character, in the words it came in, for the fields it names.
+  private readonly reported = computed(() => {
+    const byHero = new Map<number, FieldError[]>();
+    for (const { field, at } of this.errors()) {
+      if (at) byHero.set(at.id, [...(byHero.get(at.id) ?? []), { field, message: at.message }]);
+    }
+    return byHero;
   });
   protected readonly fightErrors = computed(() =>
     this.errors()
@@ -127,6 +142,10 @@ export class PartyBuilder {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.run?.unsubscribe());
+  }
+
+  protected reportedAt(hero: Hero): FieldError[] {
+    return this.reported().get(hero.id) ?? NOTHING;
   }
 
   protected startChoosing(): void {
@@ -159,7 +178,9 @@ export class PartyBuilder {
   }
 
   protected change(hero: Hero, change: Partial<Hero>): void {
-    this.heroes.update((heroes) => heroes.map((h) => (h.id === hero.id ? { ...h, ...change } : h)));
+    this.heroes.update((heroes) =>
+      heroes.map((h) => (h.id === hero.id ? withChange(h, change) : h)),
+    );
   }
 
   protected changeClass(hero: Hero, classSlug: string): void {

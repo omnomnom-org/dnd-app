@@ -228,6 +228,152 @@ describe('ability scores and weapon on the Party Builder', () => {
     );
   });
 
+  it('calls the array the role’s where nobody touched it', () => {
+    open();
+    way('Standard array');
+    play();
+    answer();
+    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+      'The standard array in the role’s order, with what the rules add: STR 15, DEX 13, CON 14',
+    );
+  });
+
+  const KEPT = 'The numbers stay in the order you set; they were not arranged again.';
+  // The fighter's order, with Strength and Wisdom exchanged.
+  const setByHand = () => {
+    open();
+    way('Standard array');
+    arrange(0, '12');
+    expect(shown()).toEqual(['12', '13', '14', '8', '15', '10']);
+  };
+
+  it.each([
+    [
+      'back to the role’s scores, then another class',
+      () => {
+        tap('Back to the role’s scores for Fighter 1', card());
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another class under "By the role"',
+      () => {
+        way('By the role');
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another class under "From my sheet"',
+      () => {
+        way('From my sheet');
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another role under "By the role"',
+      () => {
+        way('By the role');
+        changeRole('sustained-dps');
+      },
+    ],
+  ])('forgets an order that was not on screen: %s', (_, leave) => {
+    setByHand();
+    leave();
+    way('Standard array');
+    expect(shown()[0]).toBe('15');
+    expect(kept()).toBe('');
+    play();
+    expect(answer().party[0].genome.abilityAssignment![0]).toBe(0);
+  });
+
+  it('forgets the order with "Back to the role’s scores", for the same class too', () => {
+    setByHand();
+    tap('Back to the role’s scores for Fighter 1', card());
+    way('Standard array');
+    expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
+  });
+
+  it('keeps an order that was on screen, and says so for every other class', () => {
+    setByHand();
+    changeClass('barbarian');
+    expect(kept()).toBe(KEPT);
+    way('From my sheet');
+    expect(kept()).toBe('');
+    way('Standard array');
+    expect(kept()).toBe(KEPT);
+    expect(shown()[0]).toBe('12');
+    // Back to the class it was set for, it is simply theirs.
+    changeClass('fighter');
+    expect(kept()).toBe('');
+    expect(shown()[0]).toBe('12');
+  });
+
+  it('keeps an order that goes back to its own class unseen, and no other', () => {
+    setByHand();
+    changeClass('barbarian');
+    way('By the role');
+    changeClass('wizard');
+    way('Standard array');
+    expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
+  });
+
+  it('has nothing to say where the new role arranges the same', () => {
+    open();
+    way('Standard array');
+    arrange(0, '14');
+    arrange(0, '15');
+    changeRole('sustained-dps');
+    expect(kept()).toBe('');
+  });
+
+  it('has nothing more to say once the order is set for the new class', () => {
+    setByHand();
+    changeClass('barbarian');
+    expect(kept()).toBe(KEPT);
+    arrange(0, '10');
+    expect(kept()).toBe('');
+  });
+
+  it('reads out again that it arranged as the role would', () => {
+    open();
+    way('Standard array');
+    const words = () => scores().querySelector('.scores__swap span')!;
+    tap('Arrange as the role would', card());
+    const first = words();
+    expect(clean(first)).toBe('Arranged as the role would.');
+    tap('Arrange as the role would', card());
+    // A new element in the live region, with the same words.
+    expect(words()).not.toBe(first);
+    expect(clean(words())).toBe('Arranged as the role would.');
+  });
+
+  it('marks the field of a missing number and of a refused one, with the words for it', () => {
+    const tied = (field: HTMLInputElement) =>
+      field
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => clean(document.getElementById(id)!));
+    open();
+    way('From my sheet');
+    fill(['8', '18', '14', '10', '12']);
+    play();
+    const charisma = sheetFields()[5];
+    expect(charisma.getAttribute('aria-invalid')).toBe('true');
+    expect(tied(charisma)).toEqual(['', 'Charisma is missing.']);
+    expect(sheetFields()[0].getAttribute('aria-invalid')).toBeNull();
+    type(charisma, '10');
+    expect(charisma.getAttribute('aria-invalid')).toBeNull();
+
+    play();
+    refuse('party[0].abilityScores.str', 'must be between 1 and 30');
+    const [strength] = sheetFields();
+    expect(strength.getAttribute('aria-invalid')).toBe('true');
+    expect(tied(strength)).toEqual(['Modifier −1', 'Strength: must be between 1 and 30']);
+    type(strength, '9');
+    expect(strength.getAttribute('aria-invalid')).toBeNull();
+    expect(faults()).toBe('');
+  });
+
   it('arranges again for another class until somebody set the order by hand', () => {
     open();
     way('Standard array');

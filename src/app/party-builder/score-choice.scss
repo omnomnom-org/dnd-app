@@ -5,6 +5,7 @@
   display: contents;
 }
 .scores {
+  container-type: inline-size;
   grid-column: 1 / -1;
   min-width: 0;
   display: flex;
@@ -65,6 +66,12 @@ fieldset {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+// Three names no longer fit beside each other on the narrowest phones.
+@container (max-width: 17rem) {
+  .six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .score {
   display: flex;

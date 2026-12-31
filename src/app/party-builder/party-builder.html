@@ -47,6 +47,7 @@
       <app-hero-card
         [attr.data-hero]="hero.id"
         [hero]="hero"
+        [reported]="reportedAt(hero)"
         [open]="openId() === hero.id"
         [full]="full()"
         (openChange)="toggled(hero, $event)"

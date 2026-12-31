@@ -184,7 +184,14 @@ export interface ScoreChoice {
   /** The six fields of the sheet as typed; '' while empty. */
   sheet: readonly string[];
   /** The standard array as arranged by hand; left out while the role's order stands. */
-  order?: ScoreOrder;
+  order?: HandOrder;
+}
+
+/** An order set by hand belongs to the class and role it was set for. */
+export interface HandOrder {
+  places: ScoreOrder;
+  classSlug: string;
+  role: PartyRole;
 }
 
 export type SpellListKey = 'cantrips' | 'prepared' | 'magicalDiscoveries';

@@ -28,14 +28,21 @@ const fight = {
 };
 const SHEET = ['8', '18', '14', '10', '12', '10'];
 const sheet = (values = SHEET): ScoreChoice => ({ way: 'sheet', sheet: values });
-const array = (order?: number[]): ScoreChoice => ({ way: 'array', sheet: SHEET, order });
+const byHand = (places: number[]) => ({ places, classSlug: 'fighter', role: 'tank' as const });
+const array = (places?: number[]): ScoreChoice => ({
+  way: 'array',
+  sheet: SHEET,
+  order: places && byHand(places),
+});
 const sent = (hero: Hero) => buildRequest([hero], fight, { runs: 50, seed: 1 }, undefined).party[0];
 
 describe('the tables the simulator was asked for', () => {
   const pairs = CLASSES.flatMap((c) => c.roles.map((role) => `${c.slug} ${role}`));
 
   it('has an answer for every class and role of the page', () => {
-    expect(ROLE_SCORES.map(([slug, role]) => `${slug} ${role}`).sort()).toEqual(pairs.sort());
+    const byName = (a: string, b: string) => a.localeCompare(b);
+    const asked = ROLE_SCORES.map(([slug, role]) => `${slug} ${role}`);
+    expect(asked.sort(byName)).toEqual(pairs.sort(byName));
   });
 
   it.each(ROLE_SCORES)('arranges a %s %s as the simulator does', (classSlug, role, scores) => {
@@ -67,7 +74,8 @@ describe('swapped', () => {
 describe('sentScores', () => {
   it('sends nothing while the role chooses, whatever was typed before', () => {
     expect(sentScores(ginger)).toEqual({});
-    expect(sentScores({ ...ginger, scores: { way: 'role', sheet: SHEET, order: [] } })).toEqual({});
+    const chosen = { way: 'role' as const, sheet: SHEET, order: byHand([5, 4, 3, 2, 1, 0]) };
+    expect(sentScores({ ...ginger, scores: chosen })).toEqual({});
   });
 
   it('sends the sheet as scores, to the last field of the request', () => {
@@ -148,6 +156,9 @@ describe('the words', () => {
     expect(scoresLine({ ...ginger, scores: sheet() })).toBe(
       'from the sheet, STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10',
     );
+    expect(
+      scoresLine({ ...ginger, scores: sheet(['1e1', '007', '5.0', '10', ' 12 ', '41']) }),
+    ).toBe('from the sheet, STR 10, DEX 7, CON 5, INT 10, WIS 12, CHA 41');
     expect(scoresLine({ ...ginger, scores: array() })).toBe(
       'standard array, STR 15, DEX 13, CON 14, INT 8, WIS 12, CHA 10',
     );

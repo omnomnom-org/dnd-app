@@ -5,6 +5,7 @@ import { FieldError } from './party-errors';
 import {
   ABILITIES,
   AbilityScores,
+  HandOrder,
   Hero,
   MAX_SHEET_SCORE,
   MIN_SHEET_SCORE,
@@ -25,7 +26,33 @@ export function roleOrder({ classSlug, role }: Hero): ScoreOrder {
   return classOf(classSlug).orders[role]!;
 }
 
-export const arrayOrder = (hero: Hero): ScoreOrder => choiceOf(hero).order ?? roleOrder(hero);
+export const arrayOrder = (hero: Hero): ScoreOrder =>
+  choiceOf(hero).order?.places ?? roleOrder(hero);
+
+export const handOrder = ({ classSlug, role }: Hero, places: ScoreOrder): HandOrder => ({
+  places,
+  classSlug,
+  role,
+});
+
+const madeFor = (order: HandOrder, { classSlug, role }: Hero) =>
+  order.classSlug === classSlug && order.role === role;
+
+/** The order on screen stays as set for another class or role, where this one would differ. */
+export function orderKept(hero: Hero): boolean {
+  const { way, order } = choiceOf(hero);
+  if (way !== 'array' || !order || madeFor(order, hero)) return false;
+  return roleOrder(hero).some((place, i) => place !== order.places[i]);
+}
+
+/** A change to a character. An order not on screen does not follow to another class or role. */
+export function withChange(hero: Hero, change: Partial<Hero>): Hero {
+  const next = { ...hero, ...change };
+  if (next.classSlug === hero.classSlug && next.role === hero.role) return next;
+  const { way, order } = choiceOf(next);
+  if (way === 'array' || !order || madeFor(order, next)) return next;
+  return { ...next, scores: { ...choiceOf(next), order: undefined } };
+}
 
 /** Gives an ability another number; the one that had it takes the old one. */
 export function swapped(order: ScoreOrder, ability: number, place: number): number[] {
@@ -96,7 +123,9 @@ export function scoresLine(hero: Hero): string {
   }
   if (way === 'sheet') {
     const complete = sheet.every((raw) => raw.trim() !== '');
-    return `from the sheet, ${complete ? listed(sheet.map((raw) => raw.trim())) : 'not all filled in'}`;
+    // The number that is sent: "1e1" is 10.
+    const read = sheet.map((raw) => wholeIn(raw, MIN_SHEET_SCORE, MAX_SHEET_SCORE) ?? raw.trim());
+    return `from the sheet, ${complete ? listed(read) : 'not all filled in'}`;
   }
   return 'chosen by the role';
 }
