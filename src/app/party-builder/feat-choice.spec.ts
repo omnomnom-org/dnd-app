@@ -587,7 +587,7 @@ describe('choosing a background and feats', () => {
     expect(clean(row(4).querySelector('.level__act')!)).toBe('Choose');
     expect(price()).toBeNull();
     touch(row(4));
-    expect(clean(price()!)).toBe('This takes the place of the +2 that the rules would add.');
+    expect(clean(price()!)).toBe('A feat takes the place of the +2 that the rules would add.');
     touch(option('grappler'));
     expect(clean(row(4).querySelector('.level__act')!)).toBe('Change');
     // One point where the rules would add two, and a boon likewise.
