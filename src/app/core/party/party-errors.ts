@@ -8,6 +8,11 @@ export interface FieldError {
   message: string;
 }
 
+/** The simulator ends a reason without a full stop, the page with one: it is the same reason. */
+export function sameReason(a: string, b: string): boolean {
+  return a.replace(/\.$/, '') === b.replace(/\.$/, '');
+}
+
 /** Errors about the fight stand at the fight, all others above the party. */
 export function aboutFight(field: string): boolean {
   return /^(enemies|challenge)\b/.test(field);

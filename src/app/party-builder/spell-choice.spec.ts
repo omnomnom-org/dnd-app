@@ -85,6 +85,14 @@ describe('picking spells on the Party Builder', () => {
     fixture.detectChanges();
     return requests.map((r) => r.key);
   };
+  // Level 1 as the simulator has it: nothing above its first slot.
+  const serveOne = () => {
+    const [{ request }] = asked();
+    const full = spellList('wizard', 1)!;
+    const spells = full.spells.filter((spell) => spell.level <= 1);
+    request.flush({ ...full, highestSlot: 1, spells });
+    fixture.detectChanges();
+  };
   const open = (index = 0) => {
     edit('spells', index);
     return serve();
@@ -320,6 +328,60 @@ describe('picking spells on the Party Builder', () => {
     const slug = sentSpells.cantrips![1];
     const name = spellList('wizard', 5)!.spells.find((s) => s.slug === slug)!.name;
     expect(alert()).toContain(`Wizard 1, spells, ${name}: is not for this wizard`);
+  });
+
+  it('brings a list that is led to into view from its top, where its faults are', () => {
+    // jsdom lays nothing out, so it has no scrolling of its own.
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    addWizard();
+    open();
+    tick('fire-bolt');
+    vi.useFakeTimers();
+    setLevel(1);
+    wait();
+    serveOne();
+    done();
+    card().querySelector<HTMLButtonElement>('.card__toggle')!.click();
+    fixture.detectChanges();
+    card().querySelector<HTMLButtonElement>('.bad')!.click();
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(scrolled).toHaveBeenLastCalledWith({ block: 'start' });
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('says once what the simulator and the page both find', () => {
+    addWizard();
+    open();
+    // The wizard's own list now, with Fireball from the standard one still in it.
+    tick('fire-bolt');
+    vi.useFakeTimers();
+    setLevel(1);
+    wait();
+    done();
+    // The list of this level is still on its way, so the simulator is the first to judge.
+    // Not answered yet, so the page cannot judge the picks itself.
+    const [{ request: listOfOne }] = asked();
+    play();
+    const request = http.expectOne(SIMULATE_URL);
+    const sent = (request.request.body as SimulateRequest).party[0].spells![0];
+    const reason = 'Fireball is a level 3 spell; a wizard of level 1 has slots up to level 1';
+    const at = sent.prepared!.indexOf('fireball');
+    expect(at).toBeGreaterThanOrEqual(0);
+    const field = `party[0].spells[0].prepared[${at}]`;
+    request.flush(
+      { code: 'spell-level-too-high', errors: [{ field, message: reason, code: 'spell' }] },
+      { status: 422, statusText: 'No' },
+    );
+    const full = spellList('wizard', 1)!;
+    listOfOne.flush({ ...full, highestSlot: 1, spells: full.spells.filter((x) => x.level <= 1) });
+    fixture.detectChanges();
+    const times = (where: Element) => clean(where).split(reason).length - 1;
+    row('spells');
+    expect(times(card())).toBe(1);
+    edit('spells');
+    expect(times(editor().querySelector('.spells')!)).toBe(1);
   });
 
   it('asks for a level only once it stands', () => {
