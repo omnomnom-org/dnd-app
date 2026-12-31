@@ -39,7 +39,7 @@ export class SimDesk {
   // The sub-page the focus was on last; null until one is reached.
   private before: SimPage | null = null;
   // What is to be done on a sub-page once it is reached.
-  private wish: { page: SimPage; then: () => void } | null = null;
+  private wish: { page: SimPage; act: () => void } | null = null;
   private toldOfPlay = '';
   // How far the window was scrolled when a move began; null for "Back" and "Forward".
   private leftAt: number | null = null;
@@ -105,10 +105,10 @@ export class SimDesk {
     focusAfterRender(this.host, selector, this.injector);
   }
 
-  /** Does `then` on a sub-page, going there first if another one is shown. */
-  open(page: SimPage, then: () => void): void {
-    if (this.page() === page) return then();
-    const wish = { page, then };
+  /** Does `act` on a sub-page, going there first if another one is shown. */
+  open(page: SimPage, act: () => void): void {
+    if (this.page() === page) return act();
+    const wish = { page, act };
     this.wish = wish;
     const drop = () => {
       if (this.wish === wish) this.wish = null;
@@ -127,7 +127,7 @@ export class SimDesk {
     if (moved && this.leftAt !== null) {
       keepBelowPlaces(this.host.nativeElement, this.viewport, this.leftAt);
     }
-    if (wish && wish.page === page) wish.then();
+    if (wish && wish.page === page) wish.act();
     // Without scrolling: the page is where it belongs.
     else if (moved) {
       this.host.nativeElement
