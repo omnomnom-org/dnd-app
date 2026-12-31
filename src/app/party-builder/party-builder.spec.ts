@@ -184,7 +184,9 @@ describe('PartyBuilder', () => {
     answer();
     // Joined to the page's own sentence, so without its capital.
     const said = note.text.charAt(0).toLowerCase() + note.text.slice(1);
-    expect(text()).toContain(`Background and magic items are not played yet, and ${said}`);
+    expect(text()).toContain(
+      `The background's feat and magic items are not played yet, and ${said}`,
+    );
     expect(text().split(note.text.slice(1))).toHaveLength(2);
   });
 

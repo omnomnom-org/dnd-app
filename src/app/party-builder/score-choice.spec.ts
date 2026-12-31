@@ -240,7 +240,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     way('Standard array');
     expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
     expect(clean(scores())).toContain(
-      'The +2 and +1 of a background and the increases of the levels are added by the rules.',
+      'The +2 and +1 of a background, the increases of the levels and what some classes gain at level 20 are added by the rules.',
     );
     arrange(0, '14');
     expect(shown()).toEqual(['14', '13', '15', '8', '12', '10']);

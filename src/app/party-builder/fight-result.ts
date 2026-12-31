@@ -157,8 +157,8 @@ export class FightResult {
       ?.members.flatMap((member) => member.notes)
       .find((note) => note.code === 'role-incomplete')?.text;
     return note
-      ? `Background and magic items are not played yet, and ${note.charAt(0).toLowerCase()}${note.slice(1)}`
-      : 'Feats, species, background and magic items are not played yet.';
+      ? `The background's feat and magic items are not played yet, and ${note.charAt(0).toLowerCase()}${note.slice(1)}`
+      : 'Feats, species and magic items are not played yet.';
   });
 
   /** For screen readers: one short line when something changes. */
