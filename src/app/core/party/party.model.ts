@@ -80,6 +80,22 @@ export const PERCENTS: readonly { value: number; label: string }[] = [
   { value: 100, label: '100% more' },
 ];
 
+/** A rating is asked for as the XP of one such monster; the simulator has none of 0, 18 and 25 to 29. */
+export const CHALLENGE_RATINGS: readonly number[] = [
+  0.125,
+  0.25,
+  0.5,
+  ...Array.from({ length: 24 }, (_, i) => i + 1).filter((cr) => cr !== 18),
+  30,
+];
+
+/** The ways to choose the fight, in the order the page offers them. */
+export const MODES: readonly { value: Fight['kind']; label: string }[] = [
+  { value: 'difficulty', label: 'By difficulty' },
+  { value: 'cr', label: 'By Challenge Rating' },
+  { value: 'monsters', label: 'Pick monsters' },
+];
+
 export interface MonsterPick {
   slug: string;
   name: string;
@@ -87,12 +103,15 @@ export interface MonsterPick {
   count: number;
 }
 
-/** What is chosen in the fight panel; both ways are kept while switching. */
+/** What is chosen in the fight panel; every way keeps its own while switching. */
 export interface FightSettings {
   mode: Fight['kind'];
   difficulty: Difficulty;
   percent: number;
   shape: Shape;
+  cr: number;
+  /** The kind of group of the Challenge Rating way; `shape` is that of the difficulty way. */
+  crShape: Shape;
   picks: readonly MonsterPick[];
 }
 
@@ -101,11 +120,14 @@ export const DEFAULT_FIGHT: FightSettings = {
   difficulty: 'moderate',
   percent: 0,
   shape: 'mixed',
+  cr: DEFAULT_LEVEL,
+  crShape: 'single',
   picks: [],
 };
 
 export type Fight =
   | { kind: 'difficulty'; difficulty: Difficulty; percent: number; shape: Shape }
+  | { kind: 'cr'; cr: number; shape: Shape }
   | { kind: 'monsters'; picks: readonly MonsterPick[] };
 
 /** A row of GET /api/party/monsters. */
@@ -129,11 +151,11 @@ export interface Member {
   genome: { classSlug: string };
 }
 
-export interface Challenge {
-  difficulty: Difficulty;
-  percent: number;
-  shape: Shape;
-}
+/** A difficulty with its percentage, or a Challenge Rating, which takes none. */
+export type Challenge = { shape: Shape } & (
+  | { difficulty: Difficulty; percent: number; cr?: never }
+  | { cr: number; difficulty?: never; percent?: never }
+);
 
 /**
  * The body of POST /api/party/simulate. The Function accepts these five fields
@@ -146,10 +168,10 @@ export type SimulateRequest = {
 } & ({ enemies: Enemy[]; challenge?: never } | { challenge: Challenge; enemies?: never });
 
 export function fightOf(settings: FightSettings): Fight {
-  const { mode, difficulty, percent, shape, picks } = settings;
-  return mode === 'monsters'
-    ? { kind: 'monsters', picks }
-    : { kind: 'difficulty', difficulty, percent, shape };
+  const { mode, difficulty, percent, shape, cr, crShape, picks } = settings;
+  if (mode === 'monsters') return { kind: 'monsters', picks };
+  if (mode === 'cr') return { kind: 'cr', cr, shape: crShape };
+  return { kind: 'difficulty', difficulty, percent, shape };
 }
 
 /** A typed whole number inside the range, or `null` while it is not one yet. */

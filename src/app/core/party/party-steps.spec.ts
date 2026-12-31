@@ -72,6 +72,9 @@ describe('the steps', () => {
     expect(laterEnemies(challenge, first)).toBeNull();
     first.fight.enemies = [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 2 }];
     expect(laterEnemies(challenge, first)).toEqual([{ monsterSlug: 'ogre', count: 2 }]);
+    expect(laterEnemies({ kind: 'cr', cr: 5, shape: 'single' }, first)).toEqual([
+      { monsterSlug: 'ogre', count: 2 },
+    ]);
     expect(
       laterEnemies(
         { kind: 'monsters', picks: [{ slug: 'wolf', name: 'Wolf', cr: 0.25, count: 4 }] },

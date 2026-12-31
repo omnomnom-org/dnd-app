@@ -10,51 +10,58 @@
 
 <fieldset class="seg">
   <legend class="visually-hidden">How to choose the fight</legend>
-  <label>
-    <input
-      type="radio"
-      name="fight-mode"
-      [checked]="settings().mode === 'difficulty'"
-      (change)="set({ mode: 'difficulty' })"
-    />
-    <span>By difficulty</span>
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="fight-mode"
-      [checked]="settings().mode === 'monsters'"
-      (change)="set({ mode: 'monsters' })"
-    />
-    <span>Pick monsters</span>
-  </label>
+  @for (m of modes; track m.value) {
+    <label>
+      <input
+        type="radio"
+        name="fight-mode"
+        [value]="m.value"
+        [checked]="settings().mode === m.value"
+        (change)="set({ mode: m.value })"
+      />
+      <span>{{ m.label }}</span>
+    </label>
+  }
 </fieldset>
 
-@if (settings().mode === 'difficulty') {
-  <fieldset class="seg">
-    <legend>Difficulty by the book</legend>
-    @for (d of difficulties; track d.value) {
-      <label>
-        <input
-          type="radio"
-          name="difficulty"
-          [value]="d.value"
-          [checked]="settings().difficulty === d.value"
-          (change)="set({ difficulty: d.value })"
-        />
-        <span>{{ d.label }}</span>
-      </label>
-    }
-  </fieldset>
-
-  <label class="field-label">
-    Harder or easier than that
-    <select #percent class="field" (change)="set({ percent: +percent.value })">
-      @for (p of percents; track p.value) {
-        <option [value]="p.value" [selected]="p.value === settings().percent">{{ p.label }}</option>
+@if (settings().mode !== 'monsters') {
+  @if (settings().mode === 'difficulty') {
+    <fieldset class="seg">
+      <legend>Difficulty by the book</legend>
+      @for (d of difficulties; track d.value) {
+        <label>
+          <input
+            type="radio"
+            name="difficulty"
+            [value]="d.value"
+            [checked]="settings().difficulty === d.value"
+            (change)="set({ difficulty: d.value })"
+          />
+          <span>{{ d.label }}</span>
+        </label>
       }
-    </select>
-  </label>
+    </fieldset>
+
+    <label class="field-label">
+      Harder or easier than that
+      <select #percent class="field" (change)="set({ percent: +percent.value })">
+        @for (p of percents; track p.value) {
+          <option [value]="p.value" [selected]="p.value === settings().percent">
+            {{ p.label }}
+          </option>
+        }
+      </select>
+    </label>
+  } @else {
+    <label class="field-label">
+      Challenge Rating
+      <select #rating class="field" (change)="set({ cr: +rating.value })">
+        @for (cr of ratings; track cr) {
+          <option [value]="cr" [selected]="cr === settings().cr">{{ crText(cr) }}</option>
+        }
+      </select>
+    </label>
+  }
 
   <fieldset class="seg">
     <legend>Kind of group</legend>
@@ -64,17 +71,27 @@
           type="radio"
           name="shape"
           [value]="s.value"
-          [checked]="settings().shape === s.value"
-          (change)="set({ shape: s.value })"
+          [checked]="group() === s.value"
+          (change)="setGroup(s.value)"
         />
         <span>{{ s.label }}</span>
       </label>
     }
   </fieldset>
-  <p class="hint">
-    The kind of group often matters more than the percentage. Six weak monsters can be deadlier than
-    one strong one.
-  </p>
+  @if (settings().mode === 'difficulty') {
+    <p class="hint">
+      The kind of group often matters more than the percentage. Six weak monsters can be deadlier
+      than one strong one.
+    </p>
+  } @else {
+    <p class="hint">
+      By the book, one monster whose Challenge Rating equals the party’s level is a Low fight for
+      four characters.
+      @if (group() !== 'single') {
+        The group together is worth as much XP as one monster of this rating.
+      }
+    </p>
+  }
 } @else {
   <div class="search">
     <app-search-box label="Find a monster by name" [(value)]="query" />
