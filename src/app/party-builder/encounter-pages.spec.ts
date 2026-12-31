@@ -278,7 +278,9 @@ describe('the sub-pages of the Encounter Simulator', () => {
     await fixture.go('party');
     for (let step = 0; step < 3; step++) answer();
     await fixture.settle();
-    expect(bar()).toMatch(/^\d+% of 500 fights won\. See the results$/);
+    expect(bar()).toMatch(
+      /^\d+% of 500 fights won\. Last change: Rogue 1 is added\. See the results$/,
+    );
     expect(said()).toContain('fights');
 
     await press('.bar__text a');
@@ -314,7 +316,9 @@ describe('the sub-pages of the Encounter Simulator', () => {
     answer();
     http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
     await fixture.settle();
-    expect(bar()).toMatch(/\. \d+% of 50 fights won\. See the results$/);
+    expect(bar()).toMatch(
+      /\. \d+% of 50 fights won\. Last change: Rogue 1 is added\. See the results$/,
+    );
   });
 
   it('points to no result for a fight that was refused', async () => {
@@ -466,7 +470,7 @@ describe('the sub-pages of the Encounter Simulator', () => {
     await fixture.go('encounter');
     find('.bar__undo')!.focus();
     await press('.bar__undo');
-    expect(said()).toBe('Undone: Fighter 1 is added. 2 of 6.');
+    expect(said()).toBe('Undone: Fighter 1 is added.');
     expect(focused()).toBe(find('.bar__undo'));
     expect(url()).toBe('/encounter-simulator/encounter');
 
