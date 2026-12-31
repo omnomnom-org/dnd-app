@@ -11,6 +11,10 @@
 .simhead {
   padding-bottom: var(--space-4);
 }
+// Very large text on a phone: a word of the title breaks rather than being cut off.
+.simhead h1 {
+  overflow-wrap: break-word;
+}
 .simhead p {
   margin-top: var(--space-1);
   color: var(--text-muted);
