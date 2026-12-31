@@ -13,7 +13,7 @@ import { Played } from './fight-result';
 import { CardNumbers } from './hero-card';
 import { HERO_PARTS, PartId, PartReason, injectKnow } from './hero-parts';
 import { Asked, oldSentence } from './old-result';
-import { PartyEditing } from './party-editing';
+import { Change, PartyEditing } from './party-editing';
 import {
   Held,
   Reason,
@@ -70,6 +70,8 @@ export class PartyPlay {
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
   private readonly percentageBefore = signal<number | null>(null);
   private readonly waiting = signal(false);
+  // The last change as it was when the fight ended; undefined while none has.
+  private readonly changeAtEnd = signal<Change | null | undefined>(undefined);
 
   /** The party and the fight as they were sent. */
   readonly played = this.sent.asReadonly();
@@ -129,6 +131,15 @@ export class PartyPlay {
     const of = this.resultOf();
     if (!of || !this.state()?.result) return '';
     return oldSentence(of, { heroes: this.editing.heroes(), fight: this.editing.fight() });
+  });
+  /** The result of a fight that nothing has been changed after. */
+  readonly justFought = computed(() =>
+    this.changeAtEnd() === this.editing.last() ? (this.shown()?.result ?? null) : null,
+  );
+  /** How many things of the party stand in the way of a fight, as far as the page knows. */
+  readonly toSettle = computed(() => {
+    const own = this.editing.heroes().flatMap((hero) => blockingReasons(hero, this.rules));
+    return new Set([...own, ...this.partyReasons()].map((reason) => reason.message)).size;
   });
   readonly playLabel = computed(() =>
     this.state()?.result || this.before() !== null ? 'Play again' : 'Play',
@@ -237,6 +248,7 @@ export class PartyPlay {
     this.state.update(
       (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
+    this.changeAtEnd.set(this.editing.last());
   }
 
   /**
@@ -265,13 +277,17 @@ export class PartyPlay {
     this.asked.set(asked);
     this.sent.set(played);
     this.waiting.set(false);
+    this.changeAtEnd.set(undefined);
     let answered = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
       const arrived = !answered && !!state.result;
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
-      if (state.result && !state.playing) this.waiting.set(true);
+      if (state.result && !state.playing) {
+        this.waiting.set(true);
+        this.changeAtEnd.set(this.editing.last());
+      }
       this.told.next({ state, arrived });
     });
   }

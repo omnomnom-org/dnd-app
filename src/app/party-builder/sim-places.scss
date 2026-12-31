@@ -32,6 +32,8 @@ a {
   border-bottom: 3px solid transparent;
   color: var(--text);
   text-decoration: none;
+  // For the line of a running fight.
+  position: relative;
 }
 a:hover {
   color: var(--text);
@@ -52,7 +54,45 @@ b {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.short {
+.words {
+  display: block;
+  min-width: 0;
+}
+.words b {
+  display: block;
+}
+.live,
+.live-short {
+  display: block;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.settle {
+  color: var(--danger);
+  font-weight: 600;
+}
+.new {
+  color: var(--accent-emerald);
+  font-weight: 600;
+}
+// How far a running fight is, over the line under its place.
+.played {
+  position: absolute;
+  inset: auto 0 -3px;
+  height: 3px;
+  background: var(--accent-emerald);
+  transform: scaleX(var(--played));
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .played {
+    transition: transform 0.3s;
+  }
+}
+.short,
+.live-short {
   display: none;
 }
 
@@ -83,11 +123,15 @@ b {
   app-icon {
     display: none;
   }
+  .words {
+    flex: 1;
+  }
   b {
     font-size: 0.9375rem;
   }
   // Read out in full, seen short.
-  .long {
+  .long,
+  .live {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -97,6 +141,11 @@ b {
   }
   .short {
     display: inline;
+  }
+  // It breaks inside its third rather than widening it.
+  .live-short {
+    display: block;
+    contain: inline-size;
   }
 }
 // Very large text: the places stand below each other and scroll with the page.
