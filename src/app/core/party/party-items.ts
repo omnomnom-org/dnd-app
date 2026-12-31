@@ -249,7 +249,7 @@ export function addedBy(item: Item, text: string): string {
 }
 
 const ABILITY = '(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)';
-const CHANGES_SCORE = new RegExp(`: (sets ${ABILITY}\\b|${ABILITY} \\+\\d)`);
+const CHANGES_SCORE = new RegExp(String.raw`: (sets ${ABILITY}\b|${ABILITY} \+\d)`);
 
 /** Whether the list says that an item sets or raises an ability score. */
 export const changesScore = ({ text }: Item): boolean => CHANGES_SCORE.test(text);

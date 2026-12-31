@@ -4,8 +4,8 @@
 
 import { Hero, classOf } from './party.model';
 
-const BOWS = ['Longbow', 'Shortbow'];
-const BOTH_HANDS = ['Greataxe', 'Greatsword', ...BOWS];
+const BOWS = new Set(['Longbow', 'Shortbow']);
+const BOTH_HANDS = new Set(['Greataxe', 'Greatsword', ...BOWS]);
 
 export interface Hands {
   /** The weapon takes both hands, so no shield can be carried. */
@@ -17,11 +17,11 @@ export interface Hands {
 /** `magicShield`: whether a shield that the simulator plays is among their items. */
 export function handsOf({ classSlug, role, weapon }: Hero, magicShield: boolean): Hands {
   const { bothHands: twoHanded, ownShield, second } = classOf(classSlug);
-  const bothHands = weapon ? BOTH_HANDS.includes(weapon) : !!twoHanded?.includes(role);
+  const bothHands = weapon ? BOTH_HANDS.has(weapon) : !!twoHanded?.includes(role);
   const shield = !bothHands && (magicShield || !!ownShield?.includes(role));
   const carried = {
     always: true,
-    'with-bow': BOWS.includes(weapon ?? ''),
+    'with-bow': BOWS.has(weapon ?? ''),
     'unless-shield': !shield,
   };
   return { bothHands, second: !!second && carried[second] };
