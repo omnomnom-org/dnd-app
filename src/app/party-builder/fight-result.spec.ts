@@ -139,12 +139,21 @@ describe('FightResult', () => {
     expect(row(1)).toContain('Not fully played: Spellcasting: No slots.');
   });
 
-  it('gives each row the name of its character', () => {
+  const headings = () =>
+    [...page.querySelectorAll('.members__name')].map((e) => e.parentElement!.textContent!.trim());
+
+  it('gives each row the name of its character, with their class and level beside it', () => {
     show();
     expect([...page.querySelectorAll('.members__name')].map((e) => e.textContent)).toEqual([
       'Ash',
       'Bo',
     ]);
+    expect(headings()).toEqual(['Ash, Wizard 5', 'Bo, Rogue 5']);
+  });
+
+  it('gives a character without a name their class alone, and nothing where none is known', () => {
+    show({}, byDifficulty(0), [{ ...heroes[0], name: ' ' }]);
+    expect(headings()).toEqual(['Wizard 5', '']);
   });
 
   it('says once to compare with the sheet, and gives each the numbers', () => {

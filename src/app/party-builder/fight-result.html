@@ -155,7 +155,11 @@
     <ul class="members">
       @for (row of members(); track row.id) {
         <li>
-          <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{ row.name }}</strong>
+          <span>
+            <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{
+              row.name
+            }}</strong><span class="members__class">{{ row.classLevel }}</span>
+          </span>
           <p>{{ row.line }}</p>
           @if (row.was) {
             <p class="hint member__was">{{ row.was }}</p>

@@ -138,6 +138,12 @@ h3 {
   }
 }
 
+.members__class {
+  font-size: var(--text-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 details summary {
   min-height: 2.75rem;
   align-content: center;

@@ -17,7 +17,7 @@ import {
 import { NO_CHOICE, choiceOf } from '../core/party/party-scores';
 import { nameOfSlug } from '../core/party/party-spells';
 import { STEPS } from '../core/party/party-steps';
-import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
+import { DIFFICULTIES, Fight, Hero, classOf, crText } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
@@ -49,6 +49,13 @@ export interface Standing {
 export const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
 /** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
+
+/** ", Fighter 5" as they were played, to stand behind the name. */
+function classLevel(hero?: Hero): string {
+  if (!hero) return '';
+  const lead = hero.name.trim() ? ', ' : '';
+  return `${lead}${classOf(hero.classSlug).name} ${hero.level}`;
+}
 
 @Component({
   selector: 'app-fight-result',
@@ -201,6 +208,7 @@ export class FightResult {
     return (result?.members ?? []).map((member, i) => ({
       id: heroes[i]?.id ?? i,
       name: heroes[i]?.name.trim() ?? '',
+      classLevel: classLevel(heroes[i]),
       present: present.has(heroes[i]?.id ?? -1),
       was: wasLine(this.previous(), heroes[i]?.id),
       turns: this.story()?.heroes[i],
