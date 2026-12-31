@@ -125,13 +125,11 @@ h3 {
 }
 
 .members {
+  display: grid;
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;
-}
-.members {
-  display: grid;
-  gap: var(--space-3);
 }
 .members > li {
   display: grid;
