@@ -322,6 +322,15 @@ function grouped(spells: readonly Spell[], row: (spell: Spell) => SpellRow): Spe
   }));
 }
 
+/** Whether every word of a search stands somewhere in the text. */
+export function hasWords(text: string, search: string): boolean {
+  const lower = text.toLowerCase();
+  return search
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => lower.includes(word));
+}
+
 /** The lists of the choice. `picked` is effective: see `effectivePicks`. */
 export function sectionsOf(list: SpellList, picked: SpellPicks, view: SpellView): SpellSection[] {
   const { allowed, alwaysPrepared } = list;
@@ -347,7 +356,7 @@ export function sectionsOf(list: SpellList, picked: SpellPicks, view: SpellView)
     belongs: (spell: Spell) => boolean,
   ): SpellSection => {
     const spells = list.spells.filter(
-      (spell) => belongs(spell) && offered(key, spell) && spell.name.toLowerCase().includes(query),
+      (spell) => belongs(spell) && offered(key, spell) && hasWords(spell.name, query),
     );
     const row = (spell: Spell): SpellRow => ({
       slug: spell.slug,

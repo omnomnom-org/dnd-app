@@ -3,6 +3,10 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  onRequest as onOtherItems,
+  onRequestGet as onItems,
+} from '../../functions/api/party/items';
+import {
   onRequest as onOtherFeats,
   onRequestGet as onFeats,
 } from '../../functions/api/party/feats';
@@ -84,6 +88,11 @@ function list(query: string, options: Options = {}) {
 function spellList(query: string, options: Options = {}) {
   const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
   return run(onSpells, `${BASE}/spells${query}`, { headers }, options);
+}
+
+function itemList(query: string, options: Options = {}) {
+  const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
+  return run(onItems, `${BASE}/items${query}`, { headers }, options);
 }
 
 function featList(query: string, options: Options = {}) {
@@ -519,6 +528,38 @@ describe('GET /api/party/feats', () => {
 
   it('answers other methods with 405', () => {
     const res = onOtherFeats();
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('GET');
+  });
+});
+
+describe('GET /api/party/items', () => {
+  it('sends class and level on, with the visitor key alone', async () => {
+    const headers = { Cookie: 'a=b' };
+    const { res, fetchStub } = await itemList('?level=5&class=monk', { headers });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(sent(fetchStub)).toEqual({
+      url: 'https://dnd-app-sim/api/v1/content/items?class=monk&level=5',
+      method: 'GET',
+      headers: { 'X-Visitor-Key': await sha256(ADDRESS) },
+      body: undefined,
+    });
+  });
+
+  it('takes no search of its own: the page searches the whole list', async () => {
+    await refusal(itemList('?class=monk&level=5&q=belt'), 400, 'unknown-query');
+  });
+
+  it('refuses another site before anything is asked', async () => {
+    const headers = { 'Sec-Fetch-Site': 'cross-site' };
+    await refusal(itemList('?class=monk&level=5', { headers }), 403, 'other-site');
+  });
+
+  it('answers other methods with 405', () => {
+    const res = onOtherItems();
 
     expect(res.status).toBe(405);
     expect(res.headers.get('Allow')).toBe('GET');

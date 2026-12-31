@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { ITEM_HEROES } from '../../../dev/party-items.fixture';
 import {
   MemberResult,
+  attacksLine,
   chanceOf,
   filledLine,
   memberLine,
@@ -24,6 +26,8 @@ const member: MemberResult = {
   notes: [],
   notPlayed: [],
   feats: [],
+  items: [],
+  attacks: [],
   byRules: [],
   summary: '',
   spells: null,
@@ -271,5 +275,34 @@ describe('readAnswer', () => {
     ['no members', { runs: 50, winRate: { point: 1 }, members: [] }],
   ])('refuses %s', (_, body) => {
     expect(readAnswer(body)).toBeNull();
+  });
+});
+
+describe('the answer for a character with magic items', () => {
+  const read = (hero: object) =>
+    readAnswer({ runs: 50, winRate: { point: 1 }, members: [{ side: 'party', hero }] })!.members[0];
+
+  it('keeps what it says of each item apart, under the answer’s name of it', () => {
+    const ranger = read(ITEM_HEROES.ranger);
+    expect(ranger.items.map(({ slug, name, grade }) => [slug, name, grade])).toEqual([
+      ['weapon-2', 'Weapon, +2', 'full'],
+      ['cloak-of-protection', 'Cloak of Protection', 'full'],
+      ['bracers-of-archery', 'Bracers of Archery', 'full'],
+      ['boots-of-speed', 'Boots of Speed', 'not-played'],
+    ]);
+    expect(ranger.items[3].text).toBe(
+      'Boots of Speed: not played yet. The movement it gives is not played.',
+    );
+    // Not among the class features.
+    expect(ranger.notPlayed.join(' ')).not.toContain('Boots of Speed');
+    expect(ranger.notPlayed.length).toBeGreaterThan(0);
+  });
+
+  it('gives the attacks in one line', () => {
+    expect(attacksLine(read(ITEM_HEROES.ranger).attacks)).toBe(
+      'Attacks: Longbow +11, 1d8+7; Shortsword +11, 1d6+7.',
+    );
+    expect(attacksLine([{ weapon: 'Club', toHit: -1, damage: '' }])).toBe('Attacks: Club -1.');
+    expect(attacksLine(read({ attacks: [{ weapon: 'Club' }, { toHit: 3 }] }).attacks)).toBe('');
   });
 });

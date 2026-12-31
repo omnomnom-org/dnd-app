@@ -1,0 +1,93 @@
+@use './party-parts';
+
+:host {
+  display: block;
+}
+.items {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+p {
+  margin: 0;
+}
+.attuned {
+  font-weight: 700;
+}
+.attuned:empty {
+  display: none;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+// A long name takes more lines and the button stays at the top beside it.
+.item__head .item__name {
+  min-width: 0;
+}
+.item__remove {
+  flex: none;
+  align-self: flex-start;
+}
+.item__name,
+.item__mark {
+  font-weight: 700;
+}
+.item__mark,
+.item__text,
+.item__unused {
+  font-size: var(--text-sm);
+}
+.item__unused,
+.faults {
+  color: var(--danger);
+}
+.faults {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.pickone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.pickone .field {
+  min-height: 2.75rem;
+  max-width: 100%;
+}
+.item__remove,
+.add,
+.to-weapon,
+.to-role {
+  min-height: 2.75rem;
+}
+.add,
+.to-weapon,
+.to-role {
+  align-self: flex-start;
+  text-align: left;
+}
+.item__remove,
+.add,
+.to-weapon,
+.to-role {
+  @include party-parts.as-link;
+}

@@ -84,6 +84,8 @@ const SENTENCES: Record<string, string> = {
 
 const NO_ANSWER = 'The simulator did not answer. Nothing is lost.';
 const UNREADABLE = 'The simulator sent an answer this page cannot read.';
+// A refusal that names a choice by its word in the request, in the words of the page.
+const inWords = (message: string) => message.replace('on "main"', '“Main weapon”');
 // Left out while the countdown says the same.
 const ADVICE = / Try again[^.]*\.$/;
 
@@ -98,7 +100,7 @@ export function readProblem(error: unknown): Refusal {
       ? body.errors
           .map((e: { field?: unknown; message?: unknown } | null) => ({
             field: typeof e?.field === 'string' ? e.field : '',
-            message: typeof e?.message === 'string' ? e.message : '',
+            message: typeof e?.message === 'string' ? inWords(e.message) : '',
           }))
           .filter((e) => e.message)
       : [];

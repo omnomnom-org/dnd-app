@@ -251,7 +251,7 @@ function classLevelQuery(search: string): URLSearchParams | null {
 
 /** A list that the simulator keeps for one class and level. */
 const classLevelList =
-  (list: 'spells' | 'feats') =>
+  (list: 'spells' | 'feats' | 'items') =>
   async ({ request, env }: Context): Promise<Response> => {
     const refused = otherSite(request);
     if (refused) return refused;
@@ -271,3 +271,5 @@ const classLevelList =
 export const spells = classLevelList('spells');
 /** GET /api/party/feats */
 export const feats = classLevelList('feats');
+/** GET /api/party/items */
+export const items = classLevelList('items');

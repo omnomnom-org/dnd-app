@@ -15,6 +15,10 @@ p {
 app-search-box {
   flex: none;
 }
+.found {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
 h4 {
   margin: var(--space-2) 0 0;
   font-size: var(--text-sm);
@@ -62,6 +66,12 @@ ul {
   font-size: var(--text-sm);
   font-weight: 400;
   color: var(--text-muted);
+}
+.mark {
+  font-weight: 700;
+}
+.kinds {
+  margin: var(--space-1) 0 0 var(--space-4);
 }
 .behind {
   @include party-parts.as-link;

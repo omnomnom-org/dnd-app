@@ -64,6 +64,15 @@
                 (changed)="changed.emit($event)"
               />
             }
+            @case ('items') {
+              <app-item-choice
+                [hero]="who"
+                [reported]="reported()"
+                [answered]="answered()"
+                (changed)="changed.emit($event)"
+                (partWanted)="go($event)"
+              />
+            }
             @case ('spells') {
               <app-spell-choice
                 [hero]="who"

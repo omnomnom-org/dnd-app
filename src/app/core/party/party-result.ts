@@ -32,11 +32,29 @@ export interface MemberResult {
   notPlayed: string[];
   /** The simulator's sentence on each feat that was named. */
   feats: string[];
+  /** The simulator's word on each magic item that was sent. */
+  items: ItemReport[];
+  /** The weapon attacks, as the items and everything else leave them. */
+  attacks: Attack[];
   /** The feats of class levels that nobody named, as the rules took them. */
   byRules: RulesFeat[];
   /** The simulator's sentence on how fully the character is played; '' before it sends one. */
   summary: string;
   spells: SpellReport | null;
+}
+
+export interface ItemReport {
+  slug: string;
+  /** The answer's name of it, which its sentence may begin with. */
+  name: string;
+  grade: string;
+  text: string;
+}
+
+export interface Attack {
+  weapon: string;
+  toHit: number;
+  damage: string;
 }
 
 export interface RulesFeat {
@@ -158,10 +176,13 @@ function givenOf(hero: Json): MemberResult['given'] {
 // Its `tier` is not read: the page gives no grade of its own.
 const fidelityOf = (member: Json, hero: Json) => obj(hero['fidelity'] ?? member['fidelity']);
 
+/** Entries that have a list of their own. */
+const SPOKEN_FOR = new Set(['spell', 'feat', 'item']);
+
 // With the simulator's summary above them, the entries are whole sentences.
 function notPlayedOf(entries: Json[], summed: boolean): string[] {
   return entries
-    .filter(({ of, grade }) => of !== 'spell' && of !== 'feat' && grade !== 'full')
+    .filter(({ of, grade }) => !SPOKEN_FOR.has(str(of)) && grade !== 'full')
     .map((entry) => {
       const [name, text] = [str(entry['name']), str(entry['text'])];
       return summed ? text || name : [name, text].filter(Boolean).join(': ');
@@ -179,6 +200,29 @@ function byRulesOf(hero: Json): RulesFeat[] {
       raised: abilityKeys(feat['raised']),
     }))
     .filter((feat) => feat.level && feat.name);
+}
+
+function itemsOf(entries: Json[], hero: Json): ItemReport[] {
+  const sent = arr(hero['items']).map((item) => obj(item));
+  return entries
+    .filter((entry) => entry['of'] === 'item')
+    .map((entry) => {
+      const slug = str(entry['name']);
+      const name = str(sent.find((item) => item['item'] === slug)?.['name']);
+      return { slug, name, grade: str(entry['grade']), text: str(entry['text']) };
+    })
+    .filter((item) => item.text);
+}
+
+function attacksOf(hero: Json): Attack[] {
+  return arr(hero['attacks'])
+    .map((entry) => obj(entry))
+    .map((attack) => ({
+      weapon: str(attack['weapon']),
+      toHit: num(attack['toHit']),
+      damage: str(attack['damage']),
+    }))
+    .filter((attack): attack is Attack => !!attack.weapon && attack.toHit !== null);
 }
 
 // The entry named `spells` speaks for all of them, the others are one spell each.
@@ -241,6 +285,8 @@ function memberOf(value: unknown): MemberResult {
       .filter((entry) => entry['of'] === 'feat')
       .map((entry) => str(entry['text']))
       .filter(Boolean),
+    items: itemsOf(entries, hero),
+    attacks: attacksOf(hero),
     byRules: byRulesOf(hero),
     summary,
     spells: spellsOf(entries, hero),
@@ -360,6 +406,15 @@ export function memberLine(member: MemberResult): string {
   if (Number(prevented) > 0) did.push(`${prevented} enemy turns prevented`);
   const [standing, killed] = [percentOf(member.standing), percentOf(1 - member.alive)];
   return `${did.join(', ')}. Still standing in ${standing}% of fights, killed in ${killed}%.`;
+}
+
+/** "Attacks: Longbow +13, 1d8+7; Shortsword +11, 1d6+7." */
+export function attacksLine(attacks: readonly Attack[]): string {
+  const each = attacks.map(({ weapon, toHit, damage }) => {
+    const bonus = toHit < 0 ? String(toHit) : `+${toHit}`;
+    return [`${weapon} ${bonus}`, damage].filter(Boolean).join(', ');
+  });
+  return each.length ? `Attacks: ${each.join('; ')}.` : '';
 }
 
 const SOURCES: Record<string, string> = {

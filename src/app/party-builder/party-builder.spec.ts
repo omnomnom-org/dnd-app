@@ -2,7 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MONSTERS, simulate } from '../../dev/party.fixture';
+import { MONSTERS, itemList, simulate } from '../../dev/party.fixture';
+import { ITEM_REFUSALS } from '../../dev/party-items.fixture';
+import { ITEMS_URL } from '../core/party/item-lists';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { PartyBuilder } from './party-builder';
@@ -216,7 +218,7 @@ describe('PartyBuilder', () => {
     answer();
     // Joined to the page's own sentence, so without its capital.
     const said = note.text.charAt(0).toLowerCase() + note.text.slice(1);
-    expect(text()).toContain(`Species and magic items are not played yet, and ${said}`);
+    expect(text()).toContain(`Species are not played yet, and ${said}`);
     expect(text().split(note.text.slice(1))).toHaveLength(2);
   });
 
@@ -559,5 +561,188 @@ describe('PartyBuilder', () => {
     }
     fixture.detectChanges();
     expect(text()).toContain(sentence);
+  });
+});
+
+describe('PartyBuilder with magic items', () => {
+  let fixture: ComponentFixture<PartyBuilder>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const clean = (element: Element | null) =>
+    element?.textContent!.replace(/\s+/g, ' ').trim() ?? '';
+  const all = (selector: string) => [...page.querySelectorAll<HTMLElement>(selector)];
+  const click = (selector: string) => {
+    page.querySelector<HTMLElement>(selector)!.click();
+    fixture.detectChanges();
+  };
+  const set = (selector: string, value: string, event = 'change') => {
+    const field = page.querySelector<HTMLInputElement>(selector)!;
+    field.value = value;
+    field.dispatchEvent(new Event(event));
+    fixture.detectChanges();
+  };
+  const serveItems = () => {
+    for (const request of http.match((r) => r.url === ITEMS_URL)) {
+      const { params } = request.request;
+      request.flush(itemList(params.get('class')!, Number(params.get('level'))));
+    }
+    fixture.detectChanges();
+  };
+  const openItems = (card = 0) => {
+    const toggle = all('.card__toggle')[card];
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    fixture.detectChanges();
+    all('app-hero-card')[card].querySelector<HTMLElement>('.row[data-part="items"]')!.click();
+    fixture.detectChanges();
+    serveItems();
+  };
+  const take = (slug: string) => {
+    click('.editor .add');
+    click(`.editor .pick[data-value="${slug}"]`);
+  };
+  const play = () => click('.bar__play');
+  /** Answers all steps, and gives back what the last one asked. */
+  const answer = (items: object[]) => {
+    let asked!: SimulateRequest;
+    for (let step = 0; step < 3; step++) {
+      const request = http.expectOne(SIMULATE_URL);
+      asked = request.request.body as SimulateRequest;
+      const body = simulate(asked);
+      Object.assign(body.members[0].hero, { fidelity: { text: 'Told.', entries: items } });
+      request.flush(body);
+    }
+    fixture.detectChanges();
+    return asked;
+  };
+  const refuse = (body: object) => {
+    http.expectOne(SIMULATE_URL).flush(body, { status: 422, statusText: 'No' });
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PartyBuilder],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(PartyBuilder);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    page = fixture.nativeElement;
+    const tap = (name: string) => {
+      all('button')
+        .find((button) => clean(button) === name)!
+        .click();
+      fixture.detectChanges();
+    };
+    tap('Add a character');
+    tap('Fighter');
+    http.match((r) => r.method === 'GET');
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+  });
+
+  const bag = { of: 'item', name: 'cloak-of-protection', grade: 'no-effect', text: 'Outdone.' };
+  const row = () => page.querySelector('.editor .item');
+
+  it('shows the answer’s word on an item until the character changes', () => {
+    openItems();
+    take('cloak-of-protection');
+    click('.editor__x');
+    play();
+    answer([bag]);
+
+    openItems();
+    expect(clean(row()!.querySelector('.item__mark'))).toBe('No effect in a fight');
+    expect(clean(row()!.querySelector('.item__text'))).toBe('Outdone.');
+
+    take('ring-of-protection');
+    expect(row()!.querySelector('.item__mark')).toBeNull();
+    expect(clean(row()!.querySelector('.item__text'))).not.toBe('Outdone.');
+  });
+
+  it('puts a refusal at the item it names', () => {
+    openItems();
+    take('cloak-of-protection');
+    take('ring-of-protection');
+    click('.editor__x');
+    play();
+    refuse({
+      errors: [
+        { field: 'party[0].items[1].item', message: 'no such ring here', code: 'item-attunement' },
+      ],
+    });
+    openItems();
+    const [cloak, ring] = all('.editor .item');
+    expect(clean(cloak.querySelector('.faults'))).toBe('');
+    expect(clean(ring.querySelector('.faults'))).toContain('no such ring here');
+  });
+
+  it('puts too many attuned items at the head of the part', () => {
+    openItems();
+    take('cloak-of-protection');
+    click('.editor__x');
+    play();
+    refuse(ITEM_REFUSALS.tooManyAttuned);
+    expect(clean(page.querySelector('app-hero-card'))).toContain('leave 1 out');
+    openItems();
+    expect(clean(page.querySelector('.editor .items > .faults'))).toContain('leave 1 out');
+    expect(row()!.querySelector('.faults')).toBeNull();
+  });
+
+  it('copies a character with their items', () => {
+    openItems();
+    take('cloak-of-protection');
+    click('.editor__x');
+    click('.card__copy');
+    play();
+    const { party } = answer([]);
+    expect(party.map((member) => ('items' in member ? member.items : undefined))).toEqual([
+      [{ item: 'cloak-of-protection' }],
+      [{ item: 'cloak-of-protection' }],
+    ]);
+  });
+
+  it('keeps the items when the class changes, and does not send what it cannot use', () => {
+    openItems();
+    // An item with a bonus opens its kinds first.
+    click('.editor .add');
+    click('.editor .pick[data-value="weapon"]');
+    click('.editor .pick[data-value="weapon-1"]');
+    take('cloak-of-protection');
+    click('.editor__x');
+    const toggle = all('.card__toggle')[0];
+    if (toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    fixture.detectChanges();
+    click('app-hero-card .row[data-part="basics"]');
+    set('.editor #hero-class', 'monk');
+    http.match((r) => r.url !== ITEMS_URL);
+    serveItems();
+    click('.editor__x');
+
+    openItems();
+    expect(all('.editor .item__name').map((name) => clean(name))).toEqual([
+      'Weapon +1',
+      'Cloak of Protection',
+    ]);
+    expect(clean(row()!.querySelector('.item__unused'))).toContain('Not used:');
+    click('.editor__x');
+    play();
+    const request = http.expectOne(SIMULATE_URL);
+    const { party } = request.request.body as SimulateRequest;
+    expect('items' in party[0] ? party[0].items : undefined).toEqual([
+      { item: 'cloak-of-protection' },
+    ]);
+    // The simulator counts those it was sent: its first is their second.
+    const error = { field: 'party[0].items[0].item', message: 'not this cloak' };
+    request.flush({ errors: [error] }, { status: 422, statusText: 'No' });
+    fixture.detectChanges();
+    openItems();
+    const [weapon, cloak] = all('.editor .item');
+    expect(clean(weapon.querySelector('.faults'))).toBe('');
+    expect(clean(cloak.querySelector('.faults'))).toContain('not this cloak');
   });
 });

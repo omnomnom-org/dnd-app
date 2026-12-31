@@ -5,6 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationEnd, Router, Scroll } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itemList } from '../../dev/party.fixture';
+import { ITEMS_URL } from '../core/party/item-lists';
 import { PartyBuilder } from './party-builder';
 
 describe('the editor of one part of a character', () => {
@@ -203,13 +205,35 @@ describe('the editor of one part of a character', () => {
     expect(document.activeElement).toBe(find('#ed-title'));
     click('.editor__next');
     expect(title()).toBe('Weapon');
+    expect(clean(find('.editor__next'))).toBe('Next: Magic items');
+    click('.editor__next');
+    expect(title()).toBe('Magic items');
     expect(page.querySelector('.editor__next')).toBeNull();
+    click('.editor__previous');
     click('.editor__previous');
     expect(title()).toBe('Ability scores');
     // Back to the card, not to the part before.
     click('.editor__done');
     await settle();
     expect(document.activeElement).toBe(row('scores'));
+  });
+
+  it('leads from a shield among the items to the weapon', async () => {
+    await openOn('weapon');
+    choose('.editor app-weapon-choice select', 'Greatsword');
+    click('.editor__next');
+    const http = TestBed.inject(HttpTestingController);
+    const [request] = http.match((r) => r.url === ITEMS_URL);
+    request.flush(itemList('fighter', 1));
+    await settle();
+    click('.editor app-item-choice .add');
+    click('.pick[data-value="shield"]');
+    click('.pick[data-value="shield-1"]');
+    await settle();
+    click('.editor app-item-choice .to-weapon');
+    await settle();
+    expect(title()).toBe('Weapon');
+    expect(document.activeElement).toBe(find('#ed-title'));
   });
 
   it('says whether it is chosen, goes back in one touch, and undoes that', async () => {

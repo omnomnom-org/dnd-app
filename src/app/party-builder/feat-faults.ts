@@ -132,14 +132,9 @@ interface Had {
   who: string;
 }
 
-/**
- * Each pick the simulator would refuse, with the row where it can be put right.
- * A pick has one fault at most; of two of a kind the later one has it.
- */
-export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
-  const faults: FeatFault[] = [];
+/** What the background already gives, as a feat that is had. */
+function givenByBackground(background: ReturnType<typeof backgroundOf>): Map<string, Had[]> {
   const had = new Map<string, Had[]>();
-  const background = backgroundOf(hero, list);
   if (background) {
     had.set(background.feat, [
       {
@@ -149,6 +144,41 @@ export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
       },
     ]);
   }
+  return had;
+}
+
+/** Why a second Magic Initiate cannot stand as it is; empty when it can. */
+function initiateClash(own: string | undefined, earlier: Had[]): string {
+  if (!own) return `${TWO_LISTS}. Name the list of this one.`;
+  const clash = earlier.find((other) => other.list === own);
+  if (!clash) return '';
+  return `${TWO_LISTS}, and ${clash.who} already takes the ${nameOfSlug(own)} list.`;
+}
+
+/** The one fault of a pick; empty when the simulator takes it. */
+function faultOf(
+  hero: Hero,
+  list: FeatList,
+  { pick, feat }: { pick: FeatPick; feat: Feat },
+  { earlier, twoInitiates }: { earlier: Had[]; twoInitiates: boolean },
+): string {
+  const text = unfit(hero, list, pick, feat);
+  if (text) return text;
+  if (earlier.length && !feat.repeatable)
+    return `${feat.name} is taken twice: ${earlier[0].where}.`;
+  const short = scoreShort(hero, list, feat, { level: pick.level, own: pick });
+  if (short) return `${feat.name} needs ${feat.needs}, and ${short}.`;
+  if (feat.slug !== MAGIC_INITIATE || !twoInitiates) return '';
+  return initiateClash(pick.choices?.list, earlier);
+}
+
+/**
+ * Each pick the simulator would refuse, with the row where it can be put right.
+ * A pick has one fault at most; of two of a kind the later one has it.
+ */
+export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
+  const faults: FeatFault[] = [];
+  const had = givenByBackground(backgroundOf(hero, list));
   const picks = sent(hero);
   const twoInitiates =
     picks.filter((p) => p.feat === MAGIC_INITIATE).length + (had.has(MAGIC_INITIATE) ? 1 : 0) > 1;
@@ -158,27 +188,12 @@ export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
     // A feat the list does not know is said where the other unknown names are.
     if (!feat) continue;
     const earlier = had.get(feat.slug) ?? [];
-    const own = pick.choices?.list;
-    let text = unfit(hero, list, pick, feat);
-    if (!text && earlier.length && !feat.repeatable) {
-      text = `${feat.name} is taken twice: ${earlier[0].where}.`;
-    }
-    if (!text) {
-      const short = scoreShort(hero, list, feat, { level: pick.level, own: pick });
-      if (short) text = `${feat.name} needs ${feat.needs}, and ${short}.`;
-    }
-    if (!text && feat.slug === MAGIC_INITIATE && twoInitiates) {
-      const clash = own && earlier.find((other) => other.list === own);
-      if (!own) text = `${TWO_LISTS}. Name the list of this one.`;
-      else if (clash) {
-        text = `${TWO_LISTS}, and ${clash.who} already takes the ${nameOfSlug(own)} list.`;
-      }
-    }
+    const text = faultOf(hero, list, { pick, feat }, { earlier, twoInitiates });
     if (text) faults.push({ field: rowOf(hero, pick), text });
     const at = pick.from === 'class' ? `at level ${pick.level}` : 'from elsewhere';
     had.set(feat.slug, [
       ...earlier,
-      { list: own, where: `they have it ${at}`, who: `the one ${at}` },
+      { list: pick.choices?.list, where: `they have it ${at}`, who: `the one ${at}` },
     ]);
   }
 

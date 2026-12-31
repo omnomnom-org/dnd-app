@@ -22,9 +22,14 @@
   </fieldset>
 
   @if (way() === 'sheet') {
-    <p class="hint">
-      The six scores as they stand on the sheet at level {{ hero().level }}, without magic items.
-      Nothing is added to them.
+    <p class="hint sheet-scores">
+      @if (worn()) {
+        Give the scores without worn items. Belts, gauntlets, headbands and amulets are added here;
+        manuals and tomes are already in your scores.
+      } @else {
+        The six scores as they stand on the sheet at level {{ hero().level }}, without magic items.
+        Nothing is added to them.
+      }
     </p>
     <fieldset class="six">
       <legend class="visually-hidden">Scores from the sheet of {{ hero().name }}</legend>

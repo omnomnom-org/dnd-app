@@ -28,12 +28,19 @@ const noFeats: Know['feats'] = {
   feat: () => undefined,
   background: () => undefined,
 };
+const noItems: Know['items'] = { listOf: () => null, item: () => undefined };
 const loaded: Know = {
+  items: noItems,
   listOf: () => list,
   spell: (slug) => list.spells.find((s) => s.slug === slug),
   feats: noFeats,
 };
-const unloaded: Know = { listOf: () => null, spell: () => undefined, feats: noFeats };
+const unloaded: Know = {
+  listOf: () => null,
+  spell: () => undefined,
+  feats: noFeats,
+  items: noItems,
+};
 const part = (id: PartId) => PARTS.find((p) => p.id === id)!;
 const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
 
@@ -44,9 +51,9 @@ const without = { ...standard, prepared: standard.prepared.slice(1) };
 describe('the parts of a character', () => {
   it('are those of the class, in the order of the card', () => {
     const ids = (who: Hero) => partsOf(PARTS, who).map((p) => p.id);
-    expect(ids(hero)).toEqual(['basics', 'feats', 'scores', 'weapon']);
-    expect(ids(wizard)).toEqual(['basics', 'feats', 'scores', 'spells']);
-    expect(ids({ ...hero, classSlug: 'monk' })).toEqual(['basics', 'feats', 'scores']);
+    expect(ids(hero)).toEqual(['basics', 'feats', 'scores', 'weapon', 'items']);
+    expect(ids(wizard)).toEqual(['basics', 'feats', 'scores', 'spells', 'items']);
+    expect(ids({ ...hero, classSlug: 'monk' })).toEqual(['basics', 'feats', 'scores', 'items']);
   });
 
   it('claim the paths of the simulator’s errors, and leave the rest with the name', () => {
@@ -233,18 +240,18 @@ describe('the parts of a character', () => {
 
 // A part that nobody has built yet: what the card and the editor do with it.
 describe('a new part', () => {
-  const items: HeroPart = {
-    id: 'items' as PartId,
-    title: 'Magic items',
-    paths: ['items'],
-    line: () => ({ text: 'A made-up wand', yours: true }),
-    issues: () => [{ text: 'The wand needs attunement.', blocks: false }],
+  const pet: HeroPart = {
+    id: 'pet' as PartId,
+    title: 'Pet',
+    paths: ['pet'],
+    line: () => ({ text: 'A made-up owl', yours: true }),
+    issues: () => [{ text: 'The owl is asleep.', blocks: false }],
     back: {
-      label: 'Back to no items',
+      label: 'Back to no pet',
       decided: 'None.',
       apply: () => ({ weapon: undefined, name: 'Empty-handed' }),
     },
-    said: () => 'A wand.',
+    said: () => 'An owl.',
   };
 
   const create = async <T>(component: Type<T>): Promise<ComponentFixture<T>> => {
@@ -253,7 +260,7 @@ describe('a new part', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: HERO_PARTS, useValue: [...PARTS, items] },
+        { provide: HERO_PARTS, useValue: [...PARTS, pet] },
       ],
     }).compileComponents();
     return TestBed.createComponent(component);
@@ -265,10 +272,10 @@ describe('a new part', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    const row = page.querySelector('[data-part="items"]')!;
-    expect(clean(row.querySelector('.row__title')!)).toBe('Magic items');
-    expect(clean(row.querySelector('.row__value')!)).toBe('A made-up wand');
-    expect(clean(row.querySelector('.row__issue')!)).toBe('The wand needs attunement.');
+    const row = page.querySelector('[data-part="pet"]')!;
+    expect(clean(row.querySelector('.row__title')!)).toBe('Pet');
+    expect(clean(row.querySelector('.row__value')!)).toBe('A made-up owl');
+    expect(clean(row.querySelector('.row__issue')!)).toBe('The owl is asleep.');
     expect(row.querySelector('.row__issue--blocks')).toBeNull();
     expect(row.querySelector('.row__yours')).not.toBeNull();
   });
@@ -282,7 +289,7 @@ describe('a new part', () => {
     expect(boxes().map((box) => box.dataset['part'])).toEqual(['basics', 'scores']);
     fixture.componentRef.setInput('hero', hero);
     fixture.detectChanges();
-    expect(boxes().map((box) => box.dataset['part'])).toEqual(['items']);
+    expect(boxes().map((box) => box.dataset['part'])).toEqual(['pet']);
     expect(boxes()[0].classList).not.toContain('bad--blocks');
   });
 
@@ -291,16 +298,16 @@ describe('a new part', () => {
     const changes: Partial<Hero>[] = [];
     fixture.componentInstance.changed.subscribe((change) => changes.push(change));
     fixture.componentRef.setInput('hero', hero);
-    fixture.componentRef.setInput('part', 'weapon');
-    fixture.detectChanges();
-    const page: HTMLElement = fixture.nativeElement;
-    expect(clean(page.querySelector('.editor__next')!)).toContain('Magic items');
     fixture.componentRef.setInput('part', 'items');
     fixture.detectChanges();
-    expect(clean(page.querySelector('#ed-title')!)).toBe('Magic items');
+    const page: HTMLElement = fixture.nativeElement;
+    expect(clean(page.querySelector('.editor__next')!)).toContain('Pet');
+    fixture.componentRef.setInput('part', 'pet');
+    fixture.detectChanges();
+    expect(clean(page.querySelector('#ed-title')!)).toBe('Pet');
     expect(clean(page.querySelector('.editor__state')!)).toContain('You chose this.');
     const back = page.querySelector<HTMLButtonElement>('.editor__back')!;
-    expect(clean(back)).toBe('Back to no items');
+    expect(clean(back)).toBe('Back to no pet');
     back.click();
     expect(changes).toEqual([{ weapon: undefined, name: 'Empty-handed' }]);
   });

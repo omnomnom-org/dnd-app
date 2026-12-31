@@ -101,7 +101,7 @@
               <span class="row__yours">Yours</span>
             }
             <span class="row__change">
-              <span class="row__word">Change</span>
+              <span class="row__word">{{ row.line.act ?? 'Change' }}</span>
               <app-icon class="row__go" name="chevron-right" [size]="18" />
             </span>
           </button>

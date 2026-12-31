@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { MemberResult, chanceOf } from '../core/party/party-result';
+import { ItemReport, MemberResult, chanceOf } from '../core/party/party-result';
 import { Subscription } from 'rxjs';
 import {
   FieldError,
@@ -22,6 +22,8 @@ import {
 import { fightProblem, findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party/party-roster';
 import { abilityAt, scoreProblem, withChange } from '../core/party/party-scores';
+import { ItemLists } from '../core/party/item-lists';
+import { ownItemField, withUsedItems } from '../core/party/party-items';
 import { sentHeroes } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -62,6 +64,7 @@ import { PartyBar } from './party-bar';
 import { ChangeAt, PartyEditing } from './party-editing';
 
 const NOTHING: FieldError[] = [];
+const NOT_SAID: ItemReport[] = [];
 const NO_REASONS: PartReason[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
 const FEATS_FORGOTTEN =
@@ -94,6 +97,7 @@ interface Fought {
   asked: Hero;
   numbers: CardNumbers;
   summary: string;
+  items: ItemReport[];
 }
 
 @Component({
@@ -107,6 +111,7 @@ interface Fought {
 export class PartyBuilder {
   private readonly service = inject(PartyService);
   private readonly spells = inject(SpellLists);
+  private readonly itemLists = inject(ItemLists);
   private readonly know = injectKnow();
   private readonly injector = inject(Injector);
   protected readonly editing = inject(PartyEditing);
@@ -225,6 +230,13 @@ export class PartyBuilder {
     const sent = at.part === 'scores' && (held || at.stuck === hero);
     const problem = sent ? scoreProblem([hero]) : null;
     return problem ? [...reported, problem] : reported;
+  });
+
+  /** What the last fight said of the edited character's items, while they are as they were. */
+  protected readonly answered = computed(() => {
+    const hero = this.edited();
+    if (!hero || this.isOld(hero)) return NOT_SAID;
+    return this.fought().get(hero.id)?.items ?? NOT_SAID;
   });
 
   // A refusal whose reason is gone leaves nothing to say about that fight.
@@ -474,7 +486,9 @@ export class PartyBuilder {
     const spell = slug && (this.spells.spell(slug)?.name ?? slug);
     const named = spell ?? abilityAt(error.field);
     const name = sent.name.trim();
-    const path = memberPath(error.field);
+    // The simulator counts the items it was sent; the page shows all the character has.
+    const field = ownItemField(error.field, sent, hero);
+    const path = memberPath(field);
     const part = partAt(this.parts, hero, path);
     return {
       field: error.field,
@@ -484,7 +498,7 @@ export class PartyBuilder {
         part: part.id,
         control: part.control?.(hero, path),
         said: fieldErrorText(error, name, named),
-        reported: { field: error.field, message: fieldErrorText(error, name, spell) },
+        reported: { field, message: fieldErrorText(error, name, spell) },
       },
     };
   }
@@ -519,7 +533,8 @@ export class PartyBuilder {
     this.keepPercentage();
     const asked = { heroes, fight: this.fight() };
     this.resultOf.set(asked);
-    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight }, asked);
+    const sent = withUsedItems(sentHeroes(heroes, this.spells.listOf), this.itemLists.listOf);
+    this.start({ heroes: sent, fight }, asked);
   }
 
   /** The same fight again, as it was asked. */
@@ -571,8 +586,9 @@ export class PartyBuilder {
     this.fought.set(
       new Map(
         members.slice(0, heroes.length).map((member, i) => {
-          const { maxHp: hp, ac, scores, summary } = member;
-          return [heroes[i].id, { asked: heroes[i], numbers: { hp, ac, scores }, summary }];
+          const { maxHp: hp, ac, scores, summary, items } = member;
+          const numbers = { hp, ac, scores };
+          return [heroes[i].id, { asked: heroes[i], numbers, summary, items }];
         }),
       ),
     );

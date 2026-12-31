@@ -16,9 +16,11 @@ import { Location } from '@angular/common';
 import { NavigationStart, Router, Scroll } from '@angular/router';
 import { first } from 'rxjs';
 import { FieldError } from '../core/party/party-errors';
+import { ItemReport } from '../core/party/party-result';
 import { Hero, classOf } from '../core/party/party.model';
 import { Icon } from '../shared/icon/icon';
 import { FeatChoice } from './feat-choice';
+import { ItemChoice } from './item-choice';
 import { focusAfterRender } from './focus-after-render';
 import { HeroBasics } from './hero-basics';
 import { HERO_PARTS, HeroPart, PartId, injectKnow, partsOf } from './hero-parts';
@@ -34,7 +36,7 @@ import { WeaponChoice } from './weapon-choice';
 @Component({
   selector: 'app-hero-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, FeatChoice, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
+  imports: [Icon, FeatChoice, HeroBasics, ItemChoice, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
   // For the tap beside the sheet. The keyboard's way out is Escape, the dialog's (cancel).
@@ -57,6 +59,8 @@ export class HeroEditor {
   readonly hero = input<Hero | null>(null);
   readonly part = input<PartId>('basics');
   readonly reported = input<readonly FieldError[]>([]);
+  /** What the last fight said of this character's magic items. */
+  readonly answered = input<readonly ItemReport[]>([]);
   /** The id of the control to open at; without one the editor opens at its title. */
   readonly field = input<string>();
   /** For screen readers: what the last change did. */

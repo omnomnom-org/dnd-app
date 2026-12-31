@@ -1,0 +1,150 @@
+<div
+  class="items"
+  tabindex="-1"
+  role="group"
+  [id]="'items-' + hero().id"
+  [attr.aria-label]="'Magic items of ' + hero().name"
+  [attr.aria-describedby]="
+    refused().has('items-' + hero().id) ? 'items-' + hero().id + '-faults' : null
+  "
+>
+  @if (rows().length) {
+    <p class="hint easier">
+      The ready-made fights are made for heroes without magic items. With items they are easier.
+    </p>
+  }
+  <p class="attuned" role="status">{{ attuned() }}</p>
+  <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'items-' + hero().id }" />
+
+  @for (row of rows(); track $index) {
+    <div
+      class="item"
+      tabindex="-1"
+      role="group"
+      [id]="row.id"
+      [attr.aria-label]="row.name"
+      [attr.aria-describedby]="refused().has(row.id) ? row.id + '-faults' : null"
+    >
+      <div class="item__head">
+        <span class="item__name">{{ row.name }}</span>
+        <button type="button" class="btn btn--ghost item__remove" (click)="remove(row.pick)">
+          Remove<span class="visually-hidden"> {{ row.name }}</span>
+        </button>
+      </div>
+      <ng-container *ngTemplateOutlet="faults; context: { $implicit: row.id }" />
+      @if (row.found) {
+        @if (row.mark) {
+          <p class="item__mark">{{ row.mark }}</p>
+        }
+        <p class="item__text">{{ row.text }}</p>
+        @if (row.unused) {
+          <p class="item__unused">Not used: {{ row.unused }}.</p>
+        }
+        @if (row.kinds.length) {
+          <label class="pickone">
+            <span>Which one?</span>
+            <select #kind class="field" (change)="chooseKind(row.pick, kind.value)">
+              @for (option of row.kinds; track option.value) {
+                <option [value]="option.value" [selected]="option.value === row.pick.item">
+                  {{ option.name }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        @if (row.hands.length) {
+          <label class="pickone">
+            <span>Which weapon?</span>
+            <select #hand class="field hand" (change)="chooseHand(row.pick, hand.value)">
+              @for (option of row.hands; track option.value) {
+                <option
+                  [value]="option.value"
+                  [selected]="option.value === (row.pick.choices?.on ?? 'main')"
+                >
+                  {{ option.name }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        @if (row.bases.length) {
+          <label class="pickone">
+            <span>What armor is it?</span>
+            <select #base class="field base" (change)="chooseBase(row.pick, base.value)">
+              <option value="" [selected]="!row.pick.choices?.base">By the rules</option>
+              @for (name of row.bases; track name) {
+                <option [value]="name" [selected]="name === row.pick.choices?.base">
+                  {{ name }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+        @if (row.ways?.weapon) {
+          <button
+            type="button"
+            class="btn btn--ghost to-weapon"
+            (click)="partWanted.emit('weapon')"
+          >
+            {{ weaponAct() }}
+          </button>
+        }
+        @if (row.ways?.role) {
+          <button type="button" class="btn btn--ghost to-role" (click)="partWanted.emit('basics')">
+            Change the role
+          </button>
+        }
+      }
+    </div>
+  }
+
+  @if (armed()) {
+    <p class="hint learns">A monster learns of a magic weapon when it is hit by it.</p>
+  }
+
+  @if (state()?.status === 'failed') {
+    <app-load-error
+      heading="The list of magic items did not load"
+      [message]="failure()"
+      (retry)="retry()"
+    />
+  } @else if (!list()) {
+    <app-skeleton height="2.75rem" />
+  } @else if (full()) {
+    <p class="hint">At most {{ max }} items can be named.</p>
+  } @else {
+    <button
+      type="button"
+      class="btn btn--ghost add"
+      [id]="'add-item-' + hero().id"
+      [attr.aria-expanded]="open()"
+      (click)="toggle()"
+    >
+      Add an item
+    </button>
+    @if (open()) {
+      <!-- The groups of the list are headed one level below. -->
+      <h3 class="visually-hidden">Magic items to add</h3>
+      <app-pick-list
+        label="Magic items to add"
+        noun="item"
+        countedAs="magic item"
+        [groups]="groups()"
+        [chosen]="null"
+        [inText]="true"
+        (picked)="add($event)"
+      />
+    }
+  }
+  <p class="visually-hidden items__news" role="status">{{ news() }}</p>
+</div>
+
+<ng-template #faults let-row>
+  @if (refused().get(row); as lines) {
+    <ul class="faults" [id]="row + '-faults'">
+      @for (line of lines; track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  }
+</ng-template>

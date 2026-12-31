@@ -3,6 +3,7 @@ import {
   MemberResult,
   SpellNote,
   SpellReport,
+  attacksLine,
   chanceOf,
   filledLine,
   givenLines,
@@ -116,6 +117,8 @@ export class FightResult {
       name: heroes[i]?.name.trim() ?? '',
       line: memberLine(member),
       sheet: sheetLine(member),
+      // The attacks stand where items may have changed them.
+      attacks: member.items.length ? attacksLine(member.attacks) : '',
       gear: gearLine(heroes[i], member),
       byRules: member.byRules.map(
         ({ level, name, raised }) =>
@@ -164,7 +167,7 @@ export class FightResult {
       .map(({ text }) => text.charAt(0).toLowerCase() + text.slice(1));
     // The role's sentence with the feats in it speaks for whoever named none.
     const note = notes.find((text) => text.startsWith('feats')) ?? notes[0];
-    const always = 'Species and magic items are not played yet';
+    const always = 'Species are not played yet';
     return note ? `${always}, and ${note}` : `${always}.`;
   });
 

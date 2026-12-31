@@ -10,6 +10,7 @@ import { mockPartyInterceptor } from './mock-party.interceptor';
 import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
 import { readFeatList } from './party-feats';
+import { findItem, readItemList } from './party-items';
 import { readSpellList } from './party-spells';
 import { CHALLENGE_RATINGS, Hero, SHAPES, Shape } from './party.model';
 
@@ -52,6 +53,16 @@ describe('mockPartyInterceptor', () => {
     expect(feats).toMatchObject({ classSlug: 'fighter', level: 6, slots: [4, 6] });
     expect(feats.feats.filter((f) => f.fits).map((f) => f.slug)).toContain('archery');
     expect(feats.feats.find((f) => f.slug === 'boon-of-fate')!.fits).toBe(false);
+  });
+
+  it('serves the magic items of a class, as they are for that class', async () => {
+    const list = await firstValueFrom(
+      http.get('/api/party/items', { params: { class: 'wizard', level: 1 } }),
+    );
+    const items = readItemList(list)!;
+    expect(items).toMatchObject({ classSlug: 'wizard', level: 1, attunement: 3 });
+    expect(findItem(items, 'belt-of-giant-strength-hill')!.item.grade).toBe('partial');
+    expect(findItem(items, 'shield')!.item.fits).toBe(false);
   });
 
   it('passes other requests through to the network', () => {

@@ -11,6 +11,7 @@ import {
   sheetFault,
   swapped,
 } from '../core/party/party-scores';
+import { wornScores } from '../core/party/party-items';
 import {
   ABILITIES,
   Hero,
@@ -20,6 +21,7 @@ import {
   ScoreChoice as Choice,
   ScoreWay,
 } from '../core/party/party.model';
+import { injectKnow } from './hero-parts';
 import { RolledScores } from './rolled-scores';
 
 /** The ability scores of one character, in the editor. */
@@ -48,6 +50,12 @@ export class ScoreChoice {
   protected readonly presses = signal(0);
 
   protected readonly way = computed(() => choiceOf(this.hero()).way);
+  private readonly know = injectKnow();
+  /** Whether somebody picked an item that changes a score. */
+  protected readonly worn = computed(() => {
+    const list = this.know.items.listOf(this.hero());
+    return !!list && wornScores(list, this.hero().items ?? []);
+  });
 
   protected readonly sheet = computed(() =>
     choiceOf(this.hero()).sheet.map((raw, i) => {

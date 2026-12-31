@@ -28,6 +28,16 @@ export interface PartyClass {
   orders: Partial<Record<PartyRole, ScoreOrder>>;
   /** The weapons a person may name; left out where the simulator takes none. */
   weapons?: readonly string[];
+  // What the hands of one hold: see party-hands.ts.
+  /** The roles whose own weapon takes both hands. */
+  bothHands?: readonly PartyRole[];
+  /** The roles that carry a shield by themselves, where that costs the second weapon. */
+  ownShield?: readonly PartyRole[];
+  /**
+   * When they carry a second weapon that can be magic: always, with a bow only, or
+   * unless they have a one-handed weapon and a shield. Left out: never.
+   */
+  second?: 'always' | 'with-bow' | 'unless-shield';
 }
 
 /** For Strength to Charisma the place of each one's number, the highest number first. */
@@ -60,6 +70,7 @@ export const CLASSES: readonly PartyClass[] = [
     roles: ['tank', 'sustained-dps'],
     orders: { tank: STRENGTH, 'sustained-dps': STRENGTH },
     weapons: WEAPONS,
+    bothHands: ['sustained-dps'],
   },
   {
     slug: 'bard',
@@ -85,6 +96,8 @@ export const CLASSES: readonly PartyClass[] = [
     roles: ['tank', 'sustained-dps'],
     orders: { tank: STRENGTH, 'sustained-dps': STRENGTH },
     weapons: WEAPONS,
+    bothHands: ['sustained-dps'],
+    second: 'with-bow',
   },
   {
     slug: 'monk',
@@ -98,6 +111,7 @@ export const CLASSES: readonly PartyClass[] = [
     roles: ['tank', 'burst', 'buffer'],
     orders: { tank: [0, 4, 1, 5, 3, 2], burst: [0, 4, 1, 5, 3, 2], buffer: [0, 4, 1, 5, 3, 2] },
     weapons: WEAPONS,
+    bothHands: ['burst'],
   },
   {
     slug: 'ranger',
@@ -105,6 +119,9 @@ export const CLASSES: readonly PartyClass[] = [
     roles: ['sustained-dps', 'tank'],
     orders: { 'sustained-dps': [3, 0, 1, 4, 2, 5], tank: [3, 0, 1, 4, 2, 5] },
     weapons: WEAPONS,
+    bothHands: ['sustained-dps'],
+    ownShield: ['tank'],
+    second: 'unless-shield',
   },
   {
     slug: 'rogue',
@@ -112,6 +129,7 @@ export const CLASSES: readonly PartyClass[] = [
     roles: ['burst', 'sustained-dps'],
     orders: { burst: [5, 0, 1, 3, 2, 4], 'sustained-dps': [5, 0, 1, 3, 2, 4] },
     weapons: ROGUE_WEAPONS,
+    second: 'always',
   },
   {
     slug: 'sorcerer',
@@ -137,6 +155,13 @@ export function classOf(slug: string): PartyClass {
   return CLASSES.find((c) => c.slug === slug) ?? CLASSES[0];
 }
 
+/** A magic item of a character: the item, or the kind of it, as the simulator names it. */
+export interface ItemPick {
+  item: string;
+  /** `on`: the hand of a magic weapon, left out for the main one. `base`: what armor it is. */
+  choices?: { on?: 'second'; base?: string };
+}
+
 export interface Hero {
   /** Page-local; the simulator numbers heroes by their place in the party. */
   id: number;
@@ -154,6 +179,8 @@ export interface Hero {
   background?: BackgroundPick;
   /** The feats somebody picked, and what is chosen about them. */
   feats?: FeatPick[];
+  /** The magic items somebody picked, in the order they were picked. */
+  items?: ItemPick[];
 }
 
 export interface BackgroundPick {
@@ -353,6 +380,7 @@ export interface Member {
   spells?: SpellPicks[];
   background?: BackgroundPick;
   feats?: FeatPick[];
+  items?: ItemPick[];
 }
 
 /** A difficulty with its percentage, or a Challenge Rating, which takes none. */

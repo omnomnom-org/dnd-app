@@ -7,9 +7,13 @@ import { Know } from './hero-parts';
 
 const fighter: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
 const list = readFeatList(featList('fighter', 20))!;
-const spells = { listOf: () => null, spell: () => undefined };
+const others = {
+  listOf: () => null,
+  spell: () => undefined,
+  items: { listOf: () => null, item: () => undefined },
+};
 const loaded: Know = {
-  ...spells,
+  ...others,
   feats: {
     listOf: () => list,
     feat: (slug) => list.feats.find((f) => f.slug === slug),
@@ -17,7 +21,7 @@ const loaded: Know = {
   },
 };
 const unloaded: Know = {
-  ...spells,
+  ...others,
   feats: { listOf: () => null, feat: () => undefined, background: () => undefined },
 };
 const criminal: Hero = {

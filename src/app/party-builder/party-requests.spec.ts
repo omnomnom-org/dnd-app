@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { spellList } from '../../dev/party.fixture';
+import { itemList, spellList } from '../../dev/party.fixture';
+import { ITEMS_URL } from '../core/party/item-lists';
 import { classOf, DEFAULT_FIGHT, FightSettings, Hero } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { SPELLS_URL } from '../core/party/spell-lists';
@@ -38,6 +39,10 @@ describe('the request the Party Builder sends', () => {
     for (const request of http.match((r) => r.url === SPELLS_URL)) {
       const { params } = request.request;
       request.flush(spellList(params.get('class')!, Number(params.get('level'))));
+    }
+    for (const request of http.match((r) => r.url === ITEMS_URL)) {
+      const { params } = request.request;
+      request.flush(itemList(params.get('class')!, Number(params.get('level'))));
     }
     fixture.detectChanges();
     const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
@@ -138,6 +143,19 @@ describe('the request the Party Builder sends', () => {
 
     expect(send([fighter])).toBe(
       '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+    );
+  });
+
+  it('names magic items last, without those the list says this class cannot use', () => {
+    const items = [
+      { item: 'holy-avenger' },
+      { item: 'weapon-2', choices: { on: 'second' as const } },
+      { item: 'elven-chain', choices: { base: 'Chain Mail' } },
+    ];
+    // With a bow the fighter carries a second weapon for the magic one.
+    const archer = hero(1, 'fighter', { weapon: 'Longbow', items });
+    expect(send([archer, hero(2, 'wizard', { items: [items[0]] })])).toBe(
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longbow"},"items":[{"item":"weapon-2","choices":{"on":"second"}},{"item":"elven-chain","choices":{"base":"Chain Mail"}}]},{"type":"build","level":5,"name":"Hero 2","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
 

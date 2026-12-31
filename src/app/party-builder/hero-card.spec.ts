@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { featList } from '../../dev/party.fixture';
+import { featList, itemList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
+import { ITEMS_URL } from '../core/party/item-lists';
 import { Hero } from '../core/party/party.model';
 import { HeroCard } from './hero-card';
 
@@ -56,6 +57,26 @@ describe('HeroCard', () => {
     expect(value('feats')).toBe('Soldier, Savage Attacker');
   });
 
+  it('asks for the magic items of a character who has some, and only then', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const asked = () => http.match((r) => r.url === ITEMS_URL);
+    expect(asked()).toHaveLength(0);
+    show('hero', { ...hero, items: [{ item: 'cloak-of-protection' }] });
+    TestBed.tick();
+    const [request] = asked();
+    expect(request.request.params.get('class')).toBe('fighter');
+    expect(request.request.params.get('level')).toBe('5');
+    request.flush(itemList('fighter', 5));
+  });
+
+  it('has "Choose" on the items of somebody who has none, and "Change" on the others', () => {
+    show('open', true);
+    const word = (part: string) => clean(row(part).querySelector('.row__word')!);
+    expect([word('items'), word('weapon')]).toEqual(['Choose', 'Change']);
+    show('hero', { ...hero, items: [{ item: 'cloak-of-protection' }] });
+    expect(word('items')).toBe('Change');
+  });
+
   it('shows the name, class, level and role, and "No name" without one', () => {
     expect(page.querySelector('.hero__name')!.textContent).toContain('Ash');
     expect(clean(page.querySelector('.hero__sub')!)).toBe('Fighter 5, tank');
@@ -98,12 +119,13 @@ describe('HeroCard', () => {
 
   it('has a row for each part of the class, with its value', () => {
     show('open', true);
-    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'feats', 'scores', 'weapon']);
+    const parts = () => rows().map((r) => r.dataset['part']);
+    expect(parts()).toEqual(['basics', 'feats', 'scores', 'weapon', 'items']);
     expect(value('basics')).toBe('Fighter, level 5, tank');
     expect(value('scores')).toBe('By the role');
     expect(value('weapon')).toBe('By the role');
     show('hero', { ...hero, classSlug: 'wizard', role: 'controller' });
-    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'feats', 'scores', 'spells']);
+    expect(parts()).toEqual(['basics', 'feats', 'scores', 'spells', 'items']);
     row('spells').click();
     expect(said).toEqual(['edit spells']);
   });

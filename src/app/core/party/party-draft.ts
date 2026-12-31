@@ -9,6 +9,7 @@ import {
   FEAT_SOURCES,
   FeatChoices,
   FeatPick,
+  ItemPick,
   FightSettings,
   HandOrder,
   Hero,
@@ -29,6 +30,7 @@ import {
   SpellPicks,
 } from './party.model';
 import { MAX_FEATS, abilityKeys, sentFeats } from './party-feats';
+import { MAX_ITEMS } from './party-items';
 import { choiceOf, sentScores } from './party-scores';
 import { arr, obj, str } from './read-json';
 
@@ -102,6 +104,9 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
     // More than a character can have is said on the card, never dropped. This bound is
     // above all the page itself lets anybody pick.
     .slice(0, 2 * MAX_FEATS);
+  const items = arr(raw['items'])
+    .flatMap((pick) => readItemPick(pick) ?? [])
+    .slice(0, 2 * MAX_ITEMS);
   return {
     name: str(raw['name']).slice(0, NAME_MAX),
     classSlug: found.slug,
@@ -112,11 +117,27 @@ function readHero(value: unknown): Omit<Hero, 'id'> | null {
     ...(weapon && { weapon }),
     ...(background && { background }),
     ...(feats.length && { feats }),
+    ...(items.length && { items }),
   };
 }
 
 /** A stored slug, or '' where there is none. */
 const slugOf = (value: unknown): string => str(value).slice(0, MAX_TEXT);
+
+function readItemPick(value: unknown): ItemPick | null {
+  const raw = obj(value);
+  const item = slugOf(raw['item']);
+  if (!item) return null;
+  const choices = obj(raw['choices']);
+  const base = slugOf(choices['base']);
+  const second = choices['on'] === 'second';
+  return {
+    item,
+    ...((second || base) && {
+      choices: { ...(second && { on: 'second' }), ...(base && { base }) },
+    }),
+  };
+}
 
 function readBackground(value: unknown): BackgroundPick | undefined {
   const raw = obj(value);
@@ -276,6 +297,7 @@ const played = ({ classSlug, role, level, weapon, spells, ...hero }: Hero) => {
     choiceOf(whole).way,
     sentScores(whole),
     sentFeats(whole),
+    whole.items?.length ? whole.items : null,
   ];
 };
 

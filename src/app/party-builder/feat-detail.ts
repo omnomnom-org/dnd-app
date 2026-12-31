@@ -74,14 +74,14 @@ export class FeatDetail {
   protected shareOut(shape: 'one' | 'two'): void {
     const raise = this.feat().raise!;
     const [first, second] = proposed(this.hero(), raise, this.before());
-    const one = Array<AbilityKey>(raise.points).fill(first);
+    const one = new Array<AbilityKey>(raise.points).fill(first);
     this.set({ raise: shape === 'two' ? [first, second] : one });
   }
 
   /** Gives the first or the second ability; the two change places when it has the other. */
   protected give(place: 0 | 1, key: AbilityKey): void {
     const { points, first, second } = this.raise()!;
-    if (!second) return this.set({ raise: Array<AbilityKey>(points).fill(key) });
+    if (!second) return this.set({ raise: new Array<AbilityKey>(points).fill(key) });
     const pair = [first!, second];
     if (pair[1 - place] === key) pair[1 - place] = pair[place];
     pair[place] = key;
