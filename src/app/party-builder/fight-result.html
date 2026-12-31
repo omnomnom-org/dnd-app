@@ -136,6 +136,11 @@
       <app-story-course [tiles]="tiles()" [runs]="told.runs" />
     </section>
   }
+  @if (who(); as story) {
+    <section class="panel">
+      <app-story-who [cast]="story.cast" [told]="story.told" [flows]="story.flows" />
+    </section>
+  }
 
   <section class="panel">
     <h3 id="results-each" tabindex="-1">What each one did, per fight</h3>
