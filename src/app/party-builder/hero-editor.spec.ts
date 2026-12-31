@@ -133,6 +133,48 @@ describe('the editor of one part of a character', () => {
     expect(editor().open).toBe(true);
   });
 
+  const beside = { bubbles: true, detail: 1, clientX: 5, clientY: 5 };
+
+  it('stays open when a press that began inside is let go beside it', async () => {
+    await openOn('basics');
+    find('#hero-name').dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    editor().dispatchEvent(new MouseEvent('click', beside));
+    await settle();
+    expect(editor().open).toBe(true);
+
+    editor().dispatchEvent(new MouseEvent('pointerdown', beside));
+    editor().dispatchEvent(new MouseEvent('click', beside));
+    await settle();
+    expect(editor().open).toBe(false);
+  });
+
+  // The keyboard's click on a button has no place, and reads as beside the sheet.
+  it('stays open for a click that no pointer made', async () => {
+    await openOn('weapon');
+    editor().dispatchEvent(new MouseEvent('click', { ...beside, detail: 0 }));
+    await settle();
+    expect(editor().open).toBe(true);
+  });
+
+  it('closes a second time as it did the first', async () => {
+    await openOn('weapon');
+    click('.editor__done');
+    await settle();
+    await openOn('scores');
+    click('.editor__done');
+    await settle();
+    expect(editor().open).toBe(false);
+  });
+
+  // Two steps back would leave the page.
+  it('takes one step back when asked to close twice at once', async () => {
+    await openOn('weapon');
+    const back = vi.spyOn(TestBed.inject(Location), 'back').mockImplementation(() => undefined);
+    find('.editor__done').click();
+    editor().dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
   it('puts the page back where it was after the router has scrolled', async () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);
