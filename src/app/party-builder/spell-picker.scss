@@ -8,6 +8,10 @@
 p {
   margin: 0;
 }
+// The box asks for 15rem across a row; in this column that would be its height.
+app-search-box {
+  flex: none;
+}
 fieldset {
   min-width: 0;
   margin: 0;
@@ -41,6 +45,7 @@ ul {
   align-items: center;
   gap: var(--space-2);
   min-height: 2.75rem;
+  padding-block: var(--space-1);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
