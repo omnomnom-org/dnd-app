@@ -77,6 +77,10 @@ Re-running an older run fails instead of putting its older build back over a new
 back from the Cloudflare Pages dashboard. Cloudflare's own Git builds are switched off for the
 project, so nothing else deploys.
 
+After each deployment the `play-party` job runs `scripts/play-party.sh` against that deployment's
+own address: it searches a monster and plays one party over the Functions to the real simulator.
+If that job is red, the site is deployed all the same, but the Party Builder would not work.
+
 `npm run pages:deploy` still deploys from your machine, but that build's footer shows `_dev`.
 
 The `functions/api/items.ts` Pages Function proxies `GET /api/items` to the

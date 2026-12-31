@@ -139,7 +139,7 @@ jobs:
           npx --no-install wrangler pages deploy dist/dnd-app/browser \
             --project-name=dnd-app --branch=main --commit-hash="$GITHUB_SHA" | tee deploy.log
           # The address of this very deployment, for the job below.
-          site=$(grep -oE 'https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev' deploy.log | tail -1)
+          site=$(grep -oE 'https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev' deploy.log | tail -1) || true
           echo "site=$site" >> "$GITHUB_OUTPUT"
 
   # A job of its own: the site is deployed, and stays so, whether the simulator answers or not.
