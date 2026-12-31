@@ -2,7 +2,8 @@ import { ElementRef, Injector, afterNextRender } from '@angular/core';
 
 /**
  * Moves the focus once the page shows what a change brought. With `middle` the element
- * is also scrolled to the middle of what scrolls it.
+ * is also scrolled to the middle of what scrolls it; a group is brought in from its top,
+ * where what is said about it stands.
  */
 export function focusAfterRender(
   host: ElementRef<HTMLElement>,
@@ -20,7 +21,8 @@ export function focusAfterRender(
   const move = () => {
     const found = first();
     found?.focus();
-    if (middle) found?.scrollIntoView?.({ block: 'center' });
+    if (!middle) return;
+    found?.scrollIntoView?.({ block: found.matches('[role="group"]') ? 'start' : 'center' });
   };
   afterNextRender(move, { injector });
 }

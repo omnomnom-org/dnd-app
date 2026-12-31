@@ -105,6 +105,8 @@ describe('the party as the browser keeps it', () => {
     const seven = read(stored(Array.from({ length: 7 }, () => HERO)));
     expect(seven.draft.heroes.map((h) => h.id)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(seven.lost).toBe(1);
+    // Of those, the ones that could be read and only do not fit.
+    expect(seven.over).toBe(1);
   });
 
   it.each(['artificer', '__proto__', 'constructor', 'toString', 3, undefined])(

@@ -18,7 +18,7 @@ import {
   overLimits,
 } from '../core/party/party-spells';
 import { Hero } from '../core/party/party.model';
-import { FieldError } from '../core/party/party-errors';
+import { FieldError, sameReason } from '../core/party/party-errors';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
@@ -68,7 +68,12 @@ export class SpellChoice {
   protected readonly faults = computed(() => {
     const list = this.list();
     const over = list ? overLimits(list, this.picks()!).map((message) => `${message}.`) : [];
-    return [...over, ...this.reported().map((error) => error.message)];
+    // A refusal may say again what stands here or in the notices above.
+    const said = [...over, ...this.unfit().map((spell) => spell.message)];
+    const reported = this.reported()
+      .map((error) => error.message)
+      .filter((message) => !said.some((other) => sameReason(other, message)));
+    return [...over, ...reported];
   });
 
   /** For screen readers: the wait for the list, and its arrival. */

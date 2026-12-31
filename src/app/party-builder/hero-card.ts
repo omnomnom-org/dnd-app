@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FeatLists } from '../core/party/feat-lists';
+import { sameReason } from '../core/party/party-errors';
 import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
 import { SpellLists } from '../core/party/spell-lists';
@@ -34,7 +35,7 @@ const PROBLEMS_SHOWN = 2;
 // A part's own issues, then what else was said of it and is not said already.
 function withReasons(issues: Issue[], reasons: readonly PartReason[]): Issue[] {
   const more = reasons
-    .filter(({ text }) => !issues.some((issue) => issue.text === text))
+    .filter(({ text }) => !issues.some((issue) => sameReason(issue.text, text)))
     .map(({ text, field }) => ({ text, field, blocks: true }));
   return [...issues, ...more];
 }
