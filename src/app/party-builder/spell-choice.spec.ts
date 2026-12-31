@@ -461,6 +461,10 @@ describe('picking spells on the Party Builder', () => {
     stop();
     expect(found()).toBe('1 spell found.');
     type(search(), 'more');
+    // Still typing, as far as the page knows.
+    TestBed.tick();
+    vi.advanceTimersByTime(FOUND_DELAY_MS - 100);
+    fixture.detectChanges();
     expect(found()).toBe('');
     stop();
     expect(found()).toBe('31 spells found.');
