@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   MemberResult,
   PartyResult,
@@ -9,6 +10,7 @@ import {
   filledLine,
   givenLines,
   memberLine,
+  percentOf,
   reachedPercent,
   sentence,
 } from '../core/party/party-result';
@@ -19,8 +21,12 @@ import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
-import { Skeleton } from '../shared/skeleton/skeleton';
 import { raisePhrase } from './feats-part';
+import { FightSince } from './fight-since';
+import { Between } from './old-result';
+import { PageLink, PageLinks } from './page-links';
+import { simLink } from './sim-pages';
+import { XpBar } from './xp-bar';
 
 /** What was played, kept beside its result: the form may have changed since. */
 export interface Played {
@@ -37,12 +43,11 @@ export interface Standing {
 export const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
 /** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
-const count = (value: number) => value.toLocaleString('en-US');
 
 @Component({
   selector: 'app-fight-result',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LoadError, Skeleton],
+  imports: [FightSince, LoadError, PageLinks, RouterLink, XpBar],
   templateUrl: './fight-result.html',
   styleUrl: './fight-result.scss',
 })
@@ -53,16 +58,43 @@ export class FightResult {
   readonly state = input<PlayState | null>(null);
   /** The result on the page; of an earlier fight where the newest brought none. */
   readonly standing = input<Standing | null>(null);
-  /** The sentence that says this result is old; '' while it is not. */
+  /** What was changed since this result, where it is from before changes; '' while it is not. */
   readonly old = input('');
   /** The percentage of the fight before this one. */
   readonly before = input<number | null>(null);
+  /** The fight before this one, and what was changed between the two. */
+  readonly previous = input<Standing | null>(null);
+  readonly between = input<Between | null>(null);
+  /** What a press of "Play" would play; '' while there is no party. */
+  readonly ready = input('');
+  /** The party as it is now: only who is still in it can be changed. */
+  readonly party = input<readonly Hero[]>([]);
   readonly cancelled = output();
   readonly retry = output();
+  readonly changeHero = output<number>();
 
   protected readonly allRuns = ALL_RUNS;
+  protected readonly partyLink = simLink('party');
 
-  protected readonly result = computed(() => this.standing()?.result ?? null);
+  /** The result that is shown: none while a fight is under way, which shows its progress. */
+  protected readonly result = computed(() =>
+    this.state()?.playing ? null : (this.standing()?.result ?? null),
+  );
+
+  protected readonly title = computed(() => {
+    const state = this.state();
+    if (state?.playing) {
+      return state.waking ? 'The simulator is waking up' : 'The fight is being played';
+    }
+    return this.standing() ? 'How it went' : 'No fight yet';
+  });
+
+  /** The headings below that can be jumped to. */
+  protected readonly links = computed<PageLink[]>(() => [
+    ...(this.opponents() ? [{ id: 'results-against', text: 'Against whom' }] : []),
+    { id: 'results-each', text: 'Each character' },
+    { id: 'results-trust', text: 'Can I trust it?' },
+  ]);
 
   protected readonly chance = computed(() => {
     const result = this.result();
@@ -83,12 +115,6 @@ export class FightResult {
     const lines: string[] = [];
     if (!facts) return lines;
     const { xp, budget } = facts;
-    if (xp !== null) lines.push(`${count(xp)} XP.`);
-    if (budget) {
-      lines.push(
-        `By the book a Low fight for this party is worth ${count(budget.low)} XP, a Moderate one ${count(budget.moderate)} and a High one ${count(budget.high)}.`,
-      );
-    }
     if (fight?.kind === 'difficulty') {
       const difficulty = DIFFICULTIES.find((d) => d.value === fight.difficulty)!.label;
       const asked = fight.percent;
@@ -118,12 +144,23 @@ export class FightResult {
     return lines;
   });
 
+  /** Whether there is anything to say of the monsters. */
+  protected readonly against = computed(() => {
+    const facts = this.result()?.fight;
+    if (!facts) return false;
+    const said = this.opponents() || facts.budget || facts.warnings.length || this.size().length;
+    return !!said || facts.xp !== null;
+  });
+
   protected readonly members = computed(() => {
     const result = this.result();
     const heroes = this.standing()?.played.heroes ?? [];
+    const present = new Set(this.party().map((hero) => hero.id));
     return (result?.members ?? []).map((member, i) => ({
       id: heroes[i]?.id ?? i,
       name: heroes[i]?.name.trim() ?? '',
+      present: present.has(heroes[i]?.id ?? -1),
+      was: wasLine(this.previous(), heroes[i]?.id),
       line: memberLine(member),
       sheet: sheetLine(member),
       // The attacks stand where items may have changed them.
@@ -192,6 +229,15 @@ export function announced(state: PlayState | null): string {
   if (state.failure && said) return `Stopped early. ${state.failure.message} ${said}`;
   if (said) return state.playing ? `${said} Still playing.` : said;
   return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
+}
+
+/** What the character did in the fight before, if they were in it. */
+function wasLine(previous: Standing | null, id: number | undefined): string {
+  const at = previous?.played.heroes.findIndex((hero) => hero.id === id) ?? -1;
+  const member = previous?.result.members[at];
+  return member
+    ? `The fight before: ${Math.round(member.damage)} damage, standing in ${percentOf(member.standing)}%.`
+    : '';
 }
 
 // What the person chose stands before what was filled in for them.

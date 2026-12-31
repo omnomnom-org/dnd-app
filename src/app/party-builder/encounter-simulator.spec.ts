@@ -117,7 +117,7 @@ describe('the Encounter Simulator', () => {
     http.expectNone(() => true);
     expect(text()).toContain('No characters yet');
     await on('results');
-    expect(text()).toContain('Play a fight to see how it goes.');
+    expect(text()).toContain('Gather a party first, then press Play to see how often');
     http.expectNone(() => true);
   });
 
@@ -207,7 +207,9 @@ describe('the Encounter Simulator', () => {
     const body = answer();
     expect(body.party).toHaveLength(6);
     expect(text()).toContain('50 of 500 fights played…');
-    expect(page.querySelector('.chance')).toBeTruthy();
+    // Until the last answer, the page shows the progress and no number yet.
+    expect(page.querySelector('.chance')).toBeNull();
+    expect(page.querySelector('progress')!.value).toBe(50);
     answer();
     answer();
 
@@ -393,7 +395,7 @@ describe('the Encounter Simulator', () => {
     type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
     expect(alert('party')).toBeNull();
     await on('results');
-    expect(text()).toContain('Play a fight to see how it goes.');
+    expect(text()).toContain('Press Play to see how often they walk away.');
     expect(text()).not.toContain('The reason stands above');
   });
 
@@ -554,7 +556,7 @@ describe('the Encounter Simulator', () => {
       expect(body.enemies).toEqual([{ monsterSlug: 'hill-giant', count: 1 }]);
     }
     expect(text()).toContain('Against 1 × Hill Giant (CR 5)');
-    expect(text()).toContain('1,800 XP.');
+    expect(text()).toContain('1,800 XP,');
     expect(text()).not.toContain('You asked for');
   });
 

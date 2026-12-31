@@ -13,19 +13,52 @@ h3 {
 }
 h3 {
   font-size: var(--text-base);
-  margin-top: var(--space-2);
 }
-// The heading of the panel.
 .result-title {
   font-size: var(--text-xl);
-  margin-top: 0;
 }
 
-.progress {
+.panel,
+.two {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-3);
+}
+.panel {
+  padding: var(--space-4);
+}
+@media (min-width: 600px) {
+  .panel {
+    padding: var(--space-5);
+  }
+}
+// The headline on the left, the comparison on the right.
+@media (min-width: 1100px) {
+  .two {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    align-items: start;
+  }
+  // With nothing to compare yet, the one panel has the whole row.
+  .how:only-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.progress__bar {
+  width: 100%;
+  height: 0.85rem;
+  accent-color: var(--accent-emerald);
+}
+.progress__cancel,
+.member__change {
+  align-self: flex-start;
+  justify-self: start;
+}
+.how__gather {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 .chance {
@@ -44,7 +77,8 @@ h3 {
   border: 1px solid var(--border);
 }
 .range__fill,
-.range__mark {
+.range__mark,
+.range__was {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -57,6 +91,13 @@ h3 {
   margin-left: -1.5px;
   background: var(--accent-emerald);
 }
+// The fight before: dotted, and standing out above and below.
+.range__was {
+  top: -0.35rem;
+  bottom: -0.35rem;
+  margin-left: -1.5px;
+  border-left: 3px dotted var(--text-muted);
+}
 
 .warnings {
   margin: 0;
@@ -68,11 +109,23 @@ h3 {
   margin: 0;
   padding: 0;
 }
+.members {
+  display: grid;
+  gap: var(--space-3);
+}
 .members > li {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--border);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+@media (min-width: 1100px) {
+  .members {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 details summary {
@@ -94,10 +147,10 @@ details ul {
   background: var(--surface-2);
   border-radius: var(--radius-sm);
 }
-.note h3 {
-  margin: 0 0 var(--space-2);
+.trust {
+  border-left: 4px solid var(--accent-gold);
 }
-.note ul {
+.trust ul {
   margin: 0;
   padding-left: var(--space-4);
   font-size: var(--text-sm);
