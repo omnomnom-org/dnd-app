@@ -117,9 +117,16 @@ describe('what the three places say', () => {
     ['seen', { play: state({ result: won }) }, '63% of fights won', '63% won', undefined],
     [
       'ended elsewhere',
-      { play: state({ result: won }), unseen: true, old: true },
+      { play: state({ result: won }), unseen: true },
       'New: 63% won',
       'New: 63%',
+      'new',
+    ],
+    [
+      'new and old at once',
+      { play: state({ result: won }), unseen: true, old: true },
+      'New: 63% won, before your changes',
+      '63% won, old',
       'new',
     ],
     [
@@ -132,8 +139,43 @@ describe('what the three places say', () => {
     [
       'cancelled after some fights',
       { play: state({ result: result(126, 200), cancelled: true }) },
-      '63% of fights won',
-      '63% won',
+      '63% of 200 fights won',
+      '63% of 200',
+      undefined,
+    ],
+    [
+      'a part of a fight, not seen yet',
+      { play: state({ result: result(126, 200) }), unseen: true },
+      'New: 63% of 200 won',
+      'New: 63% of 200',
+      'new',
+    ],
+    [
+      'a part of a fight from before a change',
+      { play: state({ result: result(126, 200) }), old: true },
+      '63% of 200 won, before your changes',
+      '63% of 200, old',
+      undefined,
+    ],
+    [
+      'a part of a fight, new and old',
+      { play: state({ result: result(126, 200) }), unseen: true, old: true },
+      'New: 63% of 200 won, before your changes',
+      '63% of 200, old',
+      'new',
+    ],
+    [
+      'all but never lost',
+      { play: state({ result: result(499, 500) }) },
+      'More than 99% of fights won',
+      'More than 99% won',
+      undefined,
+    ],
+    [
+      'all but never lost, a part, from before a change',
+      { play: state({ result: result(499, 500) }), old: true },
+      'More than 99% won, before your changes',
+      'More than 99%, old',
       undefined,
     ],
     [
