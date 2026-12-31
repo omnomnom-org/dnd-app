@@ -78,16 +78,22 @@ export class ScoreChoice {
       return { ...ability, raw, modifier: modifierText(raw), fault };
     }),
   );
-  protected readonly faults = computed(() =>
-    this.way() === 'sheet' ? this.sheet().filter((field) => field.fault) : [],
-  );
-
   /** The six choices of an arrangement; null while there are not six numbers. */
   protected readonly arranged = computed(() => {
     const numbers = numbersOf(this.hero())?.map((value, place) => ({ value, place }));
     if (!numbers) return null;
     const order = orderOf(this.hero());
-    return ABILITIES.map((ability, i) => ({ ...ability, place: order[i], numbers }));
+    return ABILITIES.map((ability, i) => {
+      const reported = this.reported().find((error) => abilityAt(error.field) === ability.name);
+      const fault = reported ? `${ability.name}: ${reported.message}` : '';
+      return { ...ability, place: order[i], numbers, fault };
+    });
+  });
+
+  /** The faulty fields of the way shown. */
+  protected readonly faults = computed(() => {
+    const fields = this.way() === 'sheet' ? this.sheet() : (this.arranged() ?? []);
+    return fields.filter((field) => field.fault);
   });
 
   protected readonly kept = computed(() => orderKept(this.hero()));

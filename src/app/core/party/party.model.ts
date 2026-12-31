@@ -196,6 +196,8 @@ export interface ScoreChoice {
   typed?: boolean;
   /** The rolled numbers arranged by hand: places in the list from the highest down. */
   rolledOrder?: HandOrder;
+  /** The typed numbers arranged by hand, apart from the dice. */
+  ownOrder?: HandOrder;
 }
 
 /** An order set by hand belongs to the class and role it was set for. */

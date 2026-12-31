@@ -83,7 +83,7 @@
     }
 
     @if (way() === 'rolled') {
-      <app-rolled-scores [hero]="hero()" (changed)="roll($event)" />
+      <app-rolled-scores [hero]="hero()" [reported]="reported()" (changed)="roll($event)" />
     }
 
     @if (way() === 'array' || way() === 'rolled') {
@@ -98,7 +98,15 @@
           @for (ability of six; track ability.key; let i = $index) {
             <label class="score">
               {{ ability.name }}
-              <select #number class="field" (change)="arrange(i, +number.value)">
+              <select
+                #number
+                class="field"
+                [attr.aria-invalid]="ability.fault ? true : null"
+                [attr.aria-describedby]="
+                  ability.fault ? 'fault-' + hero().id + '-' + ability.key : null
+                "
+                (change)="arrange(i, +number.value)"
+              >
                 @for (option of ability.numbers; track option.place) {
                   <option [value]="option.place" [selected]="option.place === ability.place">
                     {{ option.value }}

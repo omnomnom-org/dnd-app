@@ -16,7 +16,6 @@ import {
   STANDARD_ARRAY,
   ScoreChoice,
   ScoreOrder,
-  ScoreWay,
   classOf,
   wholeIn,
 } from './party.model';
@@ -30,18 +29,20 @@ export function roleOrder({ classSlug, role }: Hero): ScoreOrder {
   return classOf(classSlug).orders[role]!;
 }
 
-type OrderKey = 'order' | 'rolledOrder';
-const ORDER_KEYS: readonly OrderKey[] = ['order', 'rolledOrder'];
+type OrderKey = 'order' | 'rolledOrder' | 'ownOrder';
+const ORDER_KEYS: readonly OrderKey[] = ['order', 'rolledOrder', 'ownOrder'];
 /** For "Back to the role's scores". */
 export const NO_ORDERS: Pick<ScoreChoice, OrderKey> = {
   order: undefined,
   rolledOrder: undefined,
+  ownOrder: undefined,
 };
 
-/** The order that the chosen way arranges by. */
-function orderKey({ way }: ScoreChoice): OrderKey | undefined {
+/** The order that the chosen way arranges by: the array, the dice and typed numbers each have one. */
+function orderKey({ way, typed }: ScoreChoice): OrderKey | undefined {
   if (way === 'array') return 'order';
-  return way === 'rolled' ? 'rolledOrder' : undefined;
+  if (way !== 'rolled') return undefined;
+  return typed ? 'ownOrder' : 'rolledOrder';
 }
 
 /** The order somebody set by hand for what is on screen, if they did. */

@@ -1,14 +1,30 @@
 <div class="roll">
-  <button type="button" class="btn roll__dice" (click)="roll()">
+  <button
+    type="button"
+    class="btn roll__dice"
+    [attr.aria-describedby]="general().length ? 'fault-' + hero().id + '-numbers' : null"
+    (click)="roll()"
+  >
     {{ rolled() ? 'Roll again' : 'Roll' }}
     <span class="visually-hidden">for {{ hero().name }}</span>
   </button>
-  <button type="button" class="btn roll__own" [attr.aria-pressed]="typed()" (click)="toggleOwn()">
+  <button
+    type="button"
+    class="btn roll__own"
+    [attr.aria-pressed]="typed()"
+    [attr.aria-describedby]="general().length ? 'fault-' + hero().id + '-numbers' : null"
+    (click)="toggleOwn()"
+  >
     Type in my own
     <span class="visually-hidden">numbers for {{ hero().name }}</span>
   </button>
 </div>
 <p class="visually-hidden roll__said" role="status">{{ said() }}</p>
+<ul class="scores__notices" [id]="'fault-' + hero().id + '-numbers'" aria-live="polite">
+  @for (message of general(); track message) {
+    <li>{{ message }}</li>
+  }
+</ul>
 
 @if (typed()) {
   <p class="hint">Six numbers you rolled at the table or bought with points, from 3 to 18 each.</p>
@@ -26,6 +42,7 @@
           [max]="maxScore"
           [value]="field.raw"
           [attr.aria-invalid]="field.fault ? true : null"
+          [attr.aria-describedby]="field.fault ? 'fault-' + hero().id + '-own-' + i : null"
           (input)="type(i, number.value)"
           (blur)="left()"
         />
@@ -33,8 +50,10 @@
     }
   </fieldset>
   <ul class="scores__notices" aria-live="polite">
-    @for (fault of faults(); track fault) {
-      <li>{{ fault }}</li>
+    @for (field of own(); track field.number; let i = $index) {
+      @if (field.fault) {
+        <li [id]="'fault-' + hero().id + '-own-' + i">{{ field.fault }}</li>
+      }
     }
   </ul>
 } @else {

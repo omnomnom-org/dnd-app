@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { highestThree, rollScores } from '../core/party/dice';
+import { FieldError } from '../core/party/party-errors';
 import { choiceOf, ownFault, ownOf } from '../core/party/party-scores';
 import {
   Hero,
@@ -17,6 +18,8 @@ import {
 })
 export class RolledScores {
   readonly hero = input.required<Hero>();
+  /** Why the last fight was not played, where it is about this character. */
+  readonly reported = input<readonly FieldError[]>([]);
   readonly changed = output<Partial<Choice>>();
 
   protected readonly minScore = MIN_ROLLED_SCORE;
@@ -31,19 +34,26 @@ export class RolledScores {
   protected readonly rolled = computed(() => !!choiceOf(this.hero()).dice);
   protected readonly throws = computed(() => choiceOf(this.hero()).dice?.map(highestThree) ?? []);
 
+  // What is reported about the six numbers as a whole.
+  private readonly aboutNumbers = computed(() =>
+    this.reported()
+      .filter((error) => error.field.endsWith('.baseScores'))
+      .map((error) => error.message),
+  );
   protected readonly own = computed(() =>
-    ownOf(this.hero()).map((raw, i) => ({
-      raw,
-      number: i + 1,
-      // An empty field is said when the fight is asked for.
-      fault: raw.trim() === '' || this.typing() === i ? '' : ownFault(raw, i),
-    })),
+    ownOf(this.hero()).map((raw, i) => {
+      const found = ownFault(raw, i);
+      // An empty field is said when the fight is asked for, which names one of them.
+      const unjudged = raw.trim() === '' || this.typing() === i;
+      const named = found !== '' && this.aboutNumbers().includes(found);
+      return { raw, number: i + 1, fault: unjudged && !named ? '' : found };
+    }),
   );
-  protected readonly faults = computed(() =>
-    this.own()
-      .map((field) => field.fault)
-      .filter(Boolean),
-  );
+  /** What no field of its own says: it stands with the two buttons. */
+  protected readonly general = computed(() => {
+    const said = this.typed() ? this.own().map((field) => field.fault) : [];
+    return this.aboutNumbers().filter((message) => !said.includes(message));
+  });
 
   /** New numbers start arranged as the role would. */
   protected roll(): void {

@@ -64,7 +64,8 @@ describe('ability scores and weapon on the Party Builder', () => {
     type(select, place, 'change');
   };
   const kept = (index = 0) => clean(scores(index).querySelector('.hint[role="status"]')!);
-  const faults = (index = 0) => clean(scores(index).querySelector('.scores__notices')!);
+  const faults = (index = 0) =>
+    [...scores(index).querySelectorAll('.scores__notices')].map(clean).filter(Boolean).join(' ');
   const weapon = (index = 0) =>
     card(index).querySelector<HTMLSelectElement>('app-weapon-choice select');
   const dropped = (index = 0) => clean(card(index).querySelector('app-weapon-choice .dropped')!);
@@ -612,6 +613,141 @@ describe('ability scores and weapon on the Party Builder', () => {
       play();
       refuse('party[1].baseScores.str', 'must be between 3 and 18');
       expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 3 and 18']);
+    });
+
+    const KEPT = 'The numbers stay in the order you set; they were not arranged again.';
+    // Rolled 18, 14, 14, 3, 10, 6 as arranged for a fighter; Strength and Intelligence exchanged.
+    const setByHand = () => {
+      press('Roll');
+      arrange(3, '18');
+      expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
+    };
+    it('forgets the order of the dice with "Back to the role’s scores"', () => {
+      setByHand();
+      press('Back to the role’s scores');
+      way('Rolled');
+      expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+    });
+
+    it.each(['By the role', 'From my sheet', 'Standard array'])(
+      'forgets an order of the dice that was not on screen: %s',
+      (other) => {
+        setByHand();
+        way(other);
+        changeClass('barbarian');
+        changeClass('fighter');
+        way('Rolled');
+        expect(kept()).toBe('');
+        expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+      },
+    );
+
+    it('keeps an order of the dice that was on screen, and says so', () => {
+      setByHand();
+      changeClass('barbarian');
+      expect(kept()).toBe(KEPT);
+      way('From my sheet');
+      way('Rolled');
+      expect(kept()).toBe(KEPT);
+      expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
+    });
+
+    it('starts typed numbers in the role’s order, and keeps their order apart', () => {
+      setByHand();
+      press('Type in my own numbers');
+      fill(['14', '14', '14', '10', '10', '3']);
+      // The fighter's Strength takes the highest.
+      expect(shown()[0]).toBe('14');
+      arrange(0, '3');
+      press('Type in my own numbers');
+      expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
+      press('Type in my own numbers');
+      expect(shown()[0]).toBe('3');
+      // Not on screen when the role changes: forgotten, unlike the one on screen.
+      press('Type in my own numbers');
+      changeRole('sustained-dps');
+      expect(kept()).toBe(KEPT);
+      press('Type in my own numbers');
+      expect(shown()[0]).toBe('14');
+      expect(kept()).toBe('');
+    });
+
+    it('speaks of a kept order only once there are numbers to see it on', () => {
+      press('Type in my own numbers');
+      fill(['14', '14', '14', '10', '10', '3']);
+      arrange(0, '3');
+      type(own()[0], '');
+      changeRole('sustained-dps');
+      expect(kept()).toBe('');
+      type(own()[0], '14');
+      expect(kept()).toBe(KEPT);
+    });
+
+    it('forgets the order of the dice once typed numbers are on screen', () => {
+      setByHand();
+      press('Type in my own numbers');
+      changeClass('barbarian');
+      changeClass('fighter');
+      press('Type in my own numbers');
+      expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+    });
+
+    it('keeps one order for the standard array and another for the dice', () => {
+      way('Standard array');
+      arrange(0, '8');
+      way('Rolled');
+      press('Roll');
+      expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
+      arrange(0, '6');
+      way('Standard array');
+      expect(shown()[0]).toBe('8');
+      press('Back to the role’s scores');
+      way('Standard array');
+      expect(shown()[0]).toBe('15');
+      way('Rolled');
+      expect(shown()[0]).toBe('18');
+    });
+
+    it('goes back to the dice on "Roll" while own numbers are shown', () => {
+      press('Type in my own numbers');
+      press('Roll');
+      expect(rows()).toHaveLength(6);
+      expect(button('Type in my own numbers for Fighter 1').getAttribute('aria-pressed')).toBe(
+        'false',
+      );
+    });
+
+    const tied = (element: Element) =>
+      element
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => clean(document.getElementById(id)!));
+
+    it('ties the reason for not playing to the buttons, or to the field it names', () => {
+      play();
+      const why = 'Roll the dice or type in six numbers.';
+      expect(tied(button('Roll for Fighter 1'))).toEqual([why]);
+      expect(tied(button('Type in my own numbers for Fighter 1'))).toEqual([why]);
+
+      press('Type in my own numbers');
+      fill(['9', '16']);
+      play();
+      expect(own()[2].getAttribute('aria-invalid')).toBe('true');
+      expect(tied(own()[2])).toEqual(['Number 3 is missing.']);
+      expect(own()[3].getAttribute('aria-invalid')).toBeNull();
+      expect(button('Roll for Fighter 1').getAttribute('aria-describedby')).toBeNull();
+    });
+
+    it('marks the arranged number that the simulator refuses', () => {
+      press('Roll');
+      play();
+      refuse('party[0].baseScores.str', 'must be between 3 and 18');
+      const [strength, dexterity] = numbers();
+      expect(strength.getAttribute('aria-invalid')).toBe('true');
+      expect(tied(strength)).toEqual(['Strength: must be between 3 and 18']);
+      expect(dexterity.getAttribute('aria-invalid')).toBeNull();
+      arrange(0, '14');
+      expect(numbers()[0].getAttribute('aria-invalid')).toBeNull();
     });
   });
 });

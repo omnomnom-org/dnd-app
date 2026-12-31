@@ -235,7 +235,7 @@ describe('rolled numbers', () => {
   });
 
   it('take the typed ones while those are chosen, and keep their own order by hand', () => {
-    const hero = rolled({ dice, own, typed: true, rolledOrder: byHand([5, 4, 3, 2, 1, 0]) });
+    const hero = rolled({ dice, own, typed: true, ownOrder: byHand([5, 4, 3, 2, 1, 0]) });
     expect(sent(hero).baseScores).toEqual({ str: 7, dex: 9, con: 11, int: 12, wis: 14, cha: 16 });
     expect(scoresLine(hero)).toBe('rolled, STR 7, DEX 9, CON 11, INT 12, WIS 14, CHA 16');
   });
