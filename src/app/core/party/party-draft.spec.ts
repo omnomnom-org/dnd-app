@@ -1,0 +1,204 @@
+import { describe, expect, it } from 'vitest';
+import { readDraft, sameHero, writeDraft } from './party-draft';
+import { DEFAULT_FIGHT, Hero, NAME_MAX, classOf } from './party.model';
+
+const HERO: Hero = { id: 7, name: 'Wren', classSlug: 'rogue', role: 'burst', level: 3 };
+
+/** The text of a stored party with these characters. */
+const stored = (heroes: unknown[], more: object = {}) =>
+  JSON.stringify({ v: 1, level: 5, heroes, fight: DEFAULT_FIGHT, ...more });
+
+const read = (raw: string) => {
+  const found = readDraft(raw);
+  expect(found).not.toBe('unreadable');
+  return found as Exclude<ReturnType<typeof readDraft>, 'unreadable' | null>;
+};
+
+const onlyHero = (hero: object) => read(stored([hero])).draft.heroes[0];
+
+describe('the party as the browser keeps it', () => {
+  it('gives back what was written, with new ids', () => {
+    const order = { places: [1, 0, 2, 3, 4, 5], classSlug: 'fighter', role: 'tank' } as const;
+    const heroes: Hero[] = [
+      {
+        id: 4,
+        name: 'Brannoch',
+        classSlug: 'fighter',
+        role: 'sustained-dps',
+        level: 20,
+        weapon: 'Longsword',
+        scores: {
+          way: 'rolled',
+          sheet: ['1', '2', '3', '4', '5', '6'],
+          order,
+          dice: Array.from({ length: 6 }, () => [1, 2, 3, 6]),
+          own: ['18', '', '', '', '', ''],
+          typed: true,
+          rolledOrder: order,
+          ownOrder: order,
+        },
+      },
+      {
+        id: 9,
+        name: '',
+        classSlug: 'bard',
+        role: 'healer',
+        level: 1,
+        spells: { cantrips: [], prepared: ['cure-wounds'], magicalDiscoveries: ['shield'] },
+      },
+    ];
+    const fight = {
+      ...DEFAULT_FIGHT,
+      mode: 'monsters' as const,
+      cr: 0.125,
+      picks: [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 3 }],
+    };
+    const { draft, lost } = read(writeDraft({ heroes, fight, level: 11 }));
+    expect(draft).toEqual({
+      heroes: [
+        { ...heroes[0], id: 1 },
+        { ...heroes[1], id: 2 },
+      ],
+      fight,
+      level: 11,
+    });
+    expect(lost).toBe(0);
+  });
+
+  it('has nothing to give when nothing is stored', () => {
+    expect(readDraft(null)).toBeNull();
+  });
+
+  it.each(['', '{', 'null', '[]', '"party"', '7', '{"v":2,"heroes":[]}', '{"v":1}'])(
+    'cannot read %j',
+    (raw) => {
+      expect(readDraft(raw)).toBe('unreadable');
+    },
+  );
+
+  it('keeps six characters and counts the ones it leaves out', () => {
+    const seven = read(stored(Array.from({ length: 7 }, () => HERO)));
+    expect(seven.draft.heroes.map((h) => h.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(seven.lost).toBe(1);
+  });
+
+  it.each(['artificer', '__proto__', 'constructor', 'toString', 3, undefined])(
+    'leaves out a character of the class %j',
+    (classSlug) => {
+      const { draft, lost } = read(stored([{ ...HERO, classSlug }, HERO, null]));
+      expect(draft.heroes.map((h) => h.name)).toEqual(['Wren']);
+      expect(lost).toBe(2);
+    },
+  );
+
+  it.each([0, 21, '5', 5.5, null])('takes level %j for 5', (level) => {
+    expect(onlyHero({ ...HERO, level }).level).toBe(5);
+    expect(read(stored([], { level })).draft.level).toBe(5);
+  });
+
+  it.each(['healer', '__proto__', 'toString', 'constructor'])(
+    'takes the role %j, which a rogue has not, for the first of the class',
+    (role) => {
+      expect(onlyHero({ ...HERO, role }).role).toBe(classOf('rogue').roles[0]);
+    },
+  );
+
+  it.each(['toString', '__proto__', 'constructor', 'Vorpal Spoon'])(
+    'drops the weapon %j',
+    (weapon) => {
+      expect(onlyHero({ ...HERO, weapon }).weapon).toBeUndefined();
+    },
+  );
+
+  it('drops a weapon the class cannot use', () => {
+    expect(onlyHero({ ...HERO, weapon: 'Greataxe' }).weapon).toBeUndefined();
+    expect(onlyHero({ ...HERO, weapon: 'Shortsword' }).weapon).toBe('Shortsword');
+  });
+
+  it('cuts a long name and keeps odd text as text', () => {
+    expect(onlyHero({ ...HERO, name: 'a'.repeat(10_000) }).name).toBe('a'.repeat(NAME_MAX));
+    expect(onlyHero({ ...HERO, name: '<img onerror=x>' }).name).toBe('<img onerror=x>');
+    expect(onlyHero({ ...HERO, name: { toString: 1 } }).name).toBe('');
+  });
+
+  it('keeps each spell once and at most 60, and no spells without a list', () => {
+    const many = Array.from({ length: 70 }, (_, i) => `spell-${i}`);
+    const spells = onlyHero({ ...HERO, spells: { prepared: ['a', 'a', 7, '', ...many] } }).spells!;
+    expect(spells.prepared.slice(0, 3)).toEqual(['a', 'spell-0', 'spell-1']);
+    expect(spells.prepared).toHaveLength(60);
+    expect(spells.cantrips).toBeUndefined();
+    expect(onlyHero({ ...HERO, spells: { prepared: 'toString' } }).spells).toBeUndefined();
+    expect(onlyHero({ ...HERO, spells: ['toString'] }).spells).toBeUndefined();
+    expect(onlyHero({ ...HERO, spells: { prepared: ['toString'] } }).spells!.prepared).toEqual([
+      'toString',
+    ]);
+  });
+
+  it('drops a way of scores it does not know, and the parts of one that are broken', () => {
+    expect(onlyHero({ ...HERO, scores: { way: 'toString' } }).scores).toBeUndefined();
+    const broken = {
+      way: 'array',
+      sheet: ['1'],
+      order: { places: [0, 0, 1, 2, 3, 4], classSlug: 'rogue', role: 'burst' },
+      dice: [[7, 1, 1, 1]],
+      own: [1, 2, 3, 4, 5, 6],
+      typed: 'yes',
+      rolledOrder: { places: [0, 1, 2, 3, 4, 5], classSlug: 'toString', role: 'burst' },
+      ownOrder: { places: [0, 1, 2, 3, 4, 5], classSlug: 'rogue', role: 'toString' },
+    };
+    expect(onlyHero({ ...HERO, scores: broken }).scores).toEqual({
+      way: 'array',
+      sheet: ['', '', '', '', '', ''],
+    });
+  });
+
+  it('takes the fight field by field', () => {
+    const { draft } = read(
+      stored([], {
+        fight: {
+          mode: 'cr',
+          difficulty: 'toString',
+          percent: 7,
+          cr: 0.3,
+          shape: 'swarm',
+          picks: [
+            { slug: 'ogre', name: 'Ogre', cr: 2, count: 0 },
+            { slug: 'ogre', name: 'Ogre', cr: 2, count: 31 },
+            { slug: '', name: 'Ogre', cr: 2, count: 1 },
+            { slug: 'ogre', name: 'Ogre', cr: 'two', count: 1 },
+            { slug: 'owlbear', name: 'Owlbear', cr: 3, count: 1 },
+          ],
+        },
+      }),
+    );
+    expect(draft.fight).toEqual({
+      ...DEFAULT_FIGHT,
+      mode: 'cr',
+      shape: 'swarm',
+      picks: [{ slug: 'owlbear', name: 'Owlbear', cr: 3, count: 1 }],
+    });
+    expect(read(stored([], { fight: null })).draft.fight).toEqual(DEFAULT_FIGHT);
+  });
+});
+
+describe('whether two characters fight the same', () => {
+  it('does not look at the name or the id', () => {
+    expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
+  });
+
+  it.each<Partial<Hero>>([
+    { level: 4 },
+    { role: 'sustained-dps' },
+    { classSlug: 'monk' },
+    { weapon: 'Shortsword' },
+    { spells: { prepared: [] } },
+    { scores: { way: 'array', sheet: [] } },
+  ])('tells them apart by %j', (change) => {
+    expect(sameHero(HERO, { ...HERO, ...change })).toBe(false);
+  });
+
+  it('takes a way of scores that was left again for no change', () => {
+    const left = { ...HERO, scores: { way: 'role' as const, sheet: ['9'], typed: true } };
+    expect(sameHero(HERO, left)).toBe(true);
+  });
+});

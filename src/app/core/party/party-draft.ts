@@ -1,0 +1,219 @@
+import {
+  ABILITIES,
+  CHALLENGE_RATINGS,
+  CLASSES,
+  DEFAULT_FIGHT,
+  DEFAULT_LEVEL,
+  DIFFICULTIES,
+  FightSettings,
+  HandOrder,
+  Hero,
+  MAX_LEVEL,
+  MAX_MONSTERS,
+  MAX_PARTY,
+  MIN_LEVEL,
+  MODES,
+  MonsterPick,
+  NAME_MAX,
+  PERCENTS,
+  PartyClass,
+  ROLE_NAMES,
+  SCORE_WAYS,
+  SHAPES,
+  ScoreChoice,
+  SpellPicks,
+} from './party.model';
+import { choiceOf, sentScores } from './party-scores';
+import { arr, obj, str } from './read-json';
+
+/** The party as the browser keeps it. Results, undo and what is open are not kept. */
+export interface PartyDraft {
+  heroes: Hero[];
+  fight: FightSettings;
+  /** The level of the whole party, for the next character. */
+  level: number;
+}
+
+export interface ReadDraft {
+  draft: PartyDraft;
+  /** Stored characters that could not be read. */
+  lost: number;
+}
+
+export const STORAGE_KEY = 'party-builder';
+const VERSION = 1;
+const MAX_PICKS = 60;
+/** No stored slug, typed number or monster name is longer than this. */
+const MAX_TEXT = 80;
+
+export const writeDraft = ({ heroes, fight, level }: PartyDraft): string =>
+  JSON.stringify({ v: VERSION, level, heroes, fight });
+
+const whole = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+const oneOf = <T>(choices: readonly { value: T }[], value: unknown, fallback: T): T =>
+  choices.find((choice) => choice.value === value)?.value ?? fallback;
+
+/** `null` when nothing is stored, `'unreadable'` when it is not a party this page wrote. */
+export function readDraft(raw: string | null): ReadDraft | 'unreadable' | null {
+  if (raw === null) return null;
+  let stored: unknown;
+  try {
+    stored = JSON.parse(raw);
+  } catch {
+    return 'unreadable';
+  }
+  const { v, level, heroes, fight } = obj(stored);
+  if (v !== VERSION || !Array.isArray(heroes)) return 'unreadable';
+  const read = heroes.flatMap((hero) => readHero(hero) ?? []).slice(0, MAX_PARTY);
+  return {
+    draft: {
+      heroes: read.map((hero, i) => ({ ...hero, id: i + 1 })),
+      fight: readFight(fight),
+      level: whole(level, MIN_LEVEL, MAX_LEVEL) ? level : DEFAULT_LEVEL,
+    },
+    lost: heroes.length - read.length,
+  };
+}
+
+/** `null` without a class this page knows; any other bad field falls back. */
+function readHero(value: unknown): Omit<Hero, 'id'> | null {
+  const raw = obj(value);
+  const found = CLASSES.find((c) => c.slug === raw['classSlug']);
+  if (!found) return null;
+  const { level, role } = raw;
+  const spells = readSpells(raw['spells']);
+  const scores = readScores(raw['scores']);
+  const weapon = found.weapons?.find((w) => w === raw['weapon']);
+  return {
+    name: str(raw['name']).slice(0, NAME_MAX),
+    classSlug: found.slug,
+    role: found.roles.find((r) => r === role) ?? found.roles[0],
+    level: whole(level, MIN_LEVEL, MAX_LEVEL) ? level : DEFAULT_LEVEL,
+    ...(spells && { spells }),
+    ...(scores && { scores }),
+    ...(weapon && { weapon }),
+  };
+}
+
+const slugs = (value: unknown): string[] =>
+  [
+    ...new Set(
+      arr(value)
+        .filter((slug): slug is string => typeof slug === 'string' && !!slug)
+        .map((slug) => slug.slice(0, MAX_TEXT)),
+    ),
+  ].slice(0, MAX_PICKS);
+
+function readSpells(value: unknown): SpellPicks | undefined {
+  const raw = obj(value);
+  if (!Array.isArray(raw['prepared'])) return undefined;
+  return {
+    ...(Array.isArray(raw['cantrips']) && { cantrips: slugs(raw['cantrips']) }),
+    prepared: slugs(raw['prepared']),
+    ...(Array.isArray(raw['magicalDiscoveries']) && {
+      magicalDiscoveries: slugs(raw['magicalDiscoveries']),
+    }),
+  };
+}
+
+/** Six typed fields, or `undefined` when it is something else. */
+function readSix(value: unknown): string[] | undefined {
+  const six = arr(value);
+  return six.length === ABILITIES.length && six.every((raw) => typeof raw === 'string')
+    ? six.map((raw) => (raw as string).slice(0, MAX_TEXT))
+    : undefined;
+}
+
+function readDice(value: unknown): number[][] | undefined {
+  const dice = arr(value).map(arr);
+  return dice.length === ABILITIES.length &&
+    dice.every((four) => four.length === 4 && four.every((die) => whole(die, 1, 6)))
+    ? (dice as number[][])
+    : undefined;
+}
+
+function readOrder(value: unknown): HandOrder | undefined {
+  const raw = obj(value);
+  const places = arr(raw['places']);
+  const known: PartyClass | undefined = CLASSES.find((c) => c.slug === raw['classSlug']);
+  const role = known && Object.keys(ROLE_NAMES).find((r) => r === raw['role']);
+  // Every place from 0 to 5, each once.
+  if (!role || places.length !== ABILITIES.length) return undefined;
+  if (!ABILITIES.every((_, place) => places.includes(place))) return undefined;
+  return {
+    places: places as number[],
+    classSlug: known.slug,
+    role: role as HandOrder['role'],
+  };
+}
+
+function readScores(value: unknown): ScoreChoice | undefined {
+  const raw = obj(value);
+  const way = SCORE_WAYS.find((w) => w.value === raw['way'])?.value;
+  if (!way) return undefined;
+  const order = readOrder(raw['order']);
+  const dice = readDice(raw['dice']);
+  const own = readSix(raw['own']);
+  const rolledOrder = readOrder(raw['rolledOrder']);
+  const ownOrder = readOrder(raw['ownOrder']);
+  return {
+    way,
+    sheet: readSix(raw['sheet']) ?? ABILITIES.map(() => ''),
+    ...(order && { order }),
+    ...(dice && { dice }),
+    ...(own && { own }),
+    ...(typeof raw['typed'] === 'boolean' && { typed: raw['typed'] }),
+    ...(rolledOrder && { rolledOrder }),
+    ...(ownOrder && { ownOrder }),
+  };
+}
+
+function readPick(value: unknown): MonsterPick | null {
+  const { slug, name, cr, count } = obj(value);
+  if (!str(slug) || !str(name) || !CHALLENGE_RATINGS.includes(cr as number)) return null;
+  if (!whole(count, 1, MAX_MONSTERS)) return null;
+  return {
+    slug: str(slug).slice(0, MAX_TEXT),
+    name: str(name).slice(0, MAX_TEXT),
+    cr: cr as number,
+    count,
+  };
+}
+
+function readFight(value: unknown): FightSettings {
+  const raw = obj(value);
+  const rating = (cr: unknown) =>
+    CHALLENGE_RATINGS.includes(cr as number) ? (cr as number) : DEFAULT_FIGHT.cr;
+  return {
+    mode: oneOf(MODES, raw['mode'], DEFAULT_FIGHT.mode),
+    difficulty: oneOf(DIFFICULTIES, raw['difficulty'], DEFAULT_FIGHT.difficulty),
+    percent: oneOf(PERCENTS, raw['percent'], DEFAULT_FIGHT.percent),
+    shape: oneOf(SHAPES, raw['shape'], DEFAULT_FIGHT.shape),
+    cr: rating(raw['cr']),
+    crShape: oneOf(SHAPES, raw['crShape'], DEFAULT_FIGHT.crShape),
+    picks: arr(raw['picks'])
+      .flatMap((pick) => readPick(pick) ?? [])
+      .slice(0, MAX_MONSTERS),
+  };
+}
+
+/** What a fight is played with: everything of a character but its name and its id. */
+const played = ({ classSlug, role, level, weapon, spells, ...hero }: Hero) => {
+  const whole = { ...hero, classSlug, role, level };
+  return [
+    classSlug,
+    role,
+    level,
+    weapon ?? '',
+    spells?.cantrips ?? null,
+    spells?.prepared ?? null,
+    spells?.magicalDiscoveries ?? null,
+    choiceOf(whole).way,
+    sentScores(whole),
+  ];
+};
+
+export const sameHero = (a: Hero, b: Hero): boolean =>
+  JSON.stringify(played(a)) === JSON.stringify(played(b));

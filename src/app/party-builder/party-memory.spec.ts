@@ -1,0 +1,223 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEY } from '../core/party/party-draft';
+import { PartyBuilder } from './party-builder';
+import { WRITE_DELAY_MS } from './party-editing';
+
+describe('undo and memory of the Party Builder', () => {
+  let fixture: ComponentFixture<PartyBuilder>;
+  let page: HTMLElement;
+
+  const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const open = () => {
+    fixture = TestBed.createComponent(PartyBuilder);
+    page = fixture.nativeElement;
+    document.body.append(page);
+    fixture.detectChanges();
+  };
+  const button = (name: string, within: Element = page) => {
+    const found = [...within.querySelectorAll('button')].find((b) => clean(b) === name);
+    expect(found, `button "${name}"`).toBeTruthy();
+    return found!;
+  };
+  const tap = (name: string, within?: Element) => {
+    button(name, within).click();
+    fixture.detectChanges();
+  };
+  const type = (field: HTMLInputElement, value: string) => {
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const add = (className: string) => {
+    tap('Add a character');
+    TestBed.inject(HttpTestingController).match((r) => r.url === '/api/party/monsters');
+    tap(className);
+  };
+  const card = (index = 0) => page.querySelectorAll<HTMLElement>('app-hero-card')[index];
+  const names = () => [...page.querySelectorAll('.hero__name')].map(clean);
+  const subs = () => [...page.querySelectorAll('.hero__sub')].map(clean);
+  const nameField = (index = 0) => card(index).querySelector<HTMLInputElement>('.field')!;
+  const levelOfAll = () => page.querySelector<HTMLInputElement>('.party__level input')!;
+  const undoLine = () => page.querySelector('.party__undo');
+  const undo = () => tap('Undo', undoLine()!);
+  const status = () => clean(page.querySelector('.visually-hidden[role="status"]')!);
+  const notice = () => page.querySelector('.party__notice')?.textContent!.trim();
+  const stored = () => localStorage.getItem(STORAGE_KEY);
+  const storedNames = () =>
+    (JSON.parse(stored()!) as { heroes: { name: string }[] }).heroes.map((h) => h.name);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [PartyBuilder],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    page.remove();
+  });
+
+  it('writes the party a moment after a change and finds it again', () => {
+    open();
+    add('Rogue');
+    expect(stored()).toBeNull();
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    expect(storedNames()).toEqual(['Rogue 1']);
+    type(levelOfAll(), '11');
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    fixture.destroy();
+    page.remove();
+
+    open();
+    expect(names()).toEqual(['Rogue 1']);
+    expect(subs()[0]).toContain('Rogue 11,');
+    expect(levelOfAll().value).toBe('11');
+    expect(clean(page)).toContain('This browser keeps the party.');
+    expect(undoLine()).toBeNull();
+  });
+
+  it('writes what is waiting when the window goes away or the page is left', () => {
+    open();
+    add('Rogue');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(storedNames()).toEqual(['Rogue 1']);
+    add('Bard');
+    fixture.destroy();
+    expect(storedNames()).toEqual(['Rogue 1', 'Bard 1']);
+  });
+
+  it('says that the stored party cannot be read, and leaves it until something changes', () => {
+    localStorage.setItem(STORAGE_KEY, '{broken');
+    open();
+    expect(notice()).toBe('The saved party could not be read. Start a new one.');
+    window.dispatchEvent(new Event('pagehide'));
+    expect(stored()).toBe('{broken');
+    add('Rogue');
+    expect(notice()).toBeUndefined();
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    expect(storedNames()).toEqual(['Rogue 1']);
+  });
+
+  it.each([
+    [1, '1 saved character could not be read and is left out.'],
+    [2, '2 saved characters could not be read and are left out.'],
+  ])('says how many of the stored characters it left out: %i', (lost, sentence) => {
+    const heroes = [
+      { name: 'Wren', classSlug: 'rogue', role: 'burst', level: 3 },
+      ...Array.from({ length: lost }, () => ({ classSlug: 'artificer' })),
+    ];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
+    open();
+    expect(names()).toEqual(['Wren']);
+    expect(notice()).toBe(sentence);
+  });
+
+  it.each(['getItem', 'setItem'] as const)('works without storage when %s is refused', (method) => {
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException('no', 'SecurityError');
+    });
+    open();
+    add('Rogue');
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    fixture.detectChanges();
+    expect(names()).toEqual(['Rogue 1']);
+    expect(clean(page)).toContain('This browser does not keep the party.');
+  });
+
+  it('clears the party with "Start afresh" and brings it back with "Undo"', () => {
+    open();
+    add('Rogue');
+    add('Bard');
+    tap('Start afresh');
+    expect(names()).toEqual([]);
+    expect(status()).toBe('The party is cleared.');
+    vi.advanceTimersByTime(WRITE_DELAY_MS);
+    expect(storedNames()).toEqual([]);
+    undo();
+    expect(names()).toEqual(['Rogue 1', 'Bard 1']);
+    expect(status()).toBe('Undone.');
+    expect(document.activeElement!.id).toBe('party-title');
+  });
+
+  it('undoes adding, copying, filling, removing and a change of class, one at a time', () => {
+    open();
+    add('Rogue');
+    add('Bard');
+    expect(clean(undoLine()!.querySelector('span')!)).toBe('Bard 1 is added. 2 of 6.');
+    tap('Copy Bard 1', card(1));
+    tap('Fill the party with copies of Rogue 1', card(0));
+    expect(names()).toHaveLength(6);
+    expect(status()).toBe('3 copies are added. 6 of 6.');
+    tap('Remove Bard 1', card(1));
+    expect(status()).toBe('Bard 1 is removed.');
+    const select = card(0).querySelector('select')!;
+    select.value = 'monk';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(status()).toBe('Monk 1 is now a monk.');
+
+    undo();
+    expect(subs()[0]).toContain('Rogue');
+    expect(names()[0]).toBe('Rogue 1');
+    undo();
+    expect(names()).toHaveLength(6);
+    expect(names()[1]).toBe('Bard 1');
+    undo();
+    expect(names()).toEqual(['Rogue 1', 'Bard 1', 'Bard 2']);
+    undo();
+    expect(names()).toEqual(['Rogue 1', 'Bard 1']);
+    undo();
+    undo();
+    expect(names()).toEqual([]);
+    expect(undoLine()).toBeNull();
+  });
+
+  it('takes what is typed into one field for one step', () => {
+    open();
+    add('Rogue');
+    add('Bard');
+    type(nameField(0), 'W');
+    type(nameField(0), 'Wr');
+    type(nameField(0), 'Wren');
+    type(nameField(1), 'Odile');
+    expect(names()).toEqual(['Wren', 'Odile']);
+    undo();
+    expect(names()).toEqual(['Wren', 'Bard 1']);
+    undo();
+    expect(names()).toEqual(['Rogue 1', 'Bard 1']);
+  });
+
+  it('undoes the level of the whole party, however it was typed', () => {
+    open();
+    add('Rogue');
+    add('Bard');
+    type(levelOfAll(), '1');
+    type(levelOfAll(), '12');
+    expect(subs().map((sub) => sub.split(',')[0])).toEqual(['Rogue 12', 'Bard 12']);
+    undo();
+    expect(subs().map((sub) => sub.split(',')[0])).toEqual(['Rogue 5', 'Bard 5']);
+    expect(levelOfAll().value).toBe('5');
+    expect(names()).toHaveLength(2);
+  });
+
+  it('undoes a change of the fight', () => {
+    open();
+    add('Rogue');
+    const mode = () =>
+      page.querySelector<HTMLInputElement>('app-fight-picker input:checked')!.value;
+    const before = mode();
+    const other = page.querySelector<HTMLInputElement>('app-fight-picker input[value="cr"]')!;
+    other.click();
+    fixture.detectChanges();
+    expect(mode()).toBe('cr');
+    expect(status()).toBe('The fight is changed.');
+    undo();
+    expect(mode()).toBe(before);
+  });
+});

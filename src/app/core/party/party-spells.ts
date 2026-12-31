@@ -4,6 +4,7 @@
 import { titleCase } from '../game-data/game-format';
 import { FieldError } from './party-errors';
 import { Hero, SpellListKey, SpellPicks, classOf } from './party.model';
+import { arr, num, obj, str } from './read-json';
 
 const CASTERS = new Set([
   'bard',
@@ -44,13 +45,6 @@ export interface SpellList {
 
 const KEYS: readonly SpellListKey[] = ['cantrips', 'prepared', 'magicalDiscoveries'];
 
-type Json = Record<string, unknown>;
-const obj = (value: unknown): Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
-const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const num = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? value : 0;
-const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 const slugs = (value: unknown): string[] => arr(value).map(str).filter(Boolean);
 
 /** `null` when the body is not a list this page can show. */

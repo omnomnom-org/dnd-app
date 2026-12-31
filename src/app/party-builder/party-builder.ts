@@ -18,11 +18,11 @@ import {
 } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
-import { abilityAt, withChange } from '../core/party/party-scores';
+import { abilityAt, withChange, choiceOf } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
-  DEFAULT_FIGHT,
+  classOf,
   DEFAULT_LEVEL,
   FightSettings,
   Hero,
@@ -33,6 +33,7 @@ import {
   fightOf,
   wholeIn,
 } from '../core/party/party.model';
+import { PartyDraft } from '../core/party/party-draft';
 import { PartyService, PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { EmptyState } from '../shared/empty-state/empty-state';
@@ -41,8 +42,23 @@ import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { HeroCard } from './hero-card';
+import { ChangeAt, PartyEditing } from './party-editing';
 
 const NOTHING: FieldError[] = [];
+const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
+
+const called = (hero: Hero) => hero.name.trim() || 'A character';
+
+/** Letters typed into one field of one character are one step to undo. */
+function typingKey(before: Hero, change: Partial<Hero>): string | undefined {
+  if ('name' in change) return `name ${before.id}`;
+  const scores = change.scores;
+  if (!scores) return undefined;
+  const was = choiceOf(before);
+  if (scores.way !== was.way) return undefined;
+  if (scores.sheet !== was.sheet) return `sheet ${before.id}`;
+  return scores.own !== was.own && scores.typed === was.typed ? `own ${before.id}` : undefined;
+}
 
 /** A reason on the page; `at` says whose it is and how it came. */
 interface Reason extends FieldError {
@@ -61,11 +77,13 @@ interface Asked {
   imports: [EmptyState, Icon, FightPicker, FightResult, HeroCard],
   templateUrl: './party-builder.html',
   styleUrl: './party-builder.scss',
+  providers: [PartyEditing],
 })
 export class PartyBuilder {
   private readonly service = inject(PartyService);
   private readonly spells = inject(SpellLists);
   private readonly injector = inject(Injector);
+  protected readonly editing = inject(PartyEditing);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private run: Subscription | null = null;
 
@@ -74,11 +92,13 @@ export class PartyBuilder {
   protected readonly minLevel = MIN_LEVEL;
   protected readonly maxLevel = MAX_LEVEL;
 
-  protected readonly heroes = signal<Hero[]>([]);
-  protected readonly level = signal(DEFAULT_LEVEL);
+  protected readonly heroes = this.editing.heroes;
+  protected readonly level = this.editing.level;
   protected readonly openId = signal<number | null>(null);
   protected readonly choosing = signal(false);
-  protected readonly fight = signal<FightSettings>(DEFAULT_FIGHT);
+  protected readonly fight = this.editing.fight;
+  /** What a screen reader is told about the last change. */
+  protected readonly said = signal('');
   protected readonly state = signal<PlayState | null>(null);
   protected readonly played = signal<Played | null>(null);
   private readonly problem = signal<FieldError | null>(null);
@@ -154,38 +174,84 @@ export class PartyBuilder {
   }
 
   protected add(classSlug: string): void {
-    this.heroes.update((heroes) => addHero(heroes, classSlug, this.level()));
+    const heroes = addHero(this.heroes(), classSlug, this.level());
+    const added = heroes.at(-1)!;
+    this.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
     this.choosing.set(false);
-    this.open(this.heroes().at(-1)!.id);
+    this.open(added.id);
   }
 
   protected copy(hero: Hero): void {
-    this.heroes.update((heroes) => copyHero(heroes, hero));
-    this.open(this.heroes().at(-1)!.id);
+    const heroes = copyHero(this.heroes(), hero);
+    const added = heroes.at(-1)!;
+    this.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
+    this.open(added.id);
   }
 
   protected fill(hero: Hero): void {
-    this.heroes.update((heroes) => fillParty(heroes, hero));
+    const heroes = fillParty(this.heroes(), hero);
+    const added = heroes.length - this.heroes().length;
+    const copies = added === 1 ? '1 copy is' : `${added} copies are`;
+    this.change(`${copies} added. ${heroes.length} of ${MAX_PARTY}.`, { heroes });
     this.focusCard(hero.id);
   }
 
   protected remove(hero: Hero): void {
     const index = this.heroes().findIndex((h) => h.id === hero.id);
-    this.heroes.update((heroes) => heroes.filter((h) => h.id !== hero.id));
-    const next = this.heroes()[Math.min(index, this.heroes().length - 1)];
+    const heroes = this.heroes().filter((h) => h.id !== hero.id);
+    this.change(`${called(hero)} is removed.`, { heroes });
+    const next = heroes[Math.min(index, heroes.length - 1)];
     if (next) this.focusCard(next.id);
     else this.focus('.add-hero');
   }
 
-  protected change(hero: Hero, change: Partial<Hero>): void {
-    this.heroes.update((heroes) =>
-      heroes.map((h) => (h.id === hero.id ? withChange(h, change) : h)),
-    );
+  protected changeHero(hero: Hero, change: Partial<Hero>): void {
+    const current = this.heroes().find((h) => h.id === hero.id)!;
+    const next = withChange(current, change);
+    this.replace(next, `${called(next)} is changed.`, typingKey(current, change));
   }
 
   protected changeClass(hero: Hero, classSlug: string): void {
     const current = this.heroes().find((h) => h.id === hero.id)!;
-    this.change(hero, withClass(this.heroes(), current, classSlug));
+    const next = withChange(current, withClass(this.heroes(), current, classSlug));
+    const forgot = current.spells ? ` ${SPELLS_FORGOTTEN}` : '';
+    const now = classOf(next.classSlug).name.toLowerCase();
+    this.replace(next, `${called(next)} is now a ${now}.${forgot}`);
+  }
+
+  protected changeFight(fight: FightSettings): void {
+    this.change('The fight is changed.', { fight });
+  }
+
+  protected startAfresh(): void {
+    this.change('The party is cleared.', { heroes: [], level: DEFAULT_LEVEL });
+    this.openId.set(null);
+    this.focus('.add-hero');
+  }
+
+  protected undo(): void {
+    this.editing.undo();
+    this.say('Undone.');
+    this.focus('#party-title');
+  }
+
+  private replace(next: Hero, text: string, key?: string): void {
+    const heroes = this.heroes().map((h) => (h.id === next.id ? next : h));
+    this.change(text, { heroes }, { heroId: next.id, key });
+  }
+
+  /** The one way the page changes the party. */
+  private change(text: string, next: Partial<PartyDraft>, at?: ChangeAt): void {
+    if (this.editing.change(text, next, at)) this.say(text);
+  }
+
+  // The same sentence twice is read twice only if the text of the region changes.
+  private say(text: string): void {
+    this.said.update((before) => (before === text ? `${text}\u00a0` : text));
+  }
+
+  private addedText(added: Hero, heroes: readonly Hero[]): string {
+    return `${added.name} is added. ${heroes.length} of ${MAX_PARTY}.`;
   }
 
   // A card that closes because another one opened must not close that one.
@@ -258,8 +324,8 @@ export class PartyBuilder {
   }
 
   private setLevel(level: number): void {
-    this.level.set(level);
-    this.heroes.update((heroes) => heroes.map((hero) => ({ ...hero, level })));
+    const heroes = this.heroes().map((hero) => ({ ...hero, level }));
+    this.change(`The whole party is level ${level}.`, { level, heroes }, { key: 'party-level' });
   }
 
   private open(id: number): void {

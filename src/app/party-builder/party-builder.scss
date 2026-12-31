@@ -71,3 +71,20 @@
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   }
 }
+
+.party__undo,
+.party__kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+.party__undo span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.party__kept .btn {
+  color: var(--link);
+}

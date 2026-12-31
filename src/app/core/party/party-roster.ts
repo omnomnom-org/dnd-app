@@ -55,3 +55,13 @@ export function withClass(heroes: readonly Hero[], hero: Hero, classSlug: string
   const weapon = after.weapons?.find((w) => w === hero.weapon);
   return { ...hero, classSlug: after.slug, role: after.roles[0], name, spells: undefined, weapon };
 }
+
+/** One place up (-1) or down (1); the party as it was where there is no further place. */
+export function moveHero(heroes: readonly Hero[], hero: Hero, by: -1 | 1): Hero[] {
+  const from = heroes.findIndex((h) => h.id === hero.id);
+  const to = from + by;
+  const moved = [...heroes];
+  if (from < 0 || to < 0 || to >= heroes.length) return moved;
+  [moved[from], moved[to]] = [moved[to], moved[from]];
+  return moved;
+}

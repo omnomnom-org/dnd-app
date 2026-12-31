@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { spellList } from '../../dev/party.fixture';
 import { classOf, DEFAULT_FIGHT, FightSettings, Hero } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
@@ -18,10 +18,6 @@ describe('the request the Party Builder sends', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => {
-    localStorage.clear();
   });
 
   const hero = (id: number, classSlug: string, more: Partial<Hero> = {}): Hero => ({

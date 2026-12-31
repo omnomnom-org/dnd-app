@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addHero, copyHero, fillParty, nextName, withClass } from './party-roster';
+import { addHero, copyHero, fillParty, moveHero, nextName, withClass } from './party-roster';
 import {
   CLASSES,
   clampWhole,
@@ -124,5 +124,21 @@ describe('words of the fight', () => {
       kind: 'monsters',
       picks: [],
     });
+  });
+});
+
+describe('moving a character', () => {
+  const party = addHero(addHero(addHero([], 'rogue', 5), 'bard', 5), 'monk', 5);
+  const names = (heroes: readonly { name: string }[]) => heroes.map((h) => h.name);
+
+  it('swaps it with its neighbour', () => {
+    expect(names(moveHero(party, party[1], -1))).toEqual(['Bard 1', 'Rogue 1', 'Monk 1']);
+    expect(names(moveHero(party, party[1], 1))).toEqual(['Rogue 1', 'Monk 1', 'Bard 1']);
+  });
+
+  it('leaves the order where there is no further place or no such character', () => {
+    expect(moveHero(party, party[0], -1)).toEqual(party);
+    expect(moveHero(party, party[2], 1)).toEqual(party);
+    expect(moveHero(party, { ...party[0], id: 99 }, 1)).toEqual(party);
   });
 });
