@@ -241,7 +241,7 @@ export async function monsters({ request, env }: Context): Promise<Response> {
 }
 
 // Both parameters, once each, and nothing else.
-function spellQuery(search: string): URLSearchParams | null {
+function classLevelQuery(search: string): URLSearchParams | null {
   const sent = new URLSearchParams(search);
   const [classSlug, level] = [sent.get('class'), sent.get('level')];
   if ([...sent.keys()].length !== 2 || classSlug === null || level === null) return null;
@@ -249,17 +249,25 @@ function spellQuery(search: string): URLSearchParams | null {
   return new URLSearchParams({ class: classSlug, level });
 }
 
-/** GET /api/party/spells */
-export async function spells({ request, env }: Context): Promise<Response> {
-  const refused = otherSite(request);
-  if (refused) return refused;
-  const query = spellQuery(new URL(request.url).search);
-  if (!query) return problem(400, 'unknown-query', 'Unsupported query parameter.');
-  const visitor = await visitorKey(request);
-  if (!visitor) return noAddress();
+/** A list that the simulator keeps for one class and level. */
+const classLevelList =
+  (list: 'spells' | 'feats') =>
+  async ({ request, env }: Context): Promise<Response> => {
+    const refused = otherSite(request);
+    if (refused) return refused;
+    const query = classLevelQuery(new URL(request.url).search);
+    if (!query) return problem(400, 'unknown-query', 'Unsupported query parameter.');
+    const visitor = await visitorKey(request);
+    if (!visitor) return noAddress();
 
-  const headers = { 'X-Visitor-Key': visitor };
-  const response = await forward(env, `/content/spells?${query}`, { headers }, 'party/spells');
-  if (response.status === 200) response.headers.set('Cache-Control', 'public, max-age=3600');
-  return response;
-}
+    const headers = { 'X-Visitor-Key': visitor };
+    const path = `/content/${list}?${query}`;
+    const response = await forward(env, path, { headers }, `party/${list}`);
+    if (response.status === 200) response.headers.set('Cache-Control', 'public, max-age=3600');
+    return response;
+  };
+
+/** GET /api/party/spells */
+export const spells = classLevelList('spells');
+/** GET /api/party/feats */
+export const feats = classLevelList('feats');

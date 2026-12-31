@@ -2,6 +2,10 @@
 // A Function runs in a Worker: the streams and requests here are not a browser’s.
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  onRequest as onOtherFeats,
+  onRequestGet as onFeats,
+} from '../../functions/api/party/feats';
 import { onRequest as onOtherList, onRequestGet } from '../../functions/api/party/monsters';
 import { onRequest as onOtherFight, onRequestPost } from '../../functions/api/party/simulate';
 import {
@@ -80,6 +84,11 @@ function list(query: string, options: Options = {}) {
 function spellList(query: string, options: Options = {}) {
   const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
   return run(onSpells, `${BASE}/spells${query}`, { headers }, options);
+}
+
+function featList(query: string, options: Options = {}) {
+  const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
+  return run(onFeats, `${BASE}/feats${query}`, { headers }, options);
 }
 
 /** What went on to the simulator. */
@@ -470,6 +479,46 @@ describe('GET /api/party/spells', () => {
 
   it('answers other methods with 405', () => {
     const res = onOtherSpells();
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('GET');
+  });
+});
+
+describe('GET /api/party/feats', () => {
+  it('sends class and level on, with the visitor key alone', async () => {
+    const headers = { Cookie: 'a=b' };
+    const { res, fetchStub } = await featList('?level=20&class=fighter', { headers });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(sent(fetchStub)).toEqual({
+      url: 'https://dnd-app-sim/api/v1/content/feats?class=fighter&level=20',
+      method: 'GET',
+      headers: { 'X-Visitor-Key': await sha256(ADDRESS) },
+      body: undefined,
+    });
+  });
+
+  it('asks nothing unless class and level both stand, once each and well formed', async () => {
+    for (const query of [
+      'class=wizard',
+      'level=5',
+      'class=wizard&level=5&q=a',
+      'class=Wizard&level=5',
+      'class=wizard&level=21',
+    ]) {
+      await refusal(featList(`?${query}`), 400, 'unknown-query');
+    }
+  });
+
+  it('refuses another site before anything is asked', async () => {
+    const headers = { 'Sec-Fetch-Site': 'cross-site' };
+    await refusal(featList('?class=wizard&level=5', { headers }), 403, 'other-site');
+  });
+
+  it('answers other methods with 405', () => {
+    const res = onOtherFeats();
 
     expect(res.status).toBe(405);
     expect(res.headers.get('Allow')).toBe('GET');

@@ -650,6 +650,151 @@ export function spellList(classSlug: string, level: number) {
   };
 }
 
+// ---- Feats and backgrounds ----------------------------------------------
+// Real answers of /content/feats, the same rows for every class and level: what
+// a class gives and what fits it is worked out here as the answers show it.
+
+/** slug, name, category (o, g, f, e), grade, text, raise (points and abilities). */
+type FeatRow = [string, string, string, string, string, [number, string]?];
+
+const ANY = 'str dex con int wis cha';
+
+const boon = (slug: string, name: string, of = ANY): FeatRow => [
+  `boon-of-${slug}`,
+  `Boon of ${name}`,
+  'e',
+  'p',
+  `Boon of ${name}: only the +1 to a score is played, not its power.`,
+  [1, of],
+];
+
+const FEATS: FeatRow[] = [
+  [
+    'alert',
+    'Alert',
+    'o',
+    'f',
+    'Alert: the Proficiency Bonus counts for Initiative, and the hero trades places with the ally who has the better opening, if there is one, unless you choose otherwise.',
+  ],
+  [
+    'magic-initiate',
+    'Magic Initiate',
+    'o',
+    'n',
+    'Magic Initiate: its cantrips and its spell are not cast yet.',
+  ],
+  [
+    'savage-attacker',
+    'Savage Attacker',
+    'o',
+    'f',
+    "Savage Attacker: the first hit with a weapon in a turn rolls its dice twice and keeps the better roll; Unarmed Strikes, which are nearly all a monk attacks with, and a Beast's attacks do not count.",
+  ],
+  ['skilled', 'Skilled', 'o', 'e', 'Skilled: skills are not used in a fight.'],
+  [
+    'ability-score-improvement',
+    'Ability Score Improvement',
+    'g',
+    'f',
+    'Ability Score Improvement: two points for ability scores.',
+    [2, ANY],
+  ],
+  [
+    'grappler',
+    'Grappler',
+    'g',
+    'p',
+    'Grappler: only the +1 to Strength or Dexterity is played, not the grabbing.',
+    [1, 'str dex'],
+  ],
+  [
+    'archery',
+    'Archery',
+    'f',
+    'f',
+    "Archery: +2 to hit while the hero's main weapon is a Ranged weapon.",
+  ],
+  ['defense', 'Defense', 'f', 'f', 'Defense: +1 to Armor Class while the hero wears armor.'],
+  [
+    'great-weapon-fighting',
+    'Great Weapon Fighting',
+    'f',
+    'f',
+    "Great Weapon Fighting: a 1 or 2 on a damage die counts as 3 while the hero's main weapon is a Melee weapon held in two hands.",
+  ],
+  [
+    'two-weapon-fighting',
+    'Two-Weapon Fighting',
+    'f',
+    'n',
+    'Two-Weapon Fighting: fighting with two weapons is not played yet.',
+  ],
+  boon('combat-prowess', 'Combat Prowess'),
+  boon('dimensional-travel', 'Dimensional Travel'),
+  boon('fate', 'Fate'),
+  boon('irresistible-offense', 'Irresistible Offense', 'str dex'),
+  boon('spell-recall', 'Spell Recall', 'int wis cha'),
+  boon('the-night-spirit', 'the Night Spirit'),
+  boon('truesight', 'Truesight'),
+];
+
+const BACKGROUNDS = [
+  { slug: 'acolyte', name: 'Acolyte', abilities: ['int', 'wis', 'cha'], feat: 'magic-initiate' },
+  { slug: 'criminal', name: 'Criminal', abilities: ['dex', 'con', 'int'], feat: 'alert' },
+  { slug: 'sage', name: 'Sage', abilities: ['con', 'int', 'wis'], feat: 'magic-initiate' },
+  { slug: 'soldier', name: 'Soldier', abilities: ['str', 'dex', 'con'], feat: 'savage-attacker' },
+];
+
+const CATEGORIES: Record<string, string> = {
+  o: 'origin',
+  g: 'general',
+  f: 'fighting_style',
+  e: 'epic_boon',
+};
+const SLOTS: Record<string, number[]> = {
+  fighter: [4, 6, 8, 12, 14, 16, 19],
+  rogue: [4, 8, 10, 12, 16, 19],
+};
+const SPELLCASTING = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'wizard'];
+
+/** What a feat still needs at this class and level; empty when nothing. */
+function lacking(slug: string, category: string, classSlug: string, level: number): string {
+  if (category === 'general') return level < 4 ? 'level 4' : '';
+  if (category === 'fighting_style') {
+    const styled =
+      classSlug === 'fighter' || (['paladin', 'ranger'].includes(classSlug) && level > 1);
+    return styled ? '' : 'the Fighting Style feature';
+  }
+  if (category !== 'epic_boon') return '';
+  if (level < 19) return 'level 19';
+  return slug === 'boon-of-spell-recall' && !SPELLCASTING.includes(classSlug)
+    ? 'the Spellcasting feature'
+    : '';
+}
+
+export function featList(classSlug: string, level: number) {
+  return {
+    class: classSlug,
+    level,
+    slots: (SLOTS[classSlug] ?? [4, 8, 12, 16, 19]).filter((slot) => slot <= level),
+    feats: FEATS.map(([slug, name, category, grade, text, raise]) => {
+      const lacks = lacking(slug, CATEGORIES[category], classSlug, level);
+      return {
+        slug,
+        name,
+        category: CATEGORIES[category],
+        fits: !lacks,
+        ...(lacks && { needs: lacks }),
+        ...(raise && { raise: { points: raise[0], of: raise[1].split(' ') } }),
+        choices: slug === 'alert' ? ['swap'] : slug === 'magic-initiate' ? ['list'] : [],
+        grade: GRADES[grade],
+        text,
+      };
+    }),
+    backgrounds: BACKGROUNDS,
+  };
+}
+
 // The fidelity entries for the spells of a member who picked some.
 function spellEntries(classSlug: string, level: number, picks: SpellPicks) {
   const known = spellList(classSlug, level)?.spells ?? [];

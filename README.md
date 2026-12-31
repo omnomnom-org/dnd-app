@@ -112,7 +112,7 @@ the secret never reaches the browser.
 
 ### The Party Builder's way to the simulator
 
-Three Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
+Four Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
 `PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in
 `wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
 
@@ -122,6 +122,9 @@ Three Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests
   site only. Adding the first character asks it for one monster, which wakes the simulator.
 - `GET /api/party/spells` reads the spell list of one class and level (`class` and `level`,
   nothing else), from this site only. The page asks it when somebody picks a character's spells.
+- `GET /api/party/feats` reads the feats and backgrounds for one class and level, with the same
+  rules. The page asks it when somebody picks a character's background and feats. It needs a
+  simulator that answers `/content/feats`: put that live before this page.
 
 Of the visitor only `X-Visitor-Key` goes on, a SHA-256 of the address (for IPv6, of its first
 four groups): no cookie, address or user agent. The Functions log a label and a status,
