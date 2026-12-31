@@ -50,6 +50,7 @@ import { HeroEditor } from './hero-editor';
 import {
   EditAt,
   HERO_PARTS,
+  NAME_CHANGED,
   PartId,
   PartReason,
   droppedWeapon,
@@ -379,7 +380,13 @@ export class PartyBuilder {
     const next = withChange(current, change);
     const part = this.parts.find((p) => p.id === this.editAt()!.part)!;
     const text = part.said(current, next, this.spells);
-    this.replace(next, text, part.typing?.(current, next));
+    // A name is said when its field is left, not for every letter.
+    this.replace(next, text, part.typing?.(current, next), change.name === undefined);
+  }
+
+  /** A field of the editor is left with another value than it had. */
+  protected leftField({ target }: Event): void {
+    if ((target as Element).id === 'hero-name') this.say(NAME_CHANGED);
   }
 
   protected changeClass(classSlug: string): void {
@@ -406,14 +413,14 @@ export class PartyBuilder {
     this.focus(this.editAt() ? '#ed-title' : '#party-title');
   }
 
-  private replace(next: Hero, text: string, key?: string): void {
+  private replace(next: Hero, text: string, key?: string, aloud = true): void {
     const heroes = this.heroes().map((h) => (h.id === next.id ? next : h));
-    this.change(text, { heroes }, { heroId: next.id, part: this.editAt()?.part, key });
+    this.change(text, { heroes }, { heroId: next.id, part: this.editAt()?.part, key }, aloud);
   }
 
   /** The one way the page changes the party. */
-  private change(text: string, next: Partial<PartyDraft>, at?: ChangeAt): void {
-    if (this.editing.change(text, next, at)) this.say(text);
+  private change(text: string, next: Partial<PartyDraft>, at?: ChangeAt, aloud = true): void {
+    if (this.editing.change(text, next, at) && aloud) this.say(text);
   }
 
   // The same sentence twice is read twice only if the text of the region changes.

@@ -69,6 +69,8 @@ const roleName = (hero: Hero) => ROLE_NAMES[hero.role].toLowerCase();
 /** Where the editor says what it cannot put at one of its fields. */
 export const OTHER_FAULTS = 'hero-faults';
 
+export const NAME_CHANGED = 'The name is changed.';
+
 const basics: HeroPart = {
   id: 'basics',
   title: 'Name, class, level and role',
@@ -88,7 +90,7 @@ const basics: HeroPart = {
       ? []
       : [{ text: 'Every character needs a name.', blocks: true, field: 'hero-name' }],
   said(before, after) {
-    if (after.name !== before.name) return 'The name is changed.';
+    if (after.name !== before.name) return NAME_CHANGED;
     if (after.level !== before.level) return `${called(after)} is level ${after.level}.`;
     return `${called(after)}: ${roleName(after)}.`;
   },

@@ -105,6 +105,24 @@ describe('PartyBuilder', () => {
     ]);
   });
 
+  it('says that a name is changed once, when its field is left', () => {
+    addRogue();
+    openCard(0);
+    select('.row[data-part="basics"]')!.click();
+    fixture.detectChanges();
+    const field = select('#hero-name') as HTMLInputElement;
+    const said = () => select('.editor__said')!.textContent!.trim();
+    for (const value of ['W', 'Wr', 'Wren']) {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(said()).toBe('');
+    }
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(said()).toBe('The name is changed.');
+  });
+
   it('takes "Add a character" with nobody to the first class', async () => {
     // Only what is in the document can have the focus.
     document.body.append(page);
