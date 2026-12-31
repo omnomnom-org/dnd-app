@@ -22,6 +22,8 @@ import {
 import { fightProblem, findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party/party-roster';
 import { abilityAt, scoreProblem, withChange } from '../core/party/party-scores';
+import { ItemLists } from '../core/party/item-lists';
+import { ownItemField, withUsedItems } from '../core/party/party-items';
 import { sentHeroes } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -107,6 +109,7 @@ interface Fought {
 export class PartyBuilder {
   private readonly service = inject(PartyService);
   private readonly spells = inject(SpellLists);
+  private readonly itemLists = inject(ItemLists);
   private readonly know = injectKnow();
   private readonly injector = inject(Injector);
   protected readonly editing = inject(PartyEditing);
@@ -474,7 +477,9 @@ export class PartyBuilder {
     const spell = slug && (this.spells.spell(slug)?.name ?? slug);
     const named = spell ?? abilityAt(error.field);
     const name = sent.name.trim();
-    const path = memberPath(error.field);
+    // The simulator counts the items it was sent; the page shows all the character has.
+    const field = ownItemField(error.field, sent, hero);
+    const path = memberPath(field);
     const part = partAt(this.parts, hero, path);
     return {
       field: error.field,
@@ -484,7 +489,7 @@ export class PartyBuilder {
         part: part.id,
         control: part.control?.(hero, path),
         said: fieldErrorText(error, name, named),
-        reported: { field: error.field, message: fieldErrorText(error, name, spell) },
+        reported: { field, message: fieldErrorText(error, name, spell) },
       },
     };
   }
@@ -519,7 +524,8 @@ export class PartyBuilder {
     this.keepPercentage();
     const asked = { heroes, fight: this.fight() };
     this.resultOf.set(asked);
-    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight }, asked);
+    const sent = withUsedItems(sentHeroes(heroes, this.spells.listOf), this.itemLists.listOf);
+    this.start({ heroes: sent, fight }, asked);
   }
 
   /** The same fight again, as it was asked. */

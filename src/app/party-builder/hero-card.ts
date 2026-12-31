@@ -10,6 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 import { FeatLists } from '../core/party/feat-lists';
+import { ItemLists } from '../core/party/item-lists';
 import { sameReason } from '../core/party/party-errors';
 import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
@@ -51,6 +52,7 @@ function withReasons(issues: Issue[], reasons: readonly PartReason[]): Issue[] {
 export class HeroCard {
   private readonly lists = inject(SpellLists);
   private readonly featLists = inject(FeatLists);
+  private readonly itemLists = inject(ItemLists);
   private readonly know = injectKnow();
   private readonly parts = inject(HERO_PARTS);
 
@@ -119,6 +121,8 @@ export class HeroCard {
   private readonly picked = computed(() => castsSpells(this.classSlug()) && !!this.hero().spells);
   // A background or feats are named by their list, open or not.
   private readonly named = computed(() => !!this.hero().background || !!this.hero().feats);
+  // Magic items too: their list says which of them a fight can use.
+  private readonly equipped = computed(() => !!this.hero().items);
 
   constructor() {
     effect((onCleanup) => {
@@ -135,6 +139,9 @@ export class HeroCard {
     });
     effect(() => {
       if (this.named()) this.featLists.want(this.classSlug(), this.settled() ?? this.level());
+    });
+    effect(() => {
+      if (this.equipped()) this.itemLists.want(this.classSlug(), this.settled() ?? this.level());
     });
   }
 }

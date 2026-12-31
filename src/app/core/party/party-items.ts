@@ -1,6 +1,7 @@
 // A character's magic items: the simulator's list for one class and level, and
 // what the page makes of it. Names, texts and grades are always the list's.
 
+import { Hero, ItemPick } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
 /** One of the forms an item comes in, such as a +2. */
@@ -39,6 +40,9 @@ export interface ItemList {
   attunement: number;
   items: Item[];
 }
+
+/** As many items as the simulator takes for one character. */
+export const MAX_ITEMS = 20;
 
 /** As many as anybody can attune to where the list does not say. */
 const ATTUNED = 3;
@@ -113,4 +117,45 @@ export function itemName({ item, kind }: Found): string {
   // The list's name of an item with a bonus counts them all: "Weapon, +1, +2, or +3".
   const [name] = item.name.split(', +1');
   return kind.label.startsWith('+') ? `${name} ${kind.label}` : `${name} (${kind.label})`;
+}
+
+/**
+ * Why this class and level cannot use a pick, in words; empty when they can. A
+ * pick the list does not know is left to the simulator.
+ */
+export function unusedBecause(list: ItemList, pick: ItemPick): string {
+  const found = findItem(list, pick.item);
+  if (!found) return '';
+  const { item } = found;
+  // Some reasons begin with the name, which the sentence has already.
+  if (!item.fits) return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
+  const noHand = pick.choices?.on === 'second' && !item.hands.includes('second');
+  return noHand ? 'this character has no second weapon for it' : '';
+}
+
+/** The picks that a fight gets: those the list of this class and level can use. */
+export const usedItems = (list: ItemList, picks: readonly ItemPick[]): ItemPick[] =>
+  picks.filter((pick) => !unusedBecause(list, pick));
+
+/** The party as it is sent: without the items that a loaded list says cannot be used. */
+export function withUsedItems(
+  heroes: readonly Hero[],
+  listOf: (hero: Hero) => ItemList | null,
+): Hero[] {
+  return heroes.map((hero) => {
+    const list = hero.items && listOf(hero);
+    return list ? { ...hero, items: usedItems(list, hero.items!) } : hero;
+  });
+}
+
+/**
+ * The path of a refusal with the place of the pick in the character's own list:
+ * the simulator counts those that were sent.
+ */
+export function ownItemField(field: string, sent: Hero, hero: Hero): string {
+  return field.replace(/\bitems\[(\d+)\]/, (all, index: string) => {
+    const pick = sent.items?.[Number(index)];
+    const own = pick ? (hero.items?.indexOf(pick) ?? -1) : -1;
+    return own < 0 ? all : `items[${own}]`;
+  });
 }

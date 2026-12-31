@@ -137,6 +137,13 @@ export function classOf(slug: string): PartyClass {
   return CLASSES.find((c) => c.slug === slug) ?? CLASSES[0];
 }
 
+/** A magic item of a character: the item, or the kind of it, as the simulator names it. */
+export interface ItemPick {
+  item: string;
+  /** `on`: the hand of a magic weapon, left out for the main one. `base`: what armor it is. */
+  choices?: { on?: 'second'; base?: string };
+}
+
 export interface Hero {
   /** Page-local; the simulator numbers heroes by their place in the party. */
   id: number;
@@ -154,6 +161,8 @@ export interface Hero {
   background?: BackgroundPick;
   /** The feats somebody picked, and what is chosen about them. */
   feats?: FeatPick[];
+  /** The magic items somebody picked, in the order they were picked. */
+  items?: ItemPick[];
 }
 
 export interface BackgroundPick {
@@ -353,6 +362,7 @@ export interface Member {
   spells?: SpellPicks[];
   background?: BackgroundPick;
   feats?: FeatPick[];
+  items?: ItemPick[];
 }
 
 /** A difficulty with its percentage, or a Challenge Rating, which takes none. */

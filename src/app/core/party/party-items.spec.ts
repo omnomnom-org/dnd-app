@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { itemList } from '../../../dev/party.fixture';
-import { findItem, itemName, readItemList } from './party-items';
+import { Hero } from './party.model';
+import {
+  findItem,
+  itemName,
+  ownItemField,
+  readItemList,
+  unusedBecause,
+  withUsedItems,
+} from './party-items';
 
 const list = readItemList(itemList('fighter', 5))!;
 const named = (slug: string) => itemName(findItem(list, slug)!);
@@ -29,5 +37,53 @@ describe('the list of magic items', () => {
     expect(readItemList(null)).toBeNull();
     expect(readItemList({ items: {} })).toBeNull();
     expect(readItemList({ items: [{ name: 'Nameless' }, 3] })!.items).toEqual([]);
+  });
+});
+
+describe('the magic items a fight gets', () => {
+  const fighter: Hero = { id: 1, name: 'F', classSlug: 'fighter', role: 'tank', level: 5 };
+  const monk = readItemList(itemList('monk', 5))!;
+
+  it('says why a class cannot use one, without naming it twice', () => {
+    expect(unusedBecause(list, { item: 'holy-avenger' })).toBe(
+      'only a Paladin can attune to a Holy Avenger',
+    );
+    expect(unusedBecause(monk, { item: 'weapon-2' })).toBe(
+      'a monk fights with Unarmed Strikes here; a magic weapon does nothing for them',
+    );
+    expect(unusedBecause(list, { item: 'weapon-2', choices: { on: 'second' } })).toBe('');
+    expect(unusedBecause(list, { item: 'cloak-of-protection' })).toBe('');
+    const thrower = { slug: 'dwarven-thrower', name: 'Dwarven Thrower', fits: false };
+    const named = readItemList({
+      items: [{ ...thrower, needs: 'Dwarven Thrower: a species cannot be named yet' }],
+    })!;
+    expect(unusedBecause(named, { item: 'dwarven-thrower' })).toBe('a species cannot be named yet');
+    // What the list does not know is the simulator's to judge.
+    expect(unusedBecause(list, { item: 'nothing' })).toBe('');
+    const oneHand = readItemList(itemList('wizard', 1))!;
+    expect(unusedBecause(oneHand, { item: 'weapon-1', choices: { on: 'second' } })).toBe(
+      'this character has no second weapon for it',
+    );
+  });
+
+  it('leaves out of the party what its list says cannot be used', () => {
+    const items = [{ item: 'holy-avenger' }, { item: 'cloak-of-protection' }];
+    const hero = { ...fighter, items };
+
+    expect(withUsedItems([hero], () => list)[0].items).toEqual([items[1]]);
+    expect(withUsedItems([hero], () => null)).toEqual([hero]);
+    expect(withUsedItems([fighter], () => list)).toEqual([fighter]);
+    expect(withUsedItems([{ ...fighter, items: [items[0]] }], () => list)[0].items).toEqual([]);
+  });
+
+  it('counts a refusal by the items of the character, not by those that were sent', () => {
+    const items = [{ item: 'holy-avenger' }, { item: 'shield-1' }];
+    const hero = { ...fighter, items };
+    const [sent] = withUsedItems([hero], () => list);
+
+    expect(ownItemField('party[2].items[0].item', sent, hero)).toBe('party[2].items[1].item');
+    expect(ownItemField('party[2].items', sent, hero)).toBe('party[2].items');
+    expect(ownItemField('party[2].level', sent, hero)).toBe('party[2].level');
+    expect(ownItemField('party[2].items[7]', sent, hero)).toBe('party[2].items[7]');
   });
 });

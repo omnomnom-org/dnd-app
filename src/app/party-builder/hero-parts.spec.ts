@@ -28,12 +28,19 @@ const noFeats: Know['feats'] = {
   feat: () => undefined,
   background: () => undefined,
 };
+const noItems: Know['items'] = { listOf: () => null, item: () => undefined };
 const loaded: Know = {
+  items: noItems,
   listOf: () => list,
   spell: (slug) => list.spells.find((s) => s.slug === slug),
   feats: noFeats,
 };
-const unloaded: Know = { listOf: () => null, spell: () => undefined, feats: noFeats };
+const unloaded: Know = {
+  listOf: () => null,
+  spell: () => undefined,
+  feats: noFeats,
+  items: noItems,
+};
 const part = (id: PartId) => PARTS.find((p) => p.id === id)!;
 const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
 

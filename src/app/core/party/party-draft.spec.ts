@@ -281,6 +281,45 @@ describe('the background and the feats the browser keeps', () => {
   });
 });
 
+describe('the magic items the browser keeps', () => {
+  const items: Hero['items'] = [
+    { item: 'weapon-2', choices: { on: 'second' } },
+    { item: 'elven-chain', choices: { base: 'Chain Mail' } },
+    { item: 'cloak-of-protection' },
+  ];
+
+  it('gives them back as they were written, in their order', () => {
+    const hero = { ...HERO, items };
+    const raw = writeDraft({ heroes: [hero], fight: DEFAULT_FIGHT, level: 3 });
+    expect(read(raw).draft.heroes[0]).toEqual({ ...hero, id: 1 });
+  });
+
+  it('opens a party without them as before', () => {
+    expect(onlyHero(HERO)).not.toHaveProperty('items');
+    expect(onlyHero({ ...HERO, items: [] })).not.toHaveProperty('items');
+  });
+
+  it('drops what is broken and keeps the rest', () => {
+    const hero = onlyHero({
+      ...HERO,
+      items: [
+        null,
+        { choices: { on: 'second' } },
+        { item: 'weapon-1', choices: { on: 'main', base: 3 }, attuned: true },
+        { item: 'x'.repeat(200) },
+      ],
+    });
+
+    expect(hero.items).toEqual([{ item: 'weapon-1' }, { item: 'x'.repeat(80) }]);
+  });
+
+  // The simulator takes 20; what is over is said on the card, so it is not dropped here.
+  it('keeps no more of them than the page can name', () => {
+    const many = Array.from({ length: 45 }, () => ({ item: 'bag-of-holding' }));
+    expect(onlyHero({ ...HERO, items: many }).items).toHaveLength(40);
+  });
+});
+
 describe('whether two characters fight the same', () => {
   it('does not look at the name or the id', () => {
     expect(sameHero(HERO, { ...HERO, id: 1, name: 'Odile' })).toBe(true);
@@ -299,6 +338,7 @@ describe('whether two characters fight the same', () => {
     scores: { scores: { way: 'array', sheet: [] } },
     background: { background: { slug: 'sage' } },
     feats: { feats: [{ feat: 'skilled', from: 'other' }] },
+    items: { items: [{ item: 'weapon-2' }] },
   };
 
   it.each(Object.values(CHANGES).filter((change) => change !== null))(

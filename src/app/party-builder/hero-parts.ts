@@ -3,6 +3,7 @@
 
 import { InjectionToken, inject } from '@angular/core';
 import { FeatLists } from '../core/party/feat-lists';
+import { ItemLists } from '../core/party/item-lists';
 import { choiceOf, ownFault, ownOf, scoreIssue, scoresLine } from '../core/party/party-scores';
 import { castsSpells, effectivePicks, overLimits, unfitting } from '../core/party/party-spells';
 import {
@@ -44,11 +45,17 @@ export interface EditAt {
 /** What has been loaded. A list that has not gives no issue and no count. */
 export type Know = Pick<SpellLists, 'listOf' | 'spell'> & {
   feats: Pick<FeatLists, 'listOf' | 'feat' | 'background'>;
+  items: Pick<ItemLists, 'listOf' | 'item'>;
 };
 
 export function injectKnow(): Know {
   const spells = inject(SpellLists);
-  return { listOf: spells.listOf, spell: spells.spell, feats: inject(FeatLists) };
+  return {
+    listOf: spells.listOf,
+    spell: spells.spell,
+    feats: inject(FeatLists),
+    items: inject(ItemLists),
+  };
 }
 
 export interface HeroPart {

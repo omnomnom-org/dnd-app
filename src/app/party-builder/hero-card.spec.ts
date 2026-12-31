@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { featList } from '../../dev/party.fixture';
+import { featList, itemList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
+import { ITEMS_URL } from '../core/party/item-lists';
 import { Hero } from '../core/party/party.model';
 import { HeroCard } from './hero-card';
 
@@ -54,6 +55,18 @@ describe('HeroCard', () => {
     request.flush(featList('fighter', 5));
     show('open', true);
     expect(value('feats')).toBe('Soldier, Savage Attacker');
+  });
+
+  it('asks for the magic items of a character who has some, and only then', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const asked = () => http.match((r) => r.url === ITEMS_URL);
+    expect(asked()).toHaveLength(0);
+    show('hero', { ...hero, items: [{ item: 'cloak-of-protection' }] });
+    TestBed.tick();
+    const [request] = asked();
+    expect(request.request.params.get('class')).toBe('fighter');
+    expect(request.request.params.get('level')).toBe('5');
+    request.flush(itemList('fighter', 5));
   });
 
   it('shows the name, class, level and role, and "No name" without one', () => {
