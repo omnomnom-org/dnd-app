@@ -63,6 +63,26 @@ export function injectKnow(): Know {
   };
 }
 
+/**
+ * The lists that name a character's own choices and say what of them a fight can use. A fight
+ * that is asked without them sends choices that are not on them.
+ */
+export function injectHeroLists() {
+  return [
+    // Somebody who picked spells has them checked against the list, open or not.
+    {
+      lists: inject(SpellLists),
+      needs: (hero: Hero) => castsSpells(hero.classSlug) && !!hero.spells,
+    },
+    // A background or feats are named by their list.
+    { lists: inject(FeatLists), needs: (hero: Hero) => !!hero.background || !!hero.feats },
+    // Magic items too: their list says which of them a fight can use.
+    { lists: inject(ItemLists), needs: (hero: Hero) => !!hero.items },
+    // A species is named by its list, which also says whether a choice is missing.
+    { lists: inject(SpeciesLists), needs: (hero: Hero) => !!hero.species },
+  ];
+}
+
 export interface HeroPart {
   id: PartId;
   title: string;

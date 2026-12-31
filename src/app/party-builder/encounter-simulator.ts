@@ -16,7 +16,14 @@ import { classOf, Hero } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { ALL_RUNS } from './fight-result';
 import { HeroEditor } from './hero-editor';
-import { HERO_PARTS, NAME_CHANGED, PartId, droppedWeapon, injectKnow } from './hero-parts';
+import {
+  HERO_PARTS,
+  NAME_CHANGED,
+  PartId,
+  droppedWeapon,
+  injectHeroLists,
+  injectKnow,
+} from './hero-parts';
 import { called, readyText } from './old-result';
 import { PartyBar } from './party-bar';
 import { PartyEditing } from './party-editing';
@@ -66,6 +73,7 @@ function progressText({ wait, waking, result }: PlayState): string {
 })
 export class EncounterSimulator {
   private readonly know = injectKnow();
+  private readonly heroLists = injectHeroLists();
   private readonly parts = inject(HERO_PARTS);
   private readonly router = inject(Router);
   protected readonly editing = inject(PartyEditing);
@@ -145,6 +153,20 @@ export class EncounterSimulator {
     effect(() => {
       if (this.plays.unseen() && this.desk.page() === 'results') this.plays.look();
     });
+    // The cards of the Party Builder ask for the lists of their characters. On the other two
+    // sub-pages there are no cards, and a fight can be played from there.
+    effect(() => {
+      const page = this.desk.page();
+      if (page && page !== 'party') this.wantLists();
+    });
+  }
+
+  private wantLists(): void {
+    for (const hero of this.editing.heroes()) {
+      for (const { lists, needs } of this.heroLists) {
+        if (needs(hero)) lists.want(hero.classSlug, hero.level);
+      }
+    }
   }
 
   protected lead({ page, at }: Blocker): void {

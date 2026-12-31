@@ -59,6 +59,7 @@ export async function mountSimulator(page: SimPage = 'party') {
   await settle();
 
   return {
+    harness,
     nativeElement,
     shell: shell.componentInstance as EncounterSimulator,
     editing: shell.injector.get(PartyEditing),
@@ -70,7 +71,10 @@ export async function mountSimulator(page: SimPage = 'party') {
     settle,
     /** Presses one of the three places. */
     async go(to: SimPage) {
-      nativeElement.querySelector<HTMLAnchorElement>(`nav a[href="${simLink(to)}"]`)!.click();
+      // Not `nativeElement`: a test may have left the simulator and come back to a new one.
+      harness
+        .routeNativeElement!.querySelector<HTMLAnchorElement>(`nav a[href="${simLink(to)}"]`)!
+        .click();
       await settle();
     },
   };
