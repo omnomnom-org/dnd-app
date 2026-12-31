@@ -100,9 +100,9 @@ export class SimDesk {
     });
   }
 
-  /** The first of these that is on the page gets the focus. */
-  focus(selector: string | readonly string[]): void {
-    focusAfterRender(this.host, selector, this.injector);
+  /** The first of these that is on the page gets the focus; with `middle` it comes to the middle. */
+  focus(selector: string | readonly string[], middle = false): void {
+    focusAfterRender(this.host, selector, this.injector, middle);
   }
 
   /** Does `act` on a sub-page, going there first if another one is shown. */
