@@ -20,6 +20,7 @@ const member: MemberResult = {
   filled: [],
   notes: [],
   notPlayed: [],
+  summary: '',
   spells: null,
 };
 
@@ -150,17 +151,36 @@ describe('readAnswer', () => {
       spell('fire-bolt', 'full', 'Played by its rules.'),
       spell('light', 'not-played', 'The simulator does not play this spell yet.'),
       spell('shield', 'partial', 'Only from a level 1 slot.'),
+      spell('aid', 'no-effect', 'It changes nothing in a fight.'),
+      spell('wish', 'a-grade-of-tomorrow', 'Who knows.'),
     ];
-    const hero = readAnswer({ ...answer, members: [{ fidelity: { entries } }] })!.members[0];
+    const spells = [{ alwaysPrepared: ['aid'] }];
+    const members = [{ hero: { spells }, fidelity: { entries } }];
+    const hero = readAnswer({ ...answer, members })!.members[0];
     expect(hero.spells).toEqual({
       whole: '2 of these 3 are played.',
-      partly: [
-        { slug: 'light', note: 'not played yet' },
-        { slug: 'shield', note: 'Only from a level 1 slot.' },
+      inPart: [{ slug: 'shield', note: 'Only from a level 1 slot.', always: false }],
+      notPlayed: [
+        { slug: 'light', note: 'not played yet', always: false },
+        { slug: 'aid', note: 'It changes nothing in a fight.', always: true },
+        { slug: 'wish', note: 'Who knows.', always: false },
       ],
     });
     expect(hero.notPlayed).toEqual([]);
     expect(readAnswer(answer)!.members[0].spells).toBeNull();
+  });
+
+  it('takes the simulator’s sentence on a character, and then each gap as a sentence', () => {
+    const entries = [
+      { of: 'feature', name: 'Second Wind', grade: 'partial', text: 'Second Wind is used once.' },
+      { of: 'feature', name: 'Rage', grade: 'full', text: 'Rage is played.' },
+      { of: 'feature', name: 'Tactics', grade: 'not-played', text: '' },
+    ];
+    const fidelity = { tier: 'rough-only', text: 'Weaker than at the table.', entries };
+    const hero = readAnswer({ ...answer, members: [{ hero: { fidelity } }] })!.members[0];
+    expect(hero.summary).toBe('Weaker than at the table.');
+    expect(hero.notPlayed).toEqual(['Second Wind is used once.', 'Tactics']);
+    expect(readAnswer(answer)!.members[0].summary).toBe('');
   });
 
   it('writes a note as a sentence', () => {

@@ -155,11 +155,20 @@ export function unfitting(
       if (list.allowed[key] > 0 && row?.for.includes(key)) return [];
       const known = row ?? find(slug);
       const name = known?.name ?? slug;
+      const borrowed =
+        key === 'prepared' &&
+        list.classSlug === 'bard' &&
+        !!known &&
+        !known.lists.includes('bard') &&
+        list.allowed.magicalDiscoveries + list.allowed.fromOtherLists <= 0;
       let message = `${name} cannot be chosen at ${here}`;
-      if (key === 'magicalDiscoveries' && list.allowed[key] <= 0) {
-        message = `${name}: there are no Magical Discoveries at ${here}`;
-      } else if (known && known.level > list.highestSlot) {
+      if (known && known.level > list.highestSlot) {
         message = `${name} is a level ${known.level} spell; ${who} has slots up to level ${list.highestSlot}`;
+      } else if (key === 'magicalDiscoveries' && list.allowed[key] <= 0) {
+        message = `${name}: there are no Magical Discoveries at ${here}`;
+      } else if (borrowed) {
+        // The one level the page knows itself: no list of a lower level can say it.
+        message = `${name} is not a bard spell; a bard gets spells of other classes from level 6`;
       }
       return [{ key, slug, name, message }];
     }),
@@ -256,8 +265,11 @@ export interface SpellSection {
 }
 
 export interface SpellView {
-  /** Sections whose not-played spells are asked for. */
-  open: ReadonlySet<SectionId>;
+  /**
+   * Sections whose not-played spells are asked for, each with what was pinned
+   * then: the number on the button stays, and no row moves when it opens.
+   */
+  open: ReadonlyMap<SectionId, ReadonlySet<string>>;
   /** Ticked at some time while looking: kept in sight, so that no row jumps away. */
   pinned: ReadonlySet<string>;
   query: string;
@@ -311,9 +323,10 @@ export function sectionsOf(list: SpellList, picked: SpellPicks, view: SpellView)
         .join('. '),
     });
     const open = view.open.has(id);
+    const pinned = view.open.get(id) ?? view.pinned;
     // A search shows all it finds.
     const inSight = (spell: Spell) =>
-      !!query || played(spell.grade) || fixed(spell) || (!open && view.pinned.has(spell.slug));
+      !!query || played(spell.grade) || fixed(spell) || pinned.has(spell.slug);
     const rest = spells.filter((spell) => !inSight(spell));
     return {
       id,

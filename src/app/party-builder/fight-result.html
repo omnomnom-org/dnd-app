@@ -94,21 +94,36 @@
             @if (spells.whole) {
               <p class="hint">{{ spells.whole }}</p>
             }
-            @if (spells.partly.length) {
+            @for (group of spells.groups; track $index) {
               <details class="hint">
-                <summary>
-                  {{ spells.partly.length }}
-                  {{ spells.partly.length === 1 ? 'spell' : 'spells' }} not played, or only in part
-                </summary>
+                <summary>{{ group.title }}</summary>
+                @if (group.shared) {
+                  <p>{{ group.shared }}</p>
+                }
                 <ul>
-                  @for (spell of spells.partly; track spell.slug) {
-                    <li>{{ spell.name }}: {{ spell.note }}</li>
+                  @for (spell of group.rows; track spell.slug) {
+                    <li>{{ spell.text }}</li>
                   }
                 </ul>
               </details>
             }
           }
-          @if (row.member.notPlayed.length) {
+          @if (row.member.summary) {
+            <p class="hint">{{ row.member.summary }}</p>
+            @if (row.member.notPlayed.length; as gaps) {
+              <details class="hint">
+                <summary>
+                  {{ gaps }} class {{ gaps === 1 ? 'feature' : 'features' }} not played, or only in
+                  part
+                </summary>
+                <ul>
+                  @for (line of row.member.notPlayed; track $index) {
+                    <li>{{ line }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          } @else if (row.member.notPlayed.length) {
             <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
           }
           @for (limit of row.limits; track $index) {
@@ -122,12 +137,7 @@
       <h3>Before you trust this number</h3>
       <ul>
         <li>The book’s experience budget does not know about magic items.</li>
-        @if (roleNote()) {
-          <li>Background and magic items are not played yet.</li>
-          <li>{{ roleNote() }}</li>
-        } @else {
-          <li>Feats, species, background and magic items are not played yet.</li>
-        }
+        <li>{{ missing() }}</li>
       </ul>
     </div>
   }

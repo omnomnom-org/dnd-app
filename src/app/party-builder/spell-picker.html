@@ -1,7 +1,15 @@
-<p class="hint">A list you pick is the whole list; nothing is added to it.</p>
+<p class="hint">
+  A list you pick is the whole list;
+  {{
+    list().alwaysPrepared.length
+      ? 'only the spells that are always prepared come on top.'
+      : 'nothing is added to it.'
+  }}
+</p>
 @if (long()) {
   <app-search-box label="Find a spell by name" [(value)]="query" />
 }
+<p class="visually-hidden" role="status">{{ found() }}</p>
 
 @for (section of sections(); track section.id) {
   <fieldset [attr.data-section]="section.id">
@@ -24,6 +32,10 @@
       />
     }
 
+    @if (!section.groups.length && !section.behind) {
+      <p class="hint">The simulator names no spells here.</p>
+    }
+
     @if (section.behind) {
       <button
         type="button"
@@ -32,7 +44,7 @@
         (click)="toggle(section.id)"
       >
         {{ isOpen(section.id) ? 'Hide' : 'Show' }} the {{ section.behind }}
-        {{ section.behind === 1 ? 'spell' : 'spells' }} it does not play yet
+        {{ section.behind === 1 ? 'spell' : 'spells' }} the simulator does not play yet
       </button>
       @for (group of section.more; track group.level) {
         <ng-container

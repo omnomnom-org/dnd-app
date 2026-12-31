@@ -154,13 +154,136 @@ describe('FightResult', () => {
     expect(text()).not.toContain('sheet');
   });
 
-  it('warns about spells above level 3 from level 6 on, not at 5', () => {
-    const sentence = 'Spells above level 3 are not played yet';
-    show();
-    expect(text()).not.toContain(sentence);
-    show({}, byDifficulty(0), [{ ...heroes[0], level: 6 }, heroes[1]]);
+  const above =
+    'The standard list has no spell above level 3, so this character is weaker here than at your table. You can pick stronger spells yourself.';
+
+  it('says from level 7 on that the standard list stops at level 3, not before', () => {
+    for (const level of [5, 6]) {
+      show({}, byDifficulty(0), [{ ...heroes[0], level }, heroes[1]]);
+      expect(text(), `level ${level}`).not.toContain(above);
+    }
+    show({}, byDifficulty(0), [{ ...heroes[0], level: 7 }, heroes[1]]);
+    expect(row(0)).toContain(above);
+    expect(row(1)).not.toContain(above);
+  });
+
+  it('does not say it of a character whose spells are picked', () => {
+    const picked = { ...heroes[0], level: 7, spells: { cantrips: [], prepared: [] } };
+    show({}, byDifficulty(0), [picked, heroes[1]]);
+    expect(row(0)).not.toContain(above);
+  });
+
+  const spell = (name: string, grade: string, text: string) => ({
+    of: 'spell',
+    name,
+    grade,
+    text,
+  });
+  // The blocks say which spells are always there, as the simulator's answer does.
+  const played = (entries: object[], text?: string) => ({
+    spells: [{ alwaysPrepared: ['aid'] }],
+    fidelity: { text, entries },
+  });
+  const groups = (i: number) =>
+    [...page.querySelectorAll('.members > li')[i].querySelectorAll('details')].map((details) => ({
+      open: details.open,
+      title: details.querySelector('summary')!.textContent!.replace(/\s+/g, ' ').trim(),
+      shared: details.querySelector('p')?.textContent!.trim(),
+      rows: [...details.querySelectorAll('li')].map((li) => li.textContent!.trim()),
+    }));
+
+  it('keeps the spells played in part apart from those not played', () => {
+    const picked = { ...heroes[0], spells: { cantrips: [], prepared: ['shield', 'sleep'] } };
+    const entries = [
+      spell('spells', 'partial', '3 of these 4 are played.'),
+      spell('fireball', 'full', 'Played by its rules.'),
+      spell('shield', 'partial', 'Only the bonus to Armor Class.'),
+      spell('sleep', 'not-played', 'The simulator does not play this spell yet.'),
+      spell('aid', 'no-effect', 'It changes nothing in a fight.'),
+    ];
+    show({ result: result({}, { members: [member(played(entries)), member()] }) }, undefined, [
+      picked,
+      heroes[1],
+    ]);
+    expect(groups(0)).toEqual([
+      {
+        open: false,
+        title: '1 spell played only in part',
+        shared: undefined,
+        rows: ['shield: Only the bonus to Armor Class.'],
+      },
+      {
+        open: false,
+        title: '2 spells not played',
+        shared: undefined,
+        rows: ['sleep: not played yet', 'aid (always prepared): It changes nothing in a fight.'],
+      },
+    ]);
+    expect(groups(1)).toEqual([]);
+  });
+
+  it('says a note that is the same for all of a group once', () => {
+    const entries = ['hunters-mark', 'goodberry'].map((name) =>
+      spell(name, 'partial', 'the ranger’s slots are not played'),
+    );
+    show({ result: result({}, { members: [member(played(entries)), member()] }) });
+    expect(groups(0)).toEqual([
+      {
+        open: false,
+        title: '2 spells played only in part',
+        shared: 'The ranger’s slots are not played.',
+        rows: ['hunters-mark', 'goodberry'],
+      },
+    ]);
+  });
+
+  const summary = 'Weaker than at the table. Missing most: Second Wind.';
+  const gap = (name: string, text: string) => ({ of: 'feature', name, grade: 'partial', text });
+
+  it('shows the simulator’s sentence on a character and folds the features away', () => {
+    const entries = [
+      gap('Second Wind', 'Second Wind is used only once.'),
+      { of: 'feature', name: 'Rage', grade: 'full', text: 'Rage is played.' },
+      gap('Action Surge', 'Action Surge is not used.'),
+    ];
+    const members = [
+      member(played(entries, summary)),
+      member(played(entries.slice(0, 2), summary)),
+    ];
+    show({ result: result({}, { members }) }, undefined, [{ ...heroes[0], level: 9 }, heroes[1]]);
+    expect(row(0)).toContain(summary);
+    expect(text()).not.toContain('Not fully played');
+    expect(text()).not.toContain(above);
+    expect(groups(0)).toEqual([
+      {
+        open: false,
+        title: '2 class features not played, or only in part',
+        shared: undefined,
+        rows: ['Second Wind is used only once.', 'Action Surge is not used.'],
+      },
+    ]);
+    expect(groups(1)[0].title).toBe('1 class feature not played, or only in part');
+  });
+
+  it('gives no word of its own for the tier', () => {
+    const fidelity = { tier: 'rough-only', text: summary, entries: [] };
+    show({ result: result({}, { members: [member({ fidelity }), member()] }) });
+    expect(row(0)).toContain(summary);
+    expect(row(0)).not.toContain('rough');
+    expect(groups(0)).toEqual([]);
+  });
+
+  it('leaves the ranger’s sentence to the simulator once that says it', () => {
+    const sentence = 'The simulator does not play the ranger’s spell slots yet.';
+    const rangers = [{ ...heroes[0], classSlug: 'ranger' as const }, heroes[1]];
+    show({}, byDifficulty(0), rangers);
     expect(row(0)).toContain(sentence);
-    expect(row(1)).not.toContain(sentence);
+    show(
+      { result: result({}, { members: [member(played([], summary)), member()] }) },
+      byDifficulty(0),
+      rangers,
+    );
+    expect(row(0)).not.toContain(sentence);
   });
 
   it('draws the range from its low to its high end', () => {

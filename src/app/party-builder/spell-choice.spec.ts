@@ -8,6 +8,7 @@ import { SIMULATE_URL } from '../core/party/party.service';
 import { SPELLS_URL } from '../core/party/spell-lists';
 import { PartyBuilder } from './party-builder';
 import { LEVEL_DELAY_MS } from './spell-choice';
+import { FOUND_DELAY_MS } from './spell-picker';
 
 describe('picking spells on the Party Builder', () => {
   let fixture: ComponentFixture<PartyBuilder>;
@@ -152,12 +153,14 @@ describe('picking spells on the Party Builder', () => {
     );
     expect(box(unplayed[0].slug)).toBeNull();
     const show = card().querySelector<HTMLButtonElement>('[data-section="cantrips"] .behind')!;
-    expect(clean(show)).toBe(`Show the ${unplayed.length} spells it does not play yet`);
+    const name = `the ${unplayed.length} spells the simulator does not play yet`;
+    expect(clean(show)).toBe(`Show ${name}`);
     expect(show.getAttribute('aria-expanded')).toBe('false');
     show.click();
     fixture.detectChanges();
 
     expect(show.getAttribute('aria-expanded')).toBe('true');
+    expect(clean(show)).toBe(`Hide ${name}`);
     const added = box(unplayed[0].slug);
     expect(clean(added.closest('label')!)).toBe(`${unplayed[0].name}, not played yet`);
     tick(unplayed[0].slug);
@@ -405,9 +408,126 @@ describe('picking spells on the Party Builder', () => {
 
     const row = page.querySelector('app-fight-result .members > li')!;
     expect(clean(row)).toMatch(/\d+ of these \d+ are played\./);
-    const details = row.querySelector('details')!;
+    const details = [...row.querySelectorAll('details')].find((d) =>
+      clean(d.querySelector('summary')!).includes('not played'),
+    )!;
     expect(details.open).toBe(false);
     expect(clean(details)).toContain(`${unplayed.name}: not played yet`);
-    expect(clean(row)).not.toContain('Spells above level 3');
+    expect(clean(row)).not.toContain('The standard list has no spell');
+  });
+
+  const status = () => clean(card().querySelector('.spells__news')!);
+  const search = () => card().querySelector<HTMLInputElement>('app-search-box input')!;
+  /** Level 5 as the made-up list has it, long enough for the search box. */
+  const longList = () => {
+    const list = spellList('wizard', 5)!;
+    const more = Array.from({ length: 31 }, (_, i) => ({
+      ...list.spells[0],
+      slug: `more-${i}`,
+      name: `More ${i}`,
+    }));
+    return { ...list, spells: [...list.spells, ...more] };
+  };
+
+  it('says to a screen reader that it looks, and what came', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    expect(status()).toBe('Looking for spells.');
+    const live = card().querySelector('.spells__news')!;
+    serve();
+    // The same region, or nothing is announced.
+    expect(card().querySelector('.spells__news')).toBe(live);
+    expect(status()).toBe(`${spellList('wizard', 5)!.spells.length} spells to choose from.`);
+    tap('Close spells of Wizard 1');
+    expect(status()).toBe('');
+  });
+
+  it('says how many a search found, once the typing stops', () => {
+    // Before the picker is there: its first wait must run on these clocks.
+    vi.useFakeTimers();
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    asked()[0].request.flush(longList());
+    fixture.detectChanges();
+    const found = () => clean(card().querySelector('app-spell-picker [role="status"]')!);
+    const stop = () => {
+      TestBed.tick();
+      vi.advanceTimersByTime(FOUND_DELAY_MS);
+      fixture.detectChanges();
+    };
+
+    type(search(), 'fireb');
+    expect(found()).toBe('');
+    stop();
+    expect(found()).toBe('1 spell found.');
+    type(search(), 'more');
+    expect(found()).toBe('');
+    stop();
+    expect(found()).toBe('31 spells found.');
+    type(search(), 'zzz');
+    stop();
+    expect(found()).toBe('No spell of that name.');
+    type(search(), '');
+    stop();
+    expect(found()).toBe('');
+  });
+
+  it('has the counts read out as they change', () => {
+    addWizard();
+    open();
+    const counts = [...card().querySelectorAll('app-spell-picker .count')];
+    expect(counts.length).toBeGreaterThan(1);
+    for (const line of counts) {
+      expect(line.getAttribute('aria-live')).toBe('polite');
+      expect(line.getAttribute('aria-atomic')).toBe('true');
+    }
+  });
+
+  it('keeps what is always prepared out of the hands, and says so of the list', () => {
+    add('Cleric');
+    open('Cleric 1');
+    const [always] = spellList('cleric', 5)!.alwaysPrepared;
+    expect(box(always).checked).toBe(true);
+    expect(box(always).disabled).toBe(true);
+    expect(text()).toContain(
+      'A list you pick is the whole list; only the spells that are always prepared come on top.',
+    );
+  });
+
+  it('says of a list without any spell that there is none', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    const list = spellList('wizard', 5)!;
+    asked()[0].request.flush({ ...list, spells: [] });
+    fixture.detectChanges();
+    expect(text()).toContain('The simulator names no spells here.');
+  });
+
+  it('keeps the list at the level on screen when it is opened right after typing', () => {
+    addWizard();
+    vi.useFakeTimers();
+    setLevel(9);
+    tap('Pick spells of Wizard 1');
+    expect(asked().map((r) => r.key)).toEqual(['wizard 9']);
+  });
+
+  it('gives the focus back once the list that had failed is there', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    asked()[0].request.flush('', { status: 503, statusText: 'No' });
+    fixture.detectChanges();
+    button('Try again', card()).focus();
+    tap('Try again', card());
+    serve();
+    TestBed.tick();
+    expect(document.activeElement).toBe(card().querySelector('.spells__toggle'));
+  });
+
+  it('says why the list did not load', () => {
+    addWizard();
+    tap('Pick spells of Wizard 1');
+    asked()[0].request.flush({ code: 'closed' }, { status: 503, statusText: 'No' });
+    fixture.detectChanges();
+    expect(clean(card())).toContain('The party builder is switched off for now. Nothing is lost.');
   });
 });

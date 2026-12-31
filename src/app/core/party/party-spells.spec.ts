@@ -50,7 +50,7 @@ const bard: SpellList = {
 };
 
 const view = (over: Partial<SpellView> = {}): SpellView => ({
-  open: new Set(),
+  open: new Map(),
   pinned: new Set(),
   query: '',
   ...over,
@@ -171,10 +171,22 @@ describe('what no longer fits', () => {
     };
     expect(unfitting(low, picks, find).map((u) => [u.key, u.message])).toEqual([
       ['prepared', 'fireball is a level 3 spell; a bard of level 3 has slots up to level 2'],
-      ['prepared', 'shield cannot be chosen at level 3'],
+      ['prepared', 'shield is not a bard spell; a bard gets spells of other classes from level 6'],
       ['prepared', 'gone cannot be chosen at level 3'],
       ['magicalDiscoveries', 'guidance: there are no Magical Discoveries at level 3'],
     ]);
+  });
+
+  it('says why a bard below level 6 cannot keep a spell of another class', () => {
+    const picks = { prepared: ['shield'], magicalDiscoveries: ['guidance'] };
+    expect(unfitting(low, picks, find).map((u) => u.message)).toEqual([
+      'shield is not a bard spell; a bard gets spells of other classes from level 6',
+      'guidance: there are no Magical Discoveries at level 3',
+    ]);
+    const later = { ...low, level: 7, allowed: { ...low.allowed, magicalDiscoveries: 2 } };
+    expect(unfitting(later, { prepared: ['shield'] }, find)[0].message).toBe(
+      'shield cannot be chosen at level 7',
+    );
   });
 
   it('says nothing of the standard lists', () => {
@@ -258,8 +270,37 @@ describe('the lists of the choice', () => {
     ]);
   });
 
+  it('keeps a grade it does not know behind the button', () => {
+    const odd = {
+      ...bard,
+      spells: [...bard.spells, spell('wish', 1, {}, 'a-grade-of-tomorrow' as never)],
+    };
+    const prepared = rowsOf(odd, bard.standard)[1];
+    expect(prepared.shown).not.toContain('wish');
+    expect(prepared.behind).toBe(2);
+  });
+
+  it('keeps the number on the button, and every row where it is, when it opens', () => {
+    const pinned = new Set(['sleep']);
+    const closed = rowsOf(bard, bard.standard, { pinned })[1];
+    const open = rowsOf(bard, bard.standard, {
+      pinned,
+      open: new Map([['prepared', pinned]]),
+    })[1];
+    expect(open.behind).toBe(closed.behind);
+    expect(open.shown).toEqual(closed.shown);
+    // Ticked after opening: it stays where it was ticked.
+    const ticked = rowsOf(bard, bard.standard, {
+      pinned: new Set(['sleep']),
+      open: new Map([['prepared', new Set<string>()]]),
+    })[1];
+    expect(ticked).toMatchObject({ behind: 1, more: ['sleep'] });
+  });
+
   it('makes the rows behind the button only when it is opened', () => {
-    const open = rowsOf(bard, bard.standard, { open: new Set(['prepared']) })[1];
+    const open = rowsOf(bard, bard.standard, {
+      open: new Map([['prepared', new Set<string>()]]),
+    })[1];
     expect(open).toMatchObject({ behind: 1, more: ['sleep'] });
   });
 

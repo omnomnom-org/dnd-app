@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   MemberResult,
+  SpellNote,
   SpellReport,
   chanceOf,
   filledLine,
   memberLine,
   reachedPercent,
+  sentence,
 } from '../core/party/party-result';
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
@@ -21,7 +23,7 @@ export interface Played {
 }
 
 const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
-/** Classes whose spells above level 3 the simulator does not play yet. */
+/** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
 const count = (value: number) => value.toLocaleString('en-US');
 
@@ -116,24 +118,41 @@ export class FightResult {
 
   protected readonly hasSheet = computed(() => this.members().some((row) => row.sheet));
 
-  /** Said once for the party, not on every character. */
-  protected readonly roleNote = computed(
-    () =>
-      this.result()
-        ?.members.flatMap((member) => member.notes)
-        .find((note) => note.code === 'role-incomplete')?.text ?? null,
-  );
-
-  private named({ whole, partly }: SpellReport) {
+  private named({ whole, inPart, notPlayed }: SpellReport) {
+    const group = (spells: SpellNote[], what: string) => {
+      // One note for them all is said once.
+      const shared =
+        spells.length > 1 && spells.every((spell) => spell.note === spells[0].note)
+          ? spells[0].note
+          : '';
+      return {
+        title: `${spells.length} ${spells.length === 1 ? 'spell' : 'spells'} ${what}`,
+        shared: sentence(shared),
+        rows: spells.map((spell) => {
+          const name = this.lists.spell(spell.slug)?.name ?? spell.slug;
+          const mark = spell.always ? ' (always prepared)' : '';
+          const note = shared || !spell.note ? '' : `: ${spell.note}`;
+          return { slug: spell.slug, text: `${name}${mark}${note}` };
+        }),
+      };
+    };
     return {
       whole,
-      partly: partly.map(({ slug, note }) => ({
-        slug,
-        note,
-        name: this.lists.spell(slug)?.name ?? slug,
-      })),
+      groups: [group(inPart, 'played only in part'), group(notPlayed, 'not played')].filter(
+        (g) => g.rows.length,
+      ),
     };
   }
+
+  /** Said once for the party, not on every character, in one sentence. */
+  protected readonly missing = computed(() => {
+    const note = this.result()
+      ?.members.flatMap((member) => member.notes)
+      .find((note) => note.code === 'role-incomplete')?.text;
+    return note
+      ? `Background and magic items are not played yet, and ${note.charAt(0).toLowerCase()}${note.slice(1)}`
+      : 'Feats, species, background and magic items are not played yet.';
+  });
 
   /** For screen readers: one short line when something changes. */
   protected readonly announcement = computed(() => {
@@ -160,18 +179,19 @@ function sheetLine({ maxHp, ac }: MemberResult): string {
   return parts.length ? `${parts.join(', ')}.` : '';
 }
 
-// What the page knows is missing. The simulator's own word wins: on the ranger,
-// and on the spells somebody picked, which it names one by one.
+// What the page knows is missing. The simulator's own word wins: its sentence on
+// the character, and what it says of the spells somebody picked.
 function limitsOf(hero: Hero | undefined, member: MemberResult): string[] {
-  if (!hero || (hero.spells && member.spells)) return [];
-  if (hero.level > 5 && FULL_CASTERS.includes(hero.classSlug)) {
+  if (!hero || member.summary || (hero.spells && member.spells)) return [];
+  if (hero.level > 6 && !hero.spells && FULL_CASTERS.includes(hero.classSlug)) {
     return [
-      'Spells above level 3 are not played yet, so this character is weaker here than at your table.',
+      'The standard list has no spell above level 3, so this character is weaker here than at your table. You can pick stronger spells yourself.',
     ];
   }
   const said =
     member.notPlayed.length ||
-    member.spells?.partly.length ||
+    member.spells?.inPart.length ||
+    member.spells?.notPlayed.length ||
     member.notes.some((note) => note.code === 'not-played');
   return hero.classSlug === 'ranger' && !said
     ? ['The simulator does not play the ranger’s spell slots yet.']
