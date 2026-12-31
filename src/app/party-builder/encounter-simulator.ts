@@ -59,6 +59,13 @@ function progressText({ wait, waking, result }: PlayState): string {
   return 'Playing the fight.';
 }
 
+/** How a fight ended that the visitor has not looked at yet, for the bar. */
+function endText({ result, failure }: PlayState): string {
+  const won =
+    result && `${chanceOf(result.wins, result.runs).headline} of ${result.runs} fights won.`;
+  return [failure?.message, won].filter(Boolean).join(' ');
+}
+
 /**
  * The Encounter Simulator: its name, the three sub-pages, and what goes with all of them,
  * which is the editor of a character, the reasons why a fight is not played and the bar.
@@ -125,10 +132,10 @@ export class EncounterSimulator {
     return last && at && last.heroId === at.id && last.part === at.part ? this.lastChange() : '';
   });
 
-  // The result of a fight that ended while another sub-page was shown, until it is looked at.
+  // How a fight ended while another sub-page was shown, until it is looked at.
   private readonly unseen = computed(() => {
-    const result = this.plays.unseen() && this.desk.page() !== 'results';
-    return result ? this.plays.shown()?.result : null;
+    const ended = this.plays.unseen() && this.desk.page() !== 'results';
+    return ended ? this.plays.shown() : null;
   });
   protected readonly resultsLink = computed(() =>
     this.unseen() && !this.plays.playing() ? simLink('results') : null,
@@ -137,9 +144,7 @@ export class EncounterSimulator {
     const state = this.plays.shown();
     if (state?.playing) return progressText(state);
     const unseen = this.unseen();
-    if (unseen) {
-      return `${chanceOf(unseen.wins, unseen.runs).headline} of ${unseen.runs} fights won.`;
-    }
+    if (unseen) return endText(unseen);
     const last = this.lastChange();
     if (last) return last;
     if (this.plays.old()) return 'The result is from before your changes.';

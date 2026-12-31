@@ -83,12 +83,11 @@ export class SimDesk {
 
   /** From the list of reasons to the field that one of them is about. */
   goTo({ id, part, control }: ReasonAt): void {
-    this.open('party', () =>
-      this.edit(
-        this.editing.heroes().find((hero) => hero.id === id)!,
-        { part, field: control },
-      ),
-    );
+    this.open('party', () => {
+      const hero = this.editing.heroes().find((one) => one.id === id);
+      // Adding them may have been undone on the way.
+      if (hero) this.edit(hero, { part, field: control });
+    });
   }
 
   /** The first of these that is on the page gets the focus. */

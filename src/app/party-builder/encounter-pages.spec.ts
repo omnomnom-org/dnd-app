@@ -288,6 +288,63 @@ describe('the sub-pages of the Encounter Simulator', () => {
     expect(find('.bar__text a')).toBeNull();
   });
 
+  it('says in the bar that a fight failed elsewhere, until it is looked at', async () => {
+    await open();
+    await add('Rogue');
+    await play();
+    await fixture.go('encounter');
+    http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
+    await fixture.settle();
+    const failed = bar();
+    expect(failed).toMatch(/\. See the results$/);
+    expect(failed).toContain(said());
+
+    await press('.bar__text a');
+    expect(url()).toBe('/encounter-simulator/results');
+    expect(clean(find('app-fight-result'))).toContain(said());
+    await fixture.go('encounter');
+    expect(find('.bar__text a')).toBeNull();
+  });
+
+  it('says in the bar that a fight stopped early, with what was won until then', async () => {
+    await open();
+    await add('Rogue');
+    await play();
+    await fixture.go('party');
+    answer();
+    http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
+    await fixture.settle();
+    expect(bar()).toMatch(/\. \d+% of 50 fights won\. See the results$/);
+  });
+
+  it('points to no result for a fight that was refused', async () => {
+    await open();
+    await add('Rogue');
+    await play();
+    await fixture.go('party');
+    await refuse([{ field: 'party[0].level', message: 'too high' }]);
+    expect(reasons()).toHaveLength(1);
+    expect(find('.bar__text a')).toBeNull();
+  });
+
+  it('says on every sub-page what was wrong with the stored party', async () => {
+    localStorage.setItem(STORAGE_KEY, '{broken');
+    await open('encounter');
+    expect(clean(find('.party__notice'))).toContain('could not be read');
+    expect(localStorage.getItem(STORAGE_KEY)).toBe('{broken');
+  });
+
+  it('opens no editor for a character that is gone on arrival', async () => {
+    await open('encounter');
+    const gone = { id: 99, part: 'basics', said: 'Too high.' } as const;
+    fixture.desk.goTo(gone);
+    await fixture.settle();
+    expect(url()).toBe('/encounter-simulator/party');
+    // From here at once, so that an error is not lost in the router.
+    expect(() => fixture.desk.goTo(gone)).not.toThrow();
+    expect(fixture.desk.editAt()).toBeNull();
+  });
+
   it('shows a refusal on the sub-page one is on, and moves the focus to it', async () => {
     await open();
     await add('Rogue');

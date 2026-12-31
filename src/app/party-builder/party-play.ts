@@ -75,7 +75,7 @@ export class PartyPlay {
   readonly played = this.sent.asReadonly();
   /** The percentage of the result that the newest one replaces. */
   readonly before = this.percentageBefore.asReadonly();
-  /** A fight has ended with a result that has not been looked at. */
+  /** A fight has ended, with a result or without an answer, and that has not been looked at. */
   readonly unseen = this.waiting.asReadonly();
 
   // Why the last Play was not played. An error goes away when what it is about changes.
@@ -271,7 +271,9 @@ export class PartyPlay {
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
-      if (state.result && !state.playing) this.waiting.set(true);
+      // A refusal has no more to show than its reasons, which stand on every sub-page.
+      const toSee = !!state.result || state.failure?.kind !== 'refused';
+      if (toSee && !state.playing) this.waiting.set(true);
       this.told.next({ state, arrived });
     });
   }
