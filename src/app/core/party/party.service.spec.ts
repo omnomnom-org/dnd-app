@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Subscription } from 'rxjs';
-import { PartyService, PlayState, SIMULATE_URL } from './party.service';
+import { PartyService, PlayState, SIMULATE_URL, readProblem } from './party.service';
 import { Fight, Hero, SimulateRequest } from './party.model';
 
 const heroes: Hero[] = [{ id: 1, name: 'Rogue 1', classSlug: 'rogue', role: 'burst', level: 5 }];
@@ -246,6 +246,19 @@ describe('PartyService', () => {
     answerStep(50);
     fail(504);
     expect(last()).toMatchObject({ playing: false, result: { runs: 50 } });
+  });
+
+  it('says a choice of the request in the words of the page', () => {
+    const said = 'a single Javelin is thrown once and then lies there: choose on "main"';
+    const problem = readProblem(
+      new HttpErrorResponse({
+        status: 422,
+        error: { errors: [{ field: 'party', message: said }] },
+      }),
+    );
+    expect(problem.errors[0].message).toBe(
+      'a single Javelin is thrown once and then lies there: choose “Main weapon”',
+    );
   });
 
   it('passes on the errors of a refused fight', () => {
