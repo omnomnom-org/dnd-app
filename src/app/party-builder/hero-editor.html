@@ -46,6 +46,9 @@
                 (classChanged)="classChanged.emit($event)"
               />
             }
+            @case ('feats') {
+              <app-feat-choice [hero]="who" (changed)="changed.emit($event)" />
+            }
             @case ('scores') {
               <app-score-choice
                 [hero]="who"

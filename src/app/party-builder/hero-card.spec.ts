@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { featList } from '../../dev/party.fixture';
+import { FEATS_URL } from '../core/party/feat-lists';
 import { Hero } from '../core/party/party.model';
 import { HeroCard } from './hero-card';
 
@@ -40,6 +42,18 @@ describe('HeroCard', () => {
     card.storyWanted.subscribe(() => said.push('story'));
     fixture.detectChanges();
     page = fixture.nativeElement;
+  });
+
+  it('asks for the list that names a background, and only when there is one', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const asked = () => http.match((r) => r.url === FEATS_URL);
+    expect(asked()).toHaveLength(0);
+    show('hero', { ...hero, background: { slug: 'soldier' } });
+    TestBed.tick();
+    const [request] = asked();
+    request.flush(featList('fighter', 5));
+    show('open', true);
+    expect(value('feats')).toBe('Soldier, Savage Attacker');
   });
 
   it('shows the name, class, level and role, and "No name" without one', () => {
@@ -84,12 +98,12 @@ describe('HeroCard', () => {
 
   it('has a row for each part of the class, with its value', () => {
     show('open', true);
-    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'scores', 'weapon']);
+    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'feats', 'scores', 'weapon']);
     expect(value('basics')).toBe('Fighter, level 5, tank');
     expect(value('scores')).toBe('By the role');
     expect(value('weapon')).toBe('By the role');
     show('hero', { ...hero, classSlug: 'wizard', role: 'controller' });
-    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'scores', 'spells']);
+    expect(rows().map((r) => r.dataset['part'])).toEqual(['basics', 'feats', 'scores', 'spells']);
     row('spells').click();
     expect(said).toEqual(['edit spells']);
   });

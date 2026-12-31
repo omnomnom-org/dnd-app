@@ -55,6 +55,7 @@ import {
   droppedWeapon,
   partAt,
   partsOf,
+  injectKnow,
 } from './hero-parts';
 import { Asked, called, oldSentence, readyText } from './old-result';
 import { PartyBar } from './party-bar';
@@ -106,6 +107,7 @@ interface Fought {
 export class PartyBuilder {
   private readonly service = inject(PartyService);
   private readonly spells = inject(SpellLists);
+  private readonly know = injectKnow();
   private readonly injector = inject(Injector);
   protected readonly editing = inject(PartyEditing);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -378,7 +380,7 @@ export class PartyBuilder {
     const current = this.edited()!;
     const next = withChange(current, change);
     const part = this.parts.find((p) => p.id === this.editAt()!.part)!;
-    const text = part.said(current, next, this.spells);
+    const text = part.said(current, next, this.know);
     this.replace(next, text, part.typing?.(current, next));
   }
 
@@ -483,7 +485,7 @@ export class PartyBuilder {
   private blocking(hero: Hero): Reason[] {
     return partsOf(this.parts, hero).flatMap((part) =>
       part
-        .issues(hero, this.spells)
+        .issues(hero, this.know)
         .filter((issue) => issue.blocks)
         .map((issue) => ({
           field: 'party',

@@ -1,0 +1,119 @@
+// The part "Background and feats" of a card: what its row says, and each change
+// of it as a sentence. Names and grades are the simulator's, once a list is loaded.
+
+import { sentFeats } from '../core/party/party-feats';
+import { nameOfSlug } from '../core/party/party-spells';
+import { ABILITIES, AbilityKey, FeatPick, Hero } from '../core/party/party.model';
+import type { HeroPart, Know } from './hero-parts';
+import { listed } from './old-result';
+
+/** A closed line names this many picks and counts the rest. */
+const PICKS_NAMED = 3;
+const ASI = 'ability-score-improvement';
+const AGAIN = 'The background and feats are by the rules again.';
+
+export const backgroundName = (slug: string, know: Know) =>
+  know.feats.background(slug)?.name ?? nameOfSlug(slug);
+
+export const featName = (slug: string, know: Know) =>
+  know.feats.feat(slug)?.name ?? nameOfSlug(slug);
+
+/** What these raises come to, in words: "+2 Dexterity and +1 Constitution". */
+export function raisePhrase(raise: readonly AbilityKey[]): string {
+  const counted = ABILITIES.map(({ key, name }) => ({
+    name,
+    points: raise.filter((entry) => entry === key).length,
+  })).filter(({ points }) => points > 0);
+  return [...new Set(counted.map(({ points }) => points))]
+    .sort((a, b) => b - a)
+    .map((points) => {
+      const names = counted.filter((entry) => entry.points === points).map((entry) => entry.name);
+      return `+${points} ${listed(names)}`;
+    })
+    .join(' and ');
+}
+
+/** The feats that the fight gets: the background's own first, then by level. */
+function usedFeats(hero: Hero, know: Know): { slug: string; pick?: FeatPick }[] {
+  const background = hero.background && know.feats.background(hero.background.slug);
+  const picks = (sentFeats(hero).feats ?? [])
+    .filter((pick) => pick.from !== 'background')
+    .sort((a, b) => (a.level ?? 99) - (b.level ?? 99));
+  return [
+    ...(background ? [{ slug: background.feat }] : []),
+    ...picks.map((pick) => ({ slug: pick.feat, pick })),
+  ];
+}
+
+// An improvement is better named by what it raises.
+function pickName(slug: string, pick: FeatPick | undefined, know: Know): string {
+  const raise = pick?.choices?.raise;
+  return slug === ASI && raise?.length ? raisePhrase(raise) : featName(slug, know);
+}
+
+export const featsPart: HeroPart = {
+  id: 'feats',
+  title: 'Background and feats',
+  paths: ['background', 'feats'],
+  control: (hero, path) =>
+    path.startsWith('background') ? `background-${hero.id}` : `feats-${hero.id}`,
+  line(hero, know) {
+    const { background } = hero;
+    if (!background && !hero.feats?.length) return { text: 'By the rules', yours: false };
+    const feats = usedFeats(hero, know);
+    const from = background ? [backgroundName(background.slug, know)] : [];
+    const names = [...from, ...feats.map(({ slug, pick }) => pickName(slug, pick, know))];
+    const rest = names.length - PICKS_NAMED;
+    const count = `${feats.length} ${feats.length === 1 ? 'feat' : 'feats'}`;
+    return {
+      text:
+        rest > 0
+          ? `${names.slice(0, PICKS_NAMED).join(', ')} and ${rest} more`
+          : names.join(', ') || 'By the rules',
+      yours: true,
+      short: [...from, ...(feats.length ? [count] : [])].join(', ') || undefined,
+    };
+  },
+  issues(hero, know) {
+    const list = know.feats.listOf(hero);
+    const slug = hero.background?.slug;
+    if (!list || !slug || list.backgrounds.some((entry) => entry.slug === slug)) return [];
+    return [
+      {
+        text: `${nameOfSlug(slug)} is not a background the simulator knows.`,
+        blocks: true,
+        field: `background-${hero.id}`,
+      },
+    ];
+  },
+  notPlayed(hero, know) {
+    const feats = usedFeats(hero, know);
+    const n = feats.filter(({ slug }) => know.feats.feat(slug)?.grade === 'not-played').length;
+    return { n, of: feats.length };
+  },
+  back: {
+    label: 'Back to the rules',
+    said: AGAIN,
+    decided: 'By the rules.',
+    apply: () => ({ background: undefined, feats: undefined }),
+  },
+  said(before, after, know) {
+    if (!after.background && !after.feats && before.feats?.length) return AGAIN;
+    const was = before.background;
+    const now = after.background;
+    if (now?.slug !== was?.slug) {
+      return now ? `${backgroundName(now.slug, know)} is chosen.` : 'No background is chosen.';
+    }
+    if (now && String(now.raise) !== String(was?.raise)) {
+      return `${backgroundName(now.slug, know)}: ${raisePhrase(now.raise ?? [])}.`;
+    }
+    const never = (hero: Hero) =>
+      !!hero.feats?.some((pick) => pick.from === 'background' && pick.choices?.swap);
+    if (never(after) !== never(before)) {
+      return never(after)
+        ? 'They never trade places in the turn order.'
+        : 'They trade places in the turn order again.';
+    }
+    return 'The feats are changed.';
+  },
+};

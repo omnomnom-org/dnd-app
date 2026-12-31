@@ -1,7 +1,7 @@
 // A character's background and feats: the simulator's list for one class and
 // level, and what the page makes of it. Texts and grades are always the list's.
 
-import { choiceOf } from './party-scores';
+import { choiceOf, orderOf } from './party-scores';
 import { ABILITIES, AbilityKey, BackgroundPick, FeatPick, Hero } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
@@ -81,6 +81,25 @@ export function readFeatList(body: unknown): FeatList | null {
     feats: feats.map((entry) => readFeat(entry)).filter((feat) => feat.slug),
     backgrounds: backgrounds.map((entry) => readBackground(entry)).filter((b) => b.slug),
   };
+}
+
+// ---- What is raised ------------------------------------------------------
+
+/** These abilities, the one the hero arranges highest first. */
+export function bestFirst(hero: Hero, among: readonly AbilityKey[]): AbilityKey[] {
+  const places = orderOf(hero);
+  const place = (key: AbilityKey) => places[ABILITIES.findIndex((a) => a.key === key)];
+  return [...among].sort((a, b) => place(a) - place(b));
+}
+
+/**
+ * What a background raises until somebody says otherwise: +2 and +1 to the two
+ * of its abilities that the hero arranges highest. The simulator takes no
+ * background without it, unless the scores are from a sheet.
+ */
+export function backgroundRaise(hero: Hero, abilities: readonly AbilityKey[]): AbilityKey[] {
+  const [first, second] = bestFirst(hero, abilities);
+  return [first, first, second];
 }
 
 // ---- What is sent --------------------------------------------------------

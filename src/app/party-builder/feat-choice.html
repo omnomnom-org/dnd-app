@@ -1,0 +1,125 @@
+<div
+  class="feats"
+  tabindex="-1"
+  role="group"
+  [id]="'feats-' + hero().id"
+  [attr.aria-label]="'Background and feats of ' + hero().name"
+>
+  @if (state()?.status === 'failed') {
+    <app-load-error
+      heading="The list of feats did not load"
+      [message]="failure()"
+      (retry)="retry()"
+    />
+  } @else if (!list()) {
+    <app-skeleton height="2.75rem" />
+  } @else {
+    @if (sheet()) {
+      <p class="hint sheet">Your scores already hold what the background and the feats raised.</p>
+    }
+
+    <fieldset class="background" tabindex="-1" [id]="'background-' + hero().id">
+      <legend>Background</legend>
+      <label class="option">
+        <input
+          type="radio"
+          value=""
+          [name]="'background-' + hero().id"
+          [checked]="!hero().background"
+          (change)="choose('')"
+        />
+        <span>
+          <span>None</span>
+          <span class="note">
+            <span class="visually-hidden">, </span>
+            @if (sheet()) {
+              There is no feat from a background.
+            } @else {
+              The two best scores get +2 and +1, and there is no feat from a background.
+            }
+          </span>
+        </span>
+      </label>
+      @for (background of backgrounds(); track background.slug) {
+        <label class="option">
+          <input
+            type="radio"
+            [value]="background.slug"
+            [name]="'background-' + hero().id"
+            [checked]="background.slug === hero().background?.slug"
+            (change)="choose(background.slug)"
+          />
+          <span>
+            <span>{{ background.name }}</span>
+            <span class="note"><span class="visually-hidden">, </span>{{ background.note }}</span>
+          </span>
+        </label>
+      }
+    </fieldset>
+
+    @if (chosen()) {
+      @if (!sheet()) {
+        <fieldset class="raise">
+          <legend>What it raises</legend>
+          <label class="option">
+            <input
+              type="radio"
+              value="two"
+              [name]="'raise-' + hero().id"
+              [checked]="!!raise()?.two"
+              (change)="shareOut('two')"
+            />
+            <span>+2 and +1</span>
+          </label>
+          <label class="option">
+            <input
+              type="radio"
+              value="all"
+              [name]="'raise-' + hero().id"
+              [checked]="!!raise() && !raise()!.two"
+              (change)="shareOut('all')"
+            />
+            <span>+1 to all three</span>
+          </label>
+          @if (raise()?.two) {
+            <div class="shares">
+              <label>
+                <span>+2 to</span>
+                <select #two class="field" data-points="2" (change)="give(2, $any(two.value))">
+                  @for (ability of raise()!.abilities; track ability.key) {
+                    <option [value]="ability.key" [selected]="ability.key === raise()!.two">
+                      {{ ability.name }}
+                    </option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>+1 to</span>
+                <select #one class="field" data-points="1" (change)="give(1, $any(one.value))">
+                  @for (ability of raise()!.abilities; track ability.key) {
+                    <option [value]="ability.key" [selected]="ability.key === raise()!.one">
+                      {{ ability.name }}
+                    </option>
+                  }
+                </select>
+              </label>
+            </div>
+          }
+        </fieldset>
+      }
+
+      @if (feat(); as given) {
+        <div class="given">
+          <p><b>The background’s feat.</b> {{ given.text }}</p>
+          @if (given.choices.includes('swap')) {
+            <label class="option">
+              <input #box type="checkbox" [checked]="swaps()" (change)="swap(box.checked)" />
+              <span>Trade places in the turn order with the ally who has the better opening</span>
+            </label>
+          }
+        </div>
+      }
+    }
+  }
+  <p class="visually-hidden feats__news" role="status">{{ news() }}</p>
+</div>

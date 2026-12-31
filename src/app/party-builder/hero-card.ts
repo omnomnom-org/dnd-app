@@ -9,11 +9,12 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { FeatLists } from '../core/party/feat-lists';
 import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
 import { SpellLists } from '../core/party/spell-lists';
 import { Icon } from '../shared/icon/icon';
-import { EditAt, HERO_PARTS, Issue, PartReason, partsOf } from './hero-parts';
+import { EditAt, HERO_PARTS, Issue, PartReason, injectKnow, partsOf } from './hero-parts';
 import { called } from './old-result';
 
 /** How long a level has to stand before its list is asked for: "1" may become "12". */
@@ -48,6 +49,8 @@ function withReasons(issues: Issue[], reasons: readonly PartReason[]): Issue[] {
 })
 export class HeroCard {
   private readonly lists = inject(SpellLists);
+  private readonly featLists = inject(FeatLists);
+  private readonly know = injectKnow();
   private readonly parts = inject(HERO_PARTS);
 
   readonly hero = input.required<Hero>();
@@ -85,12 +88,12 @@ export class HeroCard {
     return partsOf(this.parts, hero).map((part) => ({
       id: part.id,
       title: part.title,
-      line: part.line(hero, this.lists),
+      line: part.line(hero, this.know),
       issues: withReasons(
-        part.issues(hero, this.lists),
+        part.issues(hero, this.know),
         this.errors().filter((error) => error.part === part.id),
       ),
-      notPlayed: part.notPlayed?.(hero, this.lists),
+      notPlayed: part.notPlayed?.(hero, this.know),
     }));
   });
 
@@ -113,6 +116,8 @@ export class HeroCard {
   private readonly settled = signal<number | null>(null);
   // Somebody who picked spells has them checked against the list, open or not.
   private readonly picked = computed(() => castsSpells(this.classSlug()) && !!this.hero().spells);
+  // A background or feats are named by their list, open or not.
+  private readonly named = computed(() => !!this.hero().background || !!this.hero().feats);
 
   constructor() {
     effect((onCleanup) => {
@@ -126,6 +131,9 @@ export class HeroCard {
     });
     effect(() => {
       if (this.picked()) this.lists.want(this.classSlug(), this.settled() ?? this.level());
+    });
+    effect(() => {
+      if (this.named()) this.featLists.want(this.classSlug(), this.settled() ?? this.level());
     });
   }
 }

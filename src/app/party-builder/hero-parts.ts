@@ -1,7 +1,8 @@
 // What a character is made of: one entry for each part that a card shows and the
 // editor opens. A new part is one more entry here, with its editor.
 
-import { InjectionToken } from '@angular/core';
+import { InjectionToken, inject } from '@angular/core';
+import { FeatLists } from '../core/party/feat-lists';
 import { choiceOf, ownFault, ownOf, scoreIssue, scoresLine } from '../core/party/party-scores';
 import { castsSpells, effectivePicks, overLimits, unfitting } from '../core/party/party-spells';
 import {
@@ -13,9 +14,10 @@ import {
   classOf,
 } from '../core/party/party.model';
 import { SpellLists } from '../core/party/spell-lists';
+import { featsPart } from './feats-part';
 import { called } from './old-result';
 
-export type PartId = 'basics' | 'scores' | 'weapon' | 'spells';
+export type PartId = 'basics' | 'feats' | 'scores' | 'weapon' | 'spells';
 
 /** `blocks`: the fight cannot be played with it. */
 export interface Issue {
@@ -40,7 +42,14 @@ export interface EditAt {
 }
 
 /** What has been loaded. A list that has not gives no issue and no count. */
-export type Know = Pick<SpellLists, 'listOf' | 'spell'>;
+export type Know = Pick<SpellLists, 'listOf' | 'spell'> & {
+  feats: Pick<FeatLists, 'listOf' | 'feat' | 'background'>;
+};
+
+export function injectKnow(): Know {
+  const spells = inject(SpellLists);
+  return { listOf: spells.listOf, spell: spells.spell, feats: inject(FeatLists) };
+}
 
 export interface HeroPart {
   id: PartId;
@@ -254,7 +263,7 @@ const spells: HeroPart = {
 };
 
 /** The order in which a card shows them and the editor goes through them. */
-export const PARTS: readonly HeroPart[] = [basics, scores, weapon, spells];
+export const PARTS: readonly HeroPart[] = [basics, featsPart, scores, weapon, spells];
 
 export const HERO_PARTS = new InjectionToken<readonly HeroPart[]>('HERO_PARTS', {
   providedIn: 'root',
