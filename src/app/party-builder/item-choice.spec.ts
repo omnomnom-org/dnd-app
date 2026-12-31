@@ -89,11 +89,12 @@ describe('choosing magic items', () => {
 
   it('offers a dwarf the thrower that only a dwarf attunes to, and nobody else', () => {
     const list = itemList('fighter', 5);
-    const items = [{ ...list.items[0], slug: 'dwarven-thrower', fits: false, needs: 'a dwarf' }];
+    const alsoFor = { species: ['dwarf'], items: [] };
+    const thrower = { slug: 'dwarven-thrower', fits: false, needs: 'a dwarf', alsoFor };
     for (const species of ['dwarf', 'elf']) {
       show({ ...fighter, species: { species } });
       for (const request of http.match((r) => r.url === ITEMS_URL)) {
-        request.flush({ ...list, items });
+        request.flush({ ...list, items: [thrower] });
       }
       fixture.detectChanges();
       click('.add');
@@ -107,7 +108,7 @@ describe('choosing magic items', () => {
     expect(page.querySelector('app-skeleton')).toBeTruthy();
     expect(clean(find('.items__news'))).toBe('Looking for magic items.');
     serve();
-    expect(clean(find('.items__news'))).toBe('21 items to choose from.');
+    expect(clean(find('.items__news'))).toBe('23 items to choose from.');
     expect(find('.attuned').getAttribute('role')).toBe('status');
     expect(clean(find('.attuned'))).toBe('0 of 3 attuned');
     expect(find('.add').getAttribute('aria-expanded')).toBe('false');
@@ -133,7 +134,7 @@ describe('choosing magic items', () => {
     expect(names()).not.toContain('Boots of Speed');
     const [nothing, later] = all('app-pick-list .behind');
     expect(clean(nothing)).toBe('Show the 2 items that do nothing in a fight');
-    expect(clean(later)).toBe('Show the 6 items the simulator does not play yet');
+    expect(clean(later)).toBe('Show the 8 items the simulator does not play yet');
     expect(nothing.getAttribute('aria-expanded')).toBe('false');
     nothing.click();
     fixture.detectChanges();

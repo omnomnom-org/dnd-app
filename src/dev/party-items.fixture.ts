@@ -1,4 +1,4 @@
-// The simulator's list of magic items, cut to 21 of its 258: as it answered for a
+// The simulator's list of magic items, cut to 23 of its 258: as it answered for a
 // fighter of level 5, and where it answered a wizard of level 1 or a monk of level 5 otherwise.
 // Any other class is answered like the fighter. The tables hold one thing a line,
 // its parts divided by ' | '.
@@ -24,8 +24,15 @@ flame-tongue | Flame Tongue | weapon | rare | attuned | weapon | not-played |  |
 ioun-stone | Ioun Stone | wondrous | varies | attuned |  | not-played |  | Ioun Stone: not played yet. The power it gives is not played.
 bag-of-holding | Bag of Holding | wondrous | uncommon |  |  | no-effect |  | Bag of Holding: it does nothing in a fight.
 bracers-of-defense | Bracers of Defense | wondrous | rare | attuned | wrists | no-effect |  | Bracers of Defense changes nothing for them: they wear armor.
+belt-of-dwarvenkind | Belt of Dwarvenkind | wondrous | rare | attuned |  | not-played |  | Belt of Dwarvenkind: not played yet. What it does to ability scores is not played.
+dwarven-thrower | Dwarven Thrower | weapon | very-rare | attuned | weapon | not-played | only a dwarf or a wearer of the Belt of Dwarvenkind can attune to it | Dwarven Thrower: not played yet. What it does in an attack is not played.
 holy-avenger | Holy Avenger | weapon | legendary | attuned | weapon | not-played | only a Paladin can attune to a Holy Avenger | Holy Avenger: not played yet. What it does in an attack is not played.
-wand-of-the-war-mage | Wand of the War Mage, +1, +2, or +3 | wand | varies | attuned |  | full | only a Spellcaster can attune to a Wand of the War Mage: a hero of a class that casts, or with a feat that gives a spell | Wand of the War Mage: a bonus to hit with spells, with a prepared spell or cantrip that has an attack roll.
+wand-of-the-war-mage | Wand of the War Mage, +1, +2, or +3 | wand | varies | attuned |  | full | only a Spellcaster can attune to a Wand of the War Mage: a hero of a class that casts, or with a feat that gives a spell, or whose species lets them cast one | Wand of the War Mage: a bonus to hit with spells, with a prepared spell or cantrip that has an attack roll.
+`;
+
+// item | the species | the item that opens it to anybody who holds it
+const ALSO_FOR = `
+dwarven-thrower | dwarf | belt-of-dwarvenkind
 `;
 
 // item | slug | label | rarity | text
@@ -91,6 +98,11 @@ function kindsOf(item: string, ending: string) {
     .map(([, slug, label, rarity, text]) => ({ slug, label, rarity, text: text + ending }));
 }
 
+function alsoForOf(slug: string) {
+  const line = table(ALSO_FOR).find(([of]) => of === slug);
+  return line && { species: [line[1]], items: [line[2]] };
+}
+
 function itemOf(line: string[], classSlug: string) {
   const [slug, name, type, rarity, attuned, place, grade, needs, text] = line;
   const otherwise = table(DIFFERS).filter(([of, item]) => of === classSlug && item === slug);
@@ -100,6 +112,7 @@ function itemOf(line: string[], classSlug: string) {
   const why = said['needs'] ?? needs;
   const kinds = kindsOf(slug, ending);
   const choices = (CHOICES[classSlug] ?? CHOICES['fighter'])[slug];
+  const alsoFor = alsoForOf(slug);
   return {
     slug,
     name,
@@ -111,6 +124,7 @@ function itemOf(line: string[], classSlug: string) {
     text: said['text'] ?? text.replace(/\.$/, ending || '.'),
     ...(place && { place }),
     ...(why && { needs: why }),
+    ...(alsoFor && { alsoFor }),
     ...(kinds.length > 0 && { kinds }),
     ...(choices && { choices }),
   };

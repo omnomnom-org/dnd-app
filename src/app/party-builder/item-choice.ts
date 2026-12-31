@@ -154,7 +154,7 @@ export class ItemChoice {
   private readonly picks = computed(() => this.hero().items ?? []);
 
   protected readonly state = computed(() => this.lists.state(this.classSlug(), this.level()));
-  // As it stands for their species: a dwarf can attune to what others cannot.
+  // As it stands for them: their species or what they hold can open an item to them.
   protected readonly list = computed(() => this.lists.listOf(this.hero()));
   protected readonly failure = computed(() => {
     const state = this.state();

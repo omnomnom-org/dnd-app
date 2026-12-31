@@ -4,7 +4,7 @@ import { Hero } from './party.model';
 import {
   answersOf,
   findItem,
-  forSpecies,
+  forHero,
   itemName,
   ownItemField,
   readItemList,
@@ -16,22 +16,74 @@ import {
 const list = readItemList(itemList('fighter', 5))!;
 const named = (slug: string) => itemName(findItem(list, slug)!);
 
-describe('the list as it stands for a species', () => {
-  // As the simulator lists it for a class, without a word on the species.
-  const needs = 'only a dwarf or a wearer of the Belt of Dwarvenkind can attune to it';
-  const thrown = { ...list.items[0], slug: 'dwarven-thrower', fits: false, needs };
-  const asked = { ...list, items: [...list.items, thrown] };
-  const thrower = (species?: string) =>
-    findItem(forSpecies(asked, species), 'dwarven-thrower')!.item;
+describe('the list as it stands for a character', () => {
+  const hero: Hero = { id: 1, name: 'F', classSlug: 'fighter', role: 'tank', level: 5 };
+  const belt = 'belt-of-dwarvenkind';
+  const of = (species: string, option?: string, level = 5): Hero => ({
+    ...hero,
+    level,
+    species: { species, ...(option && { option }) },
+  });
+  const thrower = (who: Hero, from = list) => findItem(forHero(from, who), 'dwarven-thrower')!.item;
+  const wand = (who: Hero) => findItem(forHero(list, who), 'wand-of-the-war-mage')!.item;
+  const barred = findItem(list, 'dwarven-thrower')!.item;
 
-  it('lets a dwarf attune to the Dwarven Thrower, and nobody else', () => {
-    expect(thrower('dwarf')).toMatchObject({ fits: true, needs: undefined });
-    for (const species of [undefined, 'elf']) expect(thrower(species)).toBe(thrown);
+  it('reads who can attune to an item beside those it fits', () => {
+    expect(barred).toMatchObject({ fits: false, alsoFor: { species: ['dwarf'], items: [belt] } });
+    expect(findItem(list, 'weapon')!.item).not.toHaveProperty('alsoFor');
+    const [empty] = readItemList({ items: [{ slug: 'x', alsoFor: {} }] })!.items;
+    expect(empty).not.toHaveProperty('alsoFor');
   });
 
-  it('is the same list for whoever it changes nothing', () => {
-    expect(forSpecies(asked, 'elf')).toBe(asked);
-    expect(forSpecies(asked, 'dwarf')).toBe(forSpecies(asked, 'dwarf'));
+  it('opens the Dwarven Thrower to a dwarf and to a wearer of the belt, and to nobody else', () => {
+    expect(thrower(of('dwarf'))).toMatchObject({ fits: true, needs: undefined });
+    expect(thrower({ ...of('human'), items: [{ item: belt }] })).toMatchObject({ fits: true });
+    for (const who of [hero, of('elf'), { ...of('human'), items: [{ item: 'bag-of-holding' }] }]) {
+      expect(thrower(who)).toBe(barred);
+    }
+  });
+
+  it('has the thrower in the fight with the belt, and not without it', () => {
+    const sent = (items: Hero['items']) =>
+      withUsedItems([{ ...of('human'), items }], (who) => forHero(list, who))[0].items;
+    const thrown = { item: 'dwarven-thrower' };
+    const worn = { item: belt };
+    expect(sent([thrown, worn])).toEqual([thrown, worn]);
+    expect(sent([thrown])).toEqual([]);
+  });
+
+  it('opens nothing where the list does not say who', () => {
+    const items = list.items.map((item) => ({ ...item, alsoFor: undefined }));
+    const older = { ...list, items };
+    const dwarf = { ...of('dwarf'), items: [{ item: belt }] };
+    expect(forHero(older, dwarf)).toBe(older);
+  });
+
+  it('opens the Wand of the War Mage to whoever casts a spell of their species', () => {
+    for (const [species, option, from] of [
+      ['elf', 'elven-lineage-high-elf', 5],
+      ['tiefling', 'fiendish-legacy-infernal', 3],
+      ['tiefling', 'fiendish-legacy-chthonic', 3],
+    ] as const) {
+      expect(wand(of(species, option, from))).toMatchObject({ fits: true, needs: undefined });
+      expect(wand(of(species, option, from - 1)).fits).toBe(false);
+    }
+    for (const who of [
+      hero,
+      of('dwarf'),
+      of('elf', 'elven-lineage-drow'),
+      of('elf', 'elven-lineage-wood-elf', 20),
+      of('tiefling', 'fiendish-legacy-abyssal', 20),
+    ]) {
+      expect(wand(who).fits).toBe(false);
+    }
+  });
+
+  it('is the same list for all it opens the same to', () => {
+    expect(forHero(list, of('elf'))).toBe(list);
+    expect(forHero(list, of('dwarf'))).toBe(forHero(list, { ...of('dwarf'), id: 2 }));
+    const high = forHero(list, of('elf', 'elven-lineage-high-elf'));
+    expect(high).not.toBe(forHero(list, of('dwarf')));
   });
 });
 

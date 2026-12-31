@@ -25,7 +25,8 @@ describe('ItemLists', () => {
   it('has the list as it stands for the species of the character', () => {
     lists.want('fighter', 5);
     const list = itemList('fighter', 5);
-    const thrown = { ...list.items[0], slug: 'dwarven-thrower', fits: false, needs: 'a dwarf' };
+    const alsoFor = { species: ['dwarf'], items: [] };
+    const thrown = { slug: 'dwarven-thrower', fits: false, needs: 'a dwarf', alsoFor };
     asked()[0].flush({ ...list, items: [thrown] });
     const fits = (species?: string) => {
       const hero: Hero = { id: 1, name: 'A', classSlug: 'fighter', role: 'tank', level: 5 };
