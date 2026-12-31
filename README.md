@@ -37,6 +37,25 @@ which is on in development and in production. In development `src/dev/party.fixt
 answers for the simulator with made-up numbers; a production build carries no fixture and
 asks the simulator (see below).
 
+**The party stays in the browser.** The characters, the level and the chosen fight are kept in
+`localStorage` under `party-builder` and come back on the next visit; results, undo and what
+was open do not. "Start afresh" clears the party. The characters leave the browser only with a
+fight, when Play is pressed.
+
+**A part of a character** (a row of their card, with its own editor) is added like this:
+
+1. An optional field in `Hero` (`core/party/party.model.ts`), read back by `readHero`
+   (`core/party/party-draft.ts`), or it is gone after a reload.
+2. An entry in `PARTS` (`party-builder/hero-parts.ts`) and its id in `PartId`: the line of the
+   row, what stands in the way of a fight, what a change is called, and which of the
+   simulator's errors belong to it (`paths`, `control`). The order of `PARTS` is the order of
+   the rows and of the editor's steps.
+3. An editor component that takes `hero` (and `reported`, the simulator's errors about it) and
+   gives `changed`, and one `@case` for it in `party-builder/hero-editor.html`.
+4. What another class does to the field, in `withClass` (`core/party/party-roster.ts`).
+5. If a fight is played with it: `member` (`core/party/party-request.ts`) sends it, and
+   `played` (`core/party/party-draft.ts`) makes an older result say that it is older.
+
 ## Building
 
 ```bash
