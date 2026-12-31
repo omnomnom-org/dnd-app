@@ -852,6 +852,8 @@ export function featList(classSlug: string, level: number) {
   };
 }
 
+export { itemList } from './party-items.fixture';
+
 // ---- Feats in a fight -----------------------------------------------------
 // What the simulator answered about a fighter of level 8 who was sent with a
 // Criminal background (Dexterity twice, Constitution once, Alert that never
