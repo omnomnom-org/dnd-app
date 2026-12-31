@@ -4,6 +4,10 @@ import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest as onOtherList, onRequestGet } from '../../functions/api/party/monsters';
 import { onRequest as onOtherFight, onRequestPost } from '../../functions/api/party/simulate';
+import {
+  onRequest as onOtherSpells,
+  onRequestGet as onSpells,
+} from '../../functions/api/party/spells';
 import { readProblem } from '../app/core/party/party.service';
 import { buildRequest } from '../app/core/party/party-request';
 import { Fight, Hero } from '../app/core/party/party.model';
@@ -71,6 +75,11 @@ function post(body: BodyInit | object = FIGHT, options: Options = {}) {
 function list(query: string, options: Options = {}) {
   const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
   return run(onRequestGet, `${BASE}/monsters${query}`, { headers }, options);
+}
+
+function spellList(query: string, options: Options = {}) {
+  const headers = headersOf({ 'CF-Connecting-IP': ADDRESS }, options.headers);
+  return run(onSpells, `${BASE}/spells${query}`, { headers }, options);
 }
 
 /** What went on to the simulator. */
@@ -391,6 +400,76 @@ describe('GET /api/party/monsters', () => {
 
   it('answers other methods with 405', async () => {
     const res = onOtherList();
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('GET');
+  });
+});
+
+describe('GET /api/party/spells', () => {
+  it('sends class and level on, with the visitor key alone', async () => {
+    for (const [query, sentOn] of [
+      ['?class=wizard&level=1', '?class=wizard&level=1'],
+      ['?level=20&class=bard', '?class=bard&level=20'],
+    ]) {
+      const { res, fetchStub } = await spellList(query, { headers: { Cookie: 'a=b' } });
+
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(sent(fetchStub)).toEqual({
+        url: `https://dnd-app-sim/api/v1/content/spells${sentOn}`,
+        method: 'GET',
+        headers: { 'X-Visitor-Key': await sha256(ADDRESS) },
+        body: undefined,
+      });
+    }
+  });
+
+  it('asks nothing unless class and level both stand, once each and well formed', async () => {
+    for (const query of [
+      '',
+      'class=wizard',
+      'level=5',
+      'class=wizard&level=5&q=a',
+      'class=wizard&class=bard',
+      'level=5&level=6',
+      'class=wizard&level=5&level=6',
+      'class=&level=5',
+      'class=Wizard&level=5',
+      'class=wizard%26q%3D1&level=5',
+      `class=${'a'.repeat(21)}&level=5`,
+      'class=wizard&level=0',
+      'class=wizard&level=21',
+      'class=wizard&level=05',
+      'class=wizard&level=5.5',
+      'class=wizard&level=',
+    ]) {
+      await refusal(spellList(`?${query}`), 400, 'unknown-query');
+    }
+  });
+
+  it('refuses another site before anything is asked', async () => {
+    for (const site of ['cross-site', 'same-site', 'none']) {
+      const headers = { 'Sec-Fetch-Site': site };
+      await refusal(spellList('?class=wizard&level=5', { headers }), 403, 'other-site');
+    }
+  });
+
+  it('asks nothing for a visitor without an address', async () => {
+    const headers = { 'CF-Connecting-IP': null };
+    await refusal(spellList('?class=wizard&level=5', { headers }), 400, 'no-address');
+  });
+
+  it('lets no failure be cached', async () => {
+    const upstream = problem(503, { code: 'unavailable' });
+    const { res } = await spellList('?class=wizard&level=5', { upstream });
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('answers other methods with 405', () => {
+    const res = onOtherSpells();
 
     expect(res.status).toBe(405);
     expect(res.headers.get('Allow')).toBe('GET');
