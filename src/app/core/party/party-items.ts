@@ -128,10 +128,26 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   const found = findItem(list, pick.item);
   if (!found) return '';
   const { item } = found;
+  if (item.fits) return '';
   // Some reasons begin with the name, which the sentence has already.
-  if (!item.fits) return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
-  const noHand = pick.choices?.on === 'second' && !item.hands.includes('second');
-  return noHand ? 'this character has no second weapon for it' : '';
+  return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
+}
+
+/**
+ * Whether a pick has a form that the list does not offer, as a kept party that was
+ * changed by hand can: no kind of an item that comes in kinds, or a choice that
+ * the item does not have.
+ */
+export function unoffered(list: ItemList, { item: slug, choices }: ItemPick): boolean {
+  const found = findItem(list, slug);
+  if (!found) return false;
+  const { item, kind } = found;
+  const base = choices?.base;
+  return (
+    (!kind && item.kinds.length > 0) ||
+    (!!base && !item.bases.includes(base)) ||
+    (!!choices?.on && !item.hands.length)
+  );
 }
 
 /**

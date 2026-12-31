@@ -2,7 +2,10 @@
   @if (long()) {
     <app-search-box [label]="find().label" [placeholder]="find().placeholder" [(value)]="query" />
   }
-  <p class="visually-hidden" role="status">{{ found() }}</p>
+  <!-- A search that finds nothing says so below, where the list would be. -->
+  <p class="found" role="status" [class.visually-hidden]="!found() || found() === find().nothing">
+    {{ found() }}
+  </p>
 
   @if (none() && !query().trim()) {
     <button type="button" class="pick" [attr.aria-pressed]="!chosen()" (click)="picked.emit('')">

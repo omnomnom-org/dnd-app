@@ -1,11 +1,16 @@
-// What cannot be had together, said before Play, and what the list of the editor
-// does not offer for the same reason. What an item is and whom it fits is the
-// simulator's list; here is only what is picked beside it.
+// What cannot be had together or held in the character's hands, said before Play,
+// and what the list of the editor does not offer for the same reason. What an item
+// is and whom it fits is the simulator's list; here is only what is picked beside
+// it, and what is in their hands.
 
+import { handsOf } from '../core/party/party-hands';
 import { Item, ItemList, findItem, itemName, unusedBecause } from '../core/party/party-items';
-import { ItemPick } from '../core/party/party.model';
+import { Hero, ItemPick, classOf } from '../core/party/party.model';
 
 export const TAKEN = 'already taken';
+
+/** The one item of which the simulator takes several. */
+const SEVERAL = 'ioun-stone';
 
 /** The one place of its kind on the body, in words that follow "They already". */
 const PLACES: Record<string, string> = {
@@ -22,6 +27,24 @@ export type Hand = 'main' | 'second';
 
 /** A weapon takes a hand only where the simulator plays it. */
 const takesHand = (item: Item) => item.place === 'weapon' && item.grade !== 'not-played';
+
+/** A shield takes a hand only where the simulator plays it. */
+const playedShield = (item: Item) => item.place === 'shield' && item.grade !== 'not-played';
+
+/** Whether a shield that takes a hand is among the picks. */
+export const shielded = (list: ItemList, picks: readonly ItemPick[]): boolean =>
+  picks.some((pick) => {
+    const item = !unusedBecause(list, pick) && findItem(list, pick.item)?.item;
+    return !!item && playedShield(item);
+  });
+
+/** Why no magic weapon can be second, in words; '' when one can. */
+function noSecond(hero: Hero, shield: boolean): string {
+  if (handsOf(hero, shield).second) return '';
+  return handsOf(hero, false).second
+    ? 'With a shield they carry no second weapon'
+    : 'They carry no second weapon';
+}
 
 /** What the picks that a fight gets take up, each with the name of what has it. */
 interface Held {
@@ -49,11 +72,17 @@ function heldBy(list: ItemList, picks: readonly ItemPick[]): Held {
   return held;
 }
 
-/** The hand a weapon that is added goes to; none when both are taken. */
-export function freeHand(list: ItemList, picks: readonly ItemPick[], item: Item): Hand | null {
+/** The hand a weapon that is added goes to; none when no hand is left for it. */
+export function freeHand(
+  hero: Hero,
+  list: ItemList,
+  picks: readonly ItemPick[],
+  item: Item,
+): Hand | null {
   const { hands } = heldBy(list, picks);
   if (!hands.has('main')) return 'main';
-  return item.hands.includes('second') && !hands.has('second') ? 'second' : null;
+  if (hands.has('second') || noSecond(hero, shielded(list, picks))) return null;
+  return item.hands.includes('second') ? 'second' : null;
 }
 
 /** How many of the picks a fight gets have to be attuned to. */
@@ -68,17 +97,21 @@ function clash(held: Held, item: Item, hand: Hand | null): string {
     const other = hand ? held.hands.get(hand) : [...held.hands.values()].join(' and ');
     return other ? `They already hold a magic weapon: ${other}` : '';
   }
-  if (held.items.has(item.slug)) return TAKEN;
+  if (held.items.has(item.slug) && item.slug !== SEVERAL) return TAKEN;
   const worn = item.place ? held.places.get(item.place) : undefined;
   return worn ? `They already ${PLACES[item.place!]}: ${worn}` : '';
 }
 
 /** Why an item of the list cannot be added to these picks, or ''. */
-export function barred(list: ItemList, picks: readonly ItemPick[], item: Item): string {
+export function barred(hero: Hero, list: ItemList, picks: readonly ItemPick[], item: Item): string {
   const unused = unusedBecause(list, { item: item.slug });
   if (unused) return unused;
   const held = heldBy(list, picks);
-  const hand = takesHand(item) ? freeHand(list, picks, item) : null;
+  if (takesHand(item) && held.hands.has('main')) {
+    const none = noSecond(hero, shielded(list, picks));
+    if (none) return none;
+  }
+  const hand = takesHand(item) ? freeHand(hero, list, picks, item) : null;
   const together = clash(held, item, hand);
   if (together) return together;
   const full = item.attunement && held.attuned >= list.attunement;
@@ -98,4 +131,46 @@ export function itemClashes(list: ItemList, picks: readonly ItemPick[]): Map<num
     hold(held, list, pick);
   });
   return clashes;
+}
+
+/**
+ * What their hands do not allow of one pick, as sentences about it; '' when they
+ * do. `name` is the pick's.
+ */
+export function handFault(
+  hero: Hero,
+  list: ItemList,
+  picks: readonly ItemPick[],
+  pick: ItemPick,
+  name: string,
+): string {
+  const item = findItem(list, pick.item)?.item;
+  if (!item || unusedBecause(list, pick)) return '';
+  if (playedShield(item) && handsOf(hero, true).bothHands) {
+    return hero.weapon
+      ? `The ${hero.weapon} needs both hands. Take ${name} off, or choose another weapon.`
+      : `The role’s weapon needs both hands. Take ${name} off, or choose another weapon or role.`;
+  }
+  if (!takesHand(item) || pick.choices?.on !== 'second') return '';
+  const none = noSecond(hero, shielded(list, picks));
+  if (!none) return '';
+  const free = !heldBy(list, picks).hands.has('main');
+  return free
+    ? `${none}. Set ${name} to “Main weapon”, or take it off.`
+    : `${none}. Take ${name} off.`;
+}
+
+/** Whether another weapon, or another role, would let them have the pick. */
+export function handWays(
+  hero: Hero,
+  list: ItemList,
+  picks: readonly ItemPick[],
+  pick: ItemPick,
+): { weapon: boolean; role: boolean } {
+  const allows = (other: Hero) => !handFault(other, list, picks, pick, '');
+  const { weapons, roles } = classOf(hero.classSlug);
+  return {
+    weapon: !!weapons?.some((weapon) => allows({ ...hero, weapon })),
+    role: roles.some((role) => allows({ ...hero, role })),
+  };
 }

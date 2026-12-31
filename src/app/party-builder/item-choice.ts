@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ItemLists } from '../core/party/item-lists';
+import { handsOf } from '../core/party/party-hands';
 import { FieldError, memberPath, sameReason } from '../core/party/party-errors';
 import {
   Found,
@@ -27,12 +28,12 @@ import {
   usedItems,
 } from '../core/party/party-items';
 import { ItemReport } from '../core/party/party-result';
-import { Hero, ItemPick, classOf } from '../core/party/party.model';
+import { Hero, ItemPick } from '../core/party/party.model';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
 import { focusAfterRender } from './focus-after-render';
 import { PartId, injectKnow } from './hero-parts';
-import { attunedCount, barred, freeHand } from './item-faults';
+import { attunedCount, barred, freeHand, handFault, handWays, shielded } from './item-faults';
 import { itemRowId, itemsPart, pickedName } from './items-part';
 import { PickGroup, PickList, PickOption } from './pick-list';
 
@@ -66,10 +67,10 @@ function optionOf(item: Item, why: string): PickOption {
 }
 
 /** The list in its groups: what is played, what does nothing, what is not played yet. */
-function groupsOf(list: ItemList, picks: readonly ItemPick[]): PickGroup[] {
+function groupsOf(hero: Hero, list: ItemList, picks: readonly ItemPick[]): PickGroup[] {
   // What this character cannot use stands at the end of its group.
   const options = [...list.items.filter((i) => i.fits), ...list.items.filter((i) => !i.fits)].map(
-    (item) => ({ grade: item.grade, option: optionOf(item, barred(list, picks, item)) }),
+    (item) => ({ grade: item.grade, option: optionOf(item, barred(hero, list, picks, item)) }),
   );
   const group = (title: string, keep: (grade: string) => boolean, fold?: string): PickGroup => ({
     title,
@@ -102,8 +103,12 @@ function rowOf(hero: Hero, list: ItemList | null, pick: ItemPick, answer?: ItemR
   const found = list && findItem(list, pick.item);
   if (!found) return { pick, found: false as const };
   const { item } = found;
-  const takesShield = item.place === 'shield' && item.grade !== 'not-played';
-  const second = pick.choices?.on === 'second';
+  const picks = hero.items!;
+  // A second weapon is offered where they carry one; a pick that stands there
+  // can be moved.
+  const hands =
+    pick.choices?.on === 'second' ||
+    (item.hands.length > 1 && handsOf(hero, shielded(list, picks)).second);
   return {
     pick,
     found: true as const,
@@ -113,11 +118,10 @@ function rowOf(hero: Hero, list: ItemList | null, pick: ItemPick, answer?: ItemR
       value: k.slug,
       name: [k.label, rarityWords(k.rarity)].filter(Boolean).join(', '),
     })),
-    hands: item.hands.length > 1 || second ? HANDS : [],
+    hands: hands ? HANDS : [],
     bases: item.bases,
-    // Only a class whose weapon is chosen can carry one that takes both hands.
-    shield: takesShield && !!classOf(hero.classSlug).weapons,
-    second: second && item.hands.includes('second'),
+    // Where their hands are what is wrong with it, the ways to put that right.
+    ways: handFault(hero, list, picks, pick, '') ? handWays(hero, list, picks, pick) : undefined,
   };
 }
 
@@ -185,7 +189,7 @@ export class ItemChoice {
   });
   protected readonly groups = computed(() => {
     const list = this.list();
-    return list ? groupsOf(list, this.picks()) : [];
+    return list ? groupsOf(this.hero(), list, this.picks()) : [];
   });
 
   /** What the page knows would be refused and what was reported, by the row it stands at. */
@@ -230,7 +234,7 @@ export class ItemChoice {
     this.focus();
     const list = this.list()!;
     const { item } = findItem(list, slug)!;
-    const second = freeHand(list, this.picks(), item) === 'second';
+    const second = freeHand(this.hero(), list, this.picks(), item) === 'second';
     const pick: ItemPick = second ? { item: slug, choices: { on: 'second' } } : { item: slug };
     this.changed.emit({ items: [...this.picks(), pick] });
   }

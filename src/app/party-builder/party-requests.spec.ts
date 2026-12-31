@@ -152,8 +152,10 @@ describe('the request the Party Builder sends', () => {
       { item: 'weapon-2', choices: { on: 'second' as const } },
       { item: 'elven-chain', choices: { base: 'Chain Mail' } },
     ];
-    expect(send([hero(1, 'fighter', { items }), hero(2, 'wizard', { items: [items[0]] })])).toBe(
-      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"items":[{"item":"weapon-2","choices":{"on":"second"}},{"item":"elven-chain","choices":{"base":"Chain Mail"}}]},{"type":"build","level":5,"name":"Hero 2","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
+    // With a bow the fighter carries a second weapon for the magic one.
+    const archer = hero(1, 'fighter', { weapon: 'Longbow', items });
+    expect(send([archer, hero(2, 'wizard', { items: [items[0]] })])).toBe(
+      '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter","weaponName":"Longbow"},"items":[{"item":"weapon-2","choices":{"on":"second"}},{"item":"elven-chain","choices":{"base":"Chain Mail"}}]},{"type":"build","level":5,"name":"Hero 2","role":"controller","genome":{"classSlug":"wizard"}}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
 

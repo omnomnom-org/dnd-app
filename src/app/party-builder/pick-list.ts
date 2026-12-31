@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime } from 'rxjs';
+import { hasWords } from '../core/party/party-spells';
 import { SearchBox } from '../shared/browse/search-box';
 import { FOUND_DELAY_MS } from './spell-picker';
 
@@ -58,6 +59,8 @@ export class PickList {
   readonly label = input.required<string>();
   /** What one of them is called: its plural takes an "s". */
   readonly noun = input.required<string>();
+  /** What one of them is called where the number found is said, when that differs. */
+  readonly countedAs = input('');
   readonly groups = input.required<PickGroup[]>();
   /** What taking none of them is called, when that is a choice. */
   readonly none = input('');
@@ -131,13 +134,14 @@ export class PickList {
     { initialValue: '' },
   );
 
-  /** For screen readers: how many the search found, once it stands. */
+  /** How many the search found, once it stands. */
   protected readonly found = computed(() => {
     const query = this.searched().trim();
     if (!query || query !== this.query().trim()) return '';
     const count = this.matched().reduce((n, group) => n + group.options.length, 0);
     if (!count) return this.find().nothing;
-    return `${count} ${this.noun()}${count === 1 ? '' : 's'} found.`;
+    const noun = this.countedAs() || this.noun();
+    return `${count} ${noun}${count === 1 ? '' : 's'} found.`;
   });
 
   protected take({ value, barred, kinds }: PickOption): void {
@@ -155,7 +159,7 @@ export class PickList {
 
   private matches(option: PickOption, query: string): boolean {
     const text = this.inText() ? `${option.name} ${option.text ?? ''}` : option.name;
-    return text.toLowerCase().includes(query);
+    return hasWords(text, query);
   }
 
   private only(keep: (option: PickOption) => boolean): PickGroup[] {

@@ -224,7 +224,9 @@ describe('the editor of one part of a character', () => {
   });
 
   it('leads from a shield among the items to the weapon', async () => {
-    await openOn('items');
+    await openOn('weapon');
+    choose('.editor app-weapon-choice select', 'Greatsword');
+    click('.editor__next');
     const http = TestBed.inject(HttpTestingController);
     const [request] = http.match((r) => r.url === ITEMS_URL);
     request.flush(itemList('fighter', 1));

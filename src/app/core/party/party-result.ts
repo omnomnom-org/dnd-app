@@ -205,7 +205,7 @@ function byRulesOf(hero: Json): RulesFeat[] {
 }
 
 function itemsOf(entries: Json[], hero: Json): ItemReport[] {
-  const sent = arr(hero['items']).map(obj);
+  const sent = arr(hero['items']).map((item) => obj(item));
   return entries
     .filter((entry) => entry['of'] === 'item')
     .map((entry) => {
@@ -218,7 +218,7 @@ function itemsOf(entries: Json[], hero: Json): ItemReport[] {
 
 function attacksOf(hero: Json): Attack[] {
   return arr(hero['attacks'])
-    .map(obj)
+    .map((entry) => obj(entry))
     .map((attack) => ({
       weapon: str(attack['weapon']),
       toHit: num(attack['toHit']),

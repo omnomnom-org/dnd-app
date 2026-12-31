@@ -8,6 +8,7 @@ import {
   itemName,
   ownItemField,
   readItemList,
+  wornScores,
   unusedBecause,
   withUsedItems,
 } from './party-items';
@@ -81,10 +82,19 @@ describe('the magic items a fight gets', () => {
     expect(unusedBecause(named, { item: 'dwarven-thrower' })).toBe('a species cannot be named yet');
     // What the list does not know is the simulator's to judge.
     expect(unusedBecause(list, { item: 'nothing' })).toBe('');
+    // A hand they do not have is a fault that holds the fight: see item-faults.
     const oneHand = readItemList(itemList('wizard', 1))!;
-    expect(unusedBecause(oneHand, { item: 'weapon-1', choices: { on: 'second' } })).toBe(
-      'this character has no second weapon for it',
-    );
+    expect(unusedBecause(oneHand, { item: 'weapon-1', choices: { on: 'second' } })).toBe('');
+  });
+
+  it('counts no score of an item that is not used', () => {
+    const picks = [{ item: 'amulet-of-health' }];
+    const unfit = {
+      ...list,
+      items: list.items.map((item) => ({ ...item, fits: false })),
+    };
+    expect(wornScores(list, picks)).toBe(true);
+    expect(wornScores(unfit, picks)).toBe(false);
   });
 
   it('leaves out of the party what its list says cannot be used', () => {
@@ -136,11 +146,11 @@ describe('the answer’s word on each pick', () => {
     ]);
   });
 
-  it('gives an item that was not sent no word, though another has its name', () => {
-    const oneHand = readItemList(itemList('wizard', 1))!;
-    const beside = { item: 'weapon-1', choices: { on: 'second' as const } };
-    const main = { item: 'weapon-1' };
-    const answers = answersOf(oneHand, [beside, main], [report('weapon-1', 'One.')]);
-    expect([answers.get(beside), answers.get(main)?.text]).toEqual([undefined, 'One.']);
+  it('gives an item that was not sent no word, though the answer names it', () => {
+    const unsent = { item: 'holy-avenger' };
+    const sent = { item: 'weapon-1' };
+    const reports = [report('holy-avenger', 'None.'), report('weapon-1', 'One.')];
+    const answers = answersOf(list, [unsent, sent], reports);
+    expect([answers.get(unsent), answers.get(sent)?.text]).toEqual([undefined, 'One.']);
   });
 });
