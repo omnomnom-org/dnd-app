@@ -138,6 +138,9 @@ describe('the row "Species"', () => {
     expect(fields(speciesPart)).toEqual(['human-1']);
     expect(fields(featsPart)).not.toContain('human-1');
     expect(fields(featsPart).length).toBeGreaterThan(0);
+    // Nor is a feat of theirs that nobody knows said a second time, among the others.
+    const odd: Hero = { ...human, feats: [{ feat: 'no-such-feat', from: 'species' }] };
+    expect(featsPart.issues(odd, know).map((issue) => issue.field)).not.toContain('human-1');
   });
 
   it('says of what is kept and never offered that it is not used, and holds nothing back', () => {

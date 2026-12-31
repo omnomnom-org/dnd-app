@@ -334,6 +334,8 @@ describe('choosing a species', () => {
     click('.choose');
     expect((await focused()).className).toBe('human__row');
     click('.human__row');
+    // The focus is on the tapped feat, as in a browser: its list goes away with it.
+    document.querySelector<HTMLElement>('.human .pick[data-value="alert"]')!.focus();
     click('.human .pick[data-value="alert"]');
     expect((await focused()).className).toBe('human__row');
     page.remove();
