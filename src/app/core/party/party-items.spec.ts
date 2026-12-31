@@ -7,6 +7,7 @@ import {
   itemName,
   ownItemField,
   readItemList,
+  wornScores,
   unusedBecause,
   withUsedItems,
 } from './party-items';
@@ -64,6 +65,16 @@ describe('the magic items a fight gets', () => {
     // A hand they do not have is a fault that holds the fight: see item-faults.
     const oneHand = readItemList(itemList('wizard', 1))!;
     expect(unusedBecause(oneHand, { item: 'weapon-1', choices: { on: 'second' } })).toBe('');
+  });
+
+  it('counts no score of an item that is not used', () => {
+    const picks = [{ item: 'amulet-of-health' }];
+    const unfit = {
+      ...list,
+      items: list.items.map((item) => ({ ...item, fits: false })),
+    };
+    expect(wornScores(list, picks)).toBe(true);
+    expect(wornScores(unfit, picks)).toBe(false);
   });
 
   it('leaves out of the party what its list says cannot be used', () => {

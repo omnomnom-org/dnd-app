@@ -330,6 +330,11 @@ describe('the lists of the choice', () => {
       expect.objectContaining({ id: 'discoveries', behind: 0, shown: ['sleep'] }),
     ]);
     expect(rowsOf(bard, bard.standard, { query: 'zzz' })).toEqual([]);
+    // The words in any order, and in the name only.
+    const found = rowsOf(bard, bard.standard, { query: 'word  healing' });
+    expect(found.flatMap((section) => section.shown)).toEqual(['healing-word']);
+    const told = { ...bard, spells: bard.spells.map((s) => ({ ...s, text: 'Heals a friend.' })) };
+    expect(rowsOf(told, told.standard, { query: 'friend' })).toEqual([]);
   });
 
   it('fixes what is always prepared, with its reason', () => {

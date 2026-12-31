@@ -9,6 +9,9 @@ import { Hero, ItemPick, classOf } from '../core/party/party.model';
 
 export const TAKEN = 'already taken';
 
+/** The one item of which the simulator takes several. */
+const SEVERAL = 'ioun-stone';
+
 /** The one place of its kind on the body, in words that follow "They already". */
 const PLACES: Record<string, string> = {
   armor: 'wear armor',
@@ -94,7 +97,7 @@ function clash(held: Held, item: Item, hand: Hand | null): string {
     const other = hand ? held.hands.get(hand) : [...held.hands.values()].join(' and ');
     return other ? `They already hold a magic weapon: ${other}` : '';
   }
-  if (held.items.has(item.slug)) return TAKEN;
+  if (held.items.has(item.slug) && item.slug !== SEVERAL) return TAKEN;
   const worn = item.place ? held.places.get(item.place) : undefined;
   return worn ? `They already ${PLACES[item.place!]}: ${worn}` : '';
 }

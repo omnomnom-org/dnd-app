@@ -1,7 +1,14 @@
 // The part "Magic items" of a card: what its row says, and each change of it as a
 // sentence. Names, texts and grades are the simulator's, once a list is loaded.
 
-import { ItemList, MAX_ITEMS, itemName, unusedBecause, usedItems } from '../core/party/party-items';
+import {
+  ItemList,
+  MAX_ITEMS,
+  itemName,
+  unoffered,
+  unusedBecause,
+  usedItems,
+} from '../core/party/party-items';
 import { nameOfSlug } from '../core/party/party-spells';
 import { Hero, ItemPick } from '../core/party/party.model';
 import type { HeroPart, Issue, Know } from './hero-parts';
@@ -53,6 +60,10 @@ function faultOf(
   }
   const unused = unusedBecause(list, pick);
   if (unused) return { text: `${name} is not used: ${unused}.`, blocks: false };
+  if (unoffered(list, pick)) {
+    const text = `${name} was kept with a choice the simulator does not offer. Take it off and add it again.`;
+    return { text, blocks: true };
+  }
   if (clash) return { text: clashSentence(name, clash), blocks: true };
   const hands = handFault(hero, list, hero.items!, pick, name);
   return hands ? { text: hands, blocks: true } : null;

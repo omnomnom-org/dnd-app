@@ -133,6 +133,23 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
 }
 
+/**
+ * Whether a pick has a form that the list does not offer, as a kept party that was
+ * changed by hand can: no kind of an item that comes in kinds, or a choice that
+ * the item does not have.
+ */
+export function unoffered(list: ItemList, { item: slug, choices }: ItemPick): boolean {
+  const found = findItem(list, slug);
+  if (!found) return false;
+  const { item, kind } = found;
+  const base = choices?.base;
+  return (
+    (!kind && item.kinds.length > 0) ||
+    (!!base && !item.bases.includes(base)) ||
+    (!!choices?.on && !item.hands.length)
+  );
+}
+
 /** The picks that a fight gets: those the list of this class and level can use. */
 export const usedItems = (list: ItemList, picks: readonly ItemPick[]): ItemPick[] =>
   picks.filter((pick) => !unusedBecause(list, pick));

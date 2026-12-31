@@ -153,7 +153,7 @@ describe('choosing magic items', () => {
       'Ring of Protection',
       'Stone of Good Luck (Luckstone)',
     ]);
-    expect(clean(find('app-pick-list [role="status"]'))).toBe('3 items found.');
+    expect(clean(find('app-pick-list [role="status"]'))).toBe('3 magic items found.');
     type('nothing in a fight');
     expect(names()).toEqual(['Bag of Holding']);
     // A kind is searched with its item.
@@ -161,6 +161,60 @@ describe('choosing magic items', () => {
     expect(names()).toEqual(['Belt of Giant Strength']);
     type('zzz');
     expect(clean(find('app-pick-list p.hint'))).toBe('No item with those words.');
+  });
+
+  it('takes the words of a search in any order, and shows the number found', async () => {
+    const found = () => find('app-pick-list [role="status"]');
+    const settle = async () => {
+      await new Promise((done) => setTimeout(done, 700));
+      fixture.detectChanges();
+    };
+    open();
+    type('giant  belt');
+    expect(names()).toEqual(['Belt of Giant Strength']);
+    await settle();
+    expect(clean(found())).toBe('1 magic item found.');
+    expect(found().classList).not.toContain('visually-hidden');
+    type('giant cloak');
+    expect(names()).toEqual([]);
+    await settle();
+    // That nothing was found stands where the list would be, and is not shown twice.
+    expect(found().classList).toContain('visually-hidden');
+  });
+
+  it('puts the focus on the way to add another after one is added or removed', async () => {
+    open();
+    click(option('cloak-of-protection'));
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('add-item-1');
+    (document.activeElement as HTMLElement).blur();
+    click('.item__remove');
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('add-item-1');
+  });
+
+  it('puts what they cannot use at the end, and opens no kinds of it', () => {
+    open(wizard);
+    const greyed = all('app-pick-list h4 + ul')[0];
+    const flags = [...greyed.children].map((row) => !!row.querySelector('.barred'));
+    expect(flags).toContain(true);
+    expect(flags.slice(flags.indexOf(true))).not.toContain(false);
+    const armor = find(option('armor'));
+    expect(armor.getAttribute('aria-disabled')).toBe('true');
+    expect(armor.getAttribute('aria-expanded')).toBeNull();
+    armor.click();
+    fixture.detectChanges();
+    expect(page.querySelector(option('armor-1'))).toBeNull();
+  });
+
+  it('closes the open list for another character, and for another class', () => {
+    open();
+    set({ ...hero, id: 2 });
+    expect(page.querySelector('app-pick-list')).toBeNull();
+    click('.add');
+    set({ ...hero, classSlug: 'wizard' });
+    serve();
+    expect(page.querySelector('app-pick-list')).toBeNull();
   });
 
   it('opens the kinds of an item with their rarity, and adds the one taken', () => {
@@ -347,6 +401,17 @@ describe('choosing magic items', () => {
     expect(find('#item-1-1').getAttribute('aria-describedby')).toBe('item-1-1-faults');
     expect(page.querySelector('#item-1-0 .faults')).toBeNull();
     expect(clean(find('#items-1-faults'))).toBe('too much at once');
+
+    // The page's own words and the simulator's, which end without a full stop.
+    set(carrying('wand-of-nothing'));
+    fixture.componentRef.setInput('reported', [
+      {
+        field: 'party[0].items[0].item',
+        message: 'Wand of Nothing is not a magic item the simulator knows',
+      },
+    ]);
+    fixture.detectChanges();
+    expect(all('#item-1-0 .faults li')).toHaveLength(1);
   });
 
   it('offers no more than the request takes', () => {

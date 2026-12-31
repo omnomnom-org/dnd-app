@@ -78,6 +78,62 @@ describe('the row of the magic items', () => {
     ]);
   });
 
+  it('lets them have several Ioun Stones, and counts each toward attunement', () => {
+    const two = carrying('ioun-stone', 'ioun-stone');
+    expect(issues(two)).toEqual([]);
+    expect(barred(two, list, two.items!, item('ioun-stone'))).toBe('');
+    expect(issues(carrying('ioun-stone', 'ioun-stone', 'ioun-stone', 'ioun-stone'))).toEqual([
+      ['4 items need attunement, and they can attune to 3.', true, 'items-1'],
+    ]);
+  });
+
+  it('says of the same item in one place that it is picked twice', () => {
+    expect(issues(carrying('boots-of-speed', 'boots-of-speed'))).toEqual([
+      ['Boots of Speed is picked twice. Take one off.', true, 'item-1-1'],
+    ]);
+  });
+
+  it('counts attunement by the number of the list', () => {
+    const thief = readItemList({ ...itemList('fighter', 13), attunement: 4 })!;
+    const knows = {
+      items: { listOf: () => thief, item: (slug: string) => findItem(thief, slug) },
+    } as unknown as Know;
+    const four = [
+      'cloak-of-protection',
+      'ring-of-protection',
+      'amulet-of-health',
+      'stone-of-good-luck',
+    ];
+    expect(itemsPart.issues(carrying(...four), knows)).toEqual([]);
+    expect(itemsPart.issues(carrying(...four, 'ioun-stone'), knows).map((i) => i.text)).toEqual([
+      '5 items need attunement, and they can attune to 4.',
+    ]);
+  });
+
+  it('holds the fight for more items than the request takes', () => {
+    const tooMany = 'A character has at most 20 magic items. Take 1 off.';
+    const many = (n: number) => carrying(...Array.from({ length: n }, () => 'bag-of-holding'));
+    expect(issues(many(21))).toContainEqual([tooMany, true, 'items-1']);
+    expect(issues(many(20)).map(([, , field]) => field)).not.toContain('items-1');
+  });
+
+  it('holds the fight for a kept pick with a choice that the list does not offer', () => {
+    const odd: ItemPick[] = [
+      { item: 'weapon' },
+      { item: 'belt-of-giant-strength' },
+      { item: 'cloak-of-protection', choices: { base: 'Chain Mail' } },
+      { item: 'elven-chain', choices: { base: 'Plate Armor' } },
+      { item: 'bag-of-holding', choices: { on: 'second' } },
+    ];
+    for (const pick of odd) {
+      expect(issues({ ...hero, items: [pick] })).toEqual([
+        [expect.stringContaining('was kept with a choice'), true, 'item-1-0'],
+      ]);
+    }
+    const offered: ItemPick = { item: 'elven-chain', choices: { base: 'Chain Mail' } };
+    expect(issues({ ...hero, items: [offered] })).toEqual([]);
+  });
+
   it('leads a refusal to the row of its item, and the rest to the items', () => {
     expect(itemsPart.control!(carrying('armor-1'), 'items[0].choices.base')).toBe('item-1-0');
     expect(itemsPart.control!(carrying('armor-1'), 'items')).toBe('items-1');
@@ -91,6 +147,11 @@ describe('the row of the magic items', () => {
       'Ring of Protection is taken off.',
     );
     expect(itemsPart.said(one, hero, know)).toBe('Armor +1 is taken off.');
+    const three = carrying('armor-1', 'ring-of-protection', 'bag-of-holding');
+    const ends = [three.items![0], three.items![2]];
+    expect(itemsPart.said(three, { ...hero, items: ends }, know)).toBe(
+      'Ring of Protection is taken off.',
+    );
     expect(itemsPart.said(two, hero, know)).toBe('All magic items are taken off.');
     expect(itemsPart.said(one, carrying('armor-2'), know)).toBe('Armor +1 is changed.');
     expect(itemsPart.back!.apply(two)).toEqual({ items: undefined });
@@ -138,6 +199,22 @@ describe('what cannot be had together', () => {
       { item: 'amulet-of-health' },
     );
     expect(barred(hero, list, three, item('cloak-of-protection'))).toBe('');
+  });
+});
+
+describe('a played weapon without a bonus', () => {
+  // None of the sample's is played: the Flame Tongue of a later simulator.
+  const listed = itemList('fighter', 5);
+  const played = readItemList({
+    ...listed,
+    items: listed.items.map((entry) =>
+      entry.slug === 'flame-tongue' ? { ...entry, grade: 'full' } : entry,
+    ),
+  })!;
+
+  it('is not held twice, though two bonus weapons are', () => {
+    const twice = [{ item: 'flame-tongue' }, { item: 'flame-tongue' }];
+    expect([...itemClashes(played, twice)]).toEqual([[1, 'already taken']]);
   });
 });
 
