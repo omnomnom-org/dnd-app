@@ -212,7 +212,7 @@ describe('choosing magic items', () => {
     set({ ...hero, id: 2 });
     expect(page.querySelector('app-pick-list')).toBeNull();
     click('.add');
-    set({ ...hero, classSlug: 'wizard' });
+    set({ ...hero, id: 2, classSlug: 'wizard' });
     serve();
     expect(page.querySelector('app-pick-list')).toBeNull();
   });
