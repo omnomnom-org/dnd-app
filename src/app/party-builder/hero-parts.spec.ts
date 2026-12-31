@@ -226,7 +226,6 @@ describe('a new part', () => {
     issues: () => [{ text: 'The wand needs attunement.', blocks: false }],
     back: {
       label: 'Back to no items',
-      said: 'No items.',
       decided: 'None.',
       apply: () => ({ weapon: undefined, name: 'Empty-handed' }),
     },

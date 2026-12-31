@@ -23,7 +23,7 @@ import {
 import { fightProblem, findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party/party-roster';
 import { abilityAt, scoreProblem, withChange } from '../core/party/party-scores';
-import { sentHeroes, spellProblem } from '../core/party/party-spells';
+import { sentHeroes } from '../core/party/party-spells';
 import {
   CLASSES,
   classOf,
@@ -501,9 +501,7 @@ export class PartyBuilder {
     const fight = fightOf(this.fight());
     const theirs = heroes.filter((hero) => this.blocking(hero).length);
     // What is wrong with a character is listed already; the fight is checked all the same.
-    const problem = theirs.length
-      ? fightProblem(fight)
-      : (findProblem(heroes, fight) ?? spellProblem(heroes, this.spells.listOf, this.spells.spell));
+    const problem = theirs.length ? fightProblem(fight) : findProblem(heroes, fight);
     if (theirs.length || problem) {
       const others = problem ? [problem] : [];
       this.held.set({ theirs: new Set(theirs.map((hero) => hero.id)), others });
