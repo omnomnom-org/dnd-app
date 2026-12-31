@@ -29,8 +29,10 @@ const noFeats: Know['feats'] = {
   background: () => undefined,
 };
 const noItems: Know['items'] = { listOf: () => null, item: () => undefined };
+const noSpecies: Know['species'] = { listOf: () => null, species: () => undefined };
 const loaded: Know = {
   items: noItems,
+  species: noSpecies,
   listOf: () => list,
   spell: (slug) => list.spells.find((s) => s.slug === slug),
   feats: noFeats,
@@ -40,6 +42,7 @@ const unloaded: Know = {
   spell: () => undefined,
   feats: noFeats,
   items: noItems,
+  species: noSpecies,
 };
 const part = (id: PartId) => PARTS.find((p) => p.id === id)!;
 const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
@@ -51,9 +54,10 @@ const without = { ...standard, prepared: standard.prepared.slice(1) };
 describe('the parts of a character', () => {
   it('are those of the class, in the order of the card', () => {
     const ids = (who: Hero) => partsOf(PARTS, who).map((p) => p.id);
-    expect(ids(hero)).toEqual(['basics', 'feats', 'scores', 'weapon', 'items']);
-    expect(ids(wizard)).toEqual(['basics', 'feats', 'scores', 'spells', 'items']);
-    expect(ids({ ...hero, classSlug: 'monk' })).toEqual(['basics', 'feats', 'scores', 'items']);
+    expect(ids(hero)).toEqual(['basics', 'species', 'feats', 'scores', 'weapon', 'items']);
+    expect(ids(wizard)).toEqual(['basics', 'species', 'feats', 'scores', 'spells', 'items']);
+    const monk: Hero = { ...hero, classSlug: 'monk' };
+    expect(ids(monk)).toEqual(['basics', 'species', 'feats', 'scores', 'items']);
   });
 
   it('claim the paths of the simulator’s errors, and leave the rest with the name', () => {

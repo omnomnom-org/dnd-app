@@ -332,24 +332,42 @@ describe('FightResult', () => {
   const some = 'Items and species of the role are not chosen yet.';
 
   it.each([
-    [[{}, {}], 'Species are not played yet.'],
-    [
-      [incomplete(none), incomplete(none)],
-      'Species are not played yet, and feats, items and species of the role are not chosen yet.',
-    ],
+    [[incomplete(none), incomplete(none)], none],
     // Somebody named feats: the sentence about whoever did not is the one that holds.
-    [
-      [incomplete(some), incomplete(none)],
-      'Species are not played yet, and feats, items and species of the role are not chosen yet.',
-    ],
-    [
-      [incomplete(some), {}],
-      'Species are not played yet, and items and species of the role are not chosen yet.',
-    ],
+    [[incomplete(some), incomplete(none)], none],
+    [[incomplete(some), {}], some],
   ])('says once what is missing for the party', (heroNotes, sentence) => {
     show({ result: result({}, { members: heroNotes.map((hero) => member(hero)) }) });
-    expect(text()).toContain(sentence);
-    expect(text().split('are not played yet')).toHaveLength(2);
+    expect(text().split(sentence)).toHaveLength(2);
+    expect(text().split('are not chosen yet')).toHaveLength(2);
+  });
+
+  it('adds no sentence of its own about what is missing', () => {
+    show({ result: result({}, { members: [member(), member()] }) });
+    expect(text()).toContain('Before you trust this number');
+    expect(text()).not.toContain('not chosen yet');
+    expect(text()).not.toContain('Species are not played');
+  });
+
+  it('folds the species’ traits of a character under their own line', () => {
+    const trait = (name: string, text: string) => ({ of: 'trait', name, grade: 'partial', text });
+    const two = [trait('Lucky', 'A 1 is rolled again.'), trait('Brave', 'Not easily frightened.')];
+    const one = [trait('Lucky', 'On.')];
+    const both = [member({ fidelity: { entries: two } }), member({ fidelity: { entries: one } })];
+    show({ result: result({}, { members: both }) });
+    const fold = (at: number) => page.querySelectorAll('.member__traits')[at];
+    expect(fold(0).tagName).toBe('DETAILS');
+    expect((fold(0) as HTMLDetailsElement).open).toBe(false);
+    expect(fold(0).querySelector('summary')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Their 2 species traits, as the simulator plays them',
+    );
+    expect([...fold(0).querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      'Lucky: A 1 is rolled again.',
+      'Brave: Not easily frightened.',
+    ]);
+    expect(fold(1).querySelector('summary')!.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'Their species trait, as the simulator plays it',
+    );
   });
 
   it('gives no word of its own for the tier', () => {

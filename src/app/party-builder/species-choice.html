@@ -1,0 +1,228 @@
+<div
+  class="species"
+  tabindex="-1"
+  role="group"
+  [id]="'species-' + hero().id"
+  [attr.aria-label]="'Species of ' + hero().name"
+  [attr.aria-describedby]="
+    refused().has('species-' + hero().id) ? 'species-' + hero().id + '-faults' : null
+  "
+>
+  <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'species-' + hero().id }" />
+
+  @if (state()?.status === 'failed') {
+    <app-load-error
+      heading="The list of species did not load"
+      [message]="failure()"
+      (retry)="retry()"
+    />
+  } @else if (!rows()) {
+    <app-skeleton height="2.75rem" />
+  } @else {
+    <ul class="list">
+      @for (row of rows(); track row.slug) {
+        <li class="one" [class.one--chosen]="row.slug === chosen()">
+          <h3>
+            <button
+              type="button"
+              class="one__head"
+              [id]="'species-' + hero().id + '-' + row.slug"
+              [attr.aria-expanded]="open() === row.slug"
+              (click)="toggle(row.slug)"
+            >
+              <span class="one__name">{{ row.name }}</span>
+              <span class="visually-hidden">, </span>
+              <span class="one__aside">
+                @if (row.slug === chosen()) {
+                  <span class="one__chosen">Chosen</span>
+                }
+                @if (row.speed) {
+                  @if (row.slug === chosen()) {
+                    <span class="visually-hidden">, </span>
+                  }
+                  <span>Speed {{ row.speed }} feet</span>
+                }
+              </span>
+              <span class="visually-hidden">, </span>
+              <span class="one__line">{{ row.line }}</span>
+            </button>
+          </h3>
+          @if (open() === row.slug) {
+            <div class="one__body">
+              @if (row.slug !== chosen()) {
+                <button type="button" class="btn btn--primary choose" (click)="choose(row.slug)">
+                  Choose<span class="visually-hidden"> {{ row.name }}</span>
+                </button>
+                @if (row.comes) {
+                  <p class="hint">{{ row.comes }}</p>
+                }
+              } @else {
+                @for (line of stray(); track line) {
+                  <p class="hint">{{ line }}</p>
+                }
+                @if (row.options.length) {
+                  <fieldset
+                    tabindex="-1"
+                    [id]="'option-' + hero().id"
+                    [attr.aria-describedby]="
+                      refused().has('option-' + hero().id)
+                        ? 'option-' + hero().id + '-faults'
+                        : null
+                    "
+                  >
+                    <legend>{{ row.optionName }}</legend>
+                    <ng-container
+                      *ngTemplateOutlet="faults; context: { $implicit: 'option-' + hero().id }"
+                    />
+                    @for (entry of row.options; track entry.slug) {
+                      <label class="option">
+                        <input
+                          type="radio"
+                          [value]="entry.slug"
+                          [name]="'option-' + hero().id"
+                          [checked]="entry.slug === option()"
+                          (change)="chooseOption(entry.slug)"
+                        />
+                        <span>
+                          <span>{{ entry.name }}</span>
+                          @for (trait of entry.traits; track $index) {
+                            <span class="note">
+                              <span class="visually-hidden">, </span>
+                              @if (trait.mark) {
+                                <span class="mark">{{ trait.mark }}.</span>&ngsp;
+                              }
+                              @if (trait.later) {
+                                <span class="mark">{{ trait.later }}.</span>&ngsp;
+                              }
+                              {{ trait.text }}
+                            </span>
+                          }
+                        </span>
+                      </label>
+                    }
+                  </fieldset>
+                }
+                @if (row.slug === HUMAN) {
+                  <ng-container [ngTemplateOutlet]="humanFeat" />
+                }
+              }
+
+              @if (row.traits.length) {
+                <ul class="traits">
+                  @for (trait of row.traits; track $index) {
+                    <ng-container *ngTemplateOutlet="traitLine; context: { $implicit: trait }" />
+                  }
+                </ul>
+              }
+              @if (row.idle.length) {
+                <button
+                  type="button"
+                  class="btn btn--ghost more"
+                  [attr.aria-expanded]="idleShown()"
+                  (click)="idleShown.set(!idleShown())"
+                >
+                  {{ row.idleSaid }}
+                </button>
+                @if (idleShown()) {
+                  <ul class="traits">
+                    @for (trait of row.idle; track $index) {
+                      <ng-container *ngTemplateOutlet="traitLine; context: { $implicit: trait }" />
+                    }
+                  </ul>
+                }
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+  <p class="visually-hidden species__news" role="status">{{ news() }}</p>
+</div>
+
+<ng-template #traitLine let-trait>
+  <li>
+    <b>{{ trait.name }}.</b>&ngsp;
+    @if (trait.mark) {
+      <span class="mark">{{ trait.mark }}.</span>&ngsp;
+    }
+    @if (trait.later) {
+      <span class="mark">{{ trait.later }}.</span>&ngsp;
+    }
+    {{ trait.text }}
+  </li>
+</ng-template>
+
+<ng-template #humanFeat>
+  <div
+    class="human"
+    tabindex="-1"
+    role="group"
+    aria-label="Their Origin feat"
+    [id]="'human-' + hero().id"
+    [attr.aria-describedby]="
+      refused().has('human-' + hero().id) ? 'human-' + hero().id + '-faults' : null
+    "
+  >
+    <ng-container *ngTemplateOutlet="faults; context: { $implicit: 'human-' + hero().id }" />
+    @if (featFailure()) {
+      <app-load-error
+        heading="The list of feats did not load"
+        [message]="featFailure()"
+        (retry)="retryFeats()"
+      />
+    } @else if (human(); as theirs) {
+      @if (theirs.full) {
+        <p class="hint">At most 20 feats can be named.</p>
+      } @else {
+        <button
+          type="button"
+          class="human__row"
+          [attr.aria-expanded]="picking()"
+          (click)="picking.set(!picking())"
+        >
+          <span class="human__title">Their Origin feat</span>
+          <span class="visually-hidden">, </span>
+          <span class="human__value">{{ theirs.value }}</span>
+          <span class="visually-hidden">, </span>
+          <span class="human__act">{{ act() }}</span>
+        </button>
+        @if (picking()) {
+          <app-pick-list
+            label="Their Origin feat"
+            noun="feat"
+            none="None for now"
+            [groups]="theirs.groups"
+            [chosen]="theirs.pick?.feat ?? ''"
+            (picked)="takeFeat($event)"
+          />
+        } @else if (theirs.feat) {
+          <app-feat-detail
+            [hero]="hero()"
+            [feat]="theirs.feat"
+            [choices]="theirs.pick!.choices"
+            [before]="theirs.before"
+            [name]="'human-' + hero().id"
+            (changed)="chooseWith(theirs.pick!, $event)"
+          />
+        } @else if (theirs.pick) {
+          <p class="hint">The simulator does not know this feat.</p>
+        } @else {
+          <p class="hint">They have one more feat to choose.</p>
+        }
+      }
+    } @else {
+      <app-skeleton height="2.75rem" />
+    }
+  </div>
+</ng-template>
+
+<ng-template #faults let-place>
+  @if (refused().get(place); as lines) {
+    <ul class="faults" [id]="place + '-faults'">
+      @for (line of lines; track $index) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  }
+</ng-template>

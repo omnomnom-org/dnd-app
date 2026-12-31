@@ -25,6 +25,7 @@ import { focusAfterRender } from './focus-after-render';
 import { HeroBasics } from './hero-basics';
 import { HERO_PARTS, HeroPart, PartId, injectKnow, partsOf } from './hero-parts';
 import { ScoreChoice } from './score-choice';
+import { SpeciesChoice } from './species-choice';
 import { SpellChoice } from './spell-choice';
 import { WeaponChoice } from './weapon-choice';
 
@@ -36,7 +37,16 @@ import { WeaponChoice } from './weapon-choice';
 @Component({
   selector: 'app-hero-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, FeatChoice, HeroBasics, ItemChoice, ScoreChoice, SpellChoice, WeaponChoice],
+  imports: [
+    Icon,
+    FeatChoice,
+    HeroBasics,
+    ItemChoice,
+    ScoreChoice,
+    SpeciesChoice,
+    SpellChoice,
+    WeaponChoice,
+  ],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
   // For the tap beside the sheet. The keyboard's way out is Escape, the dialog's (cancel).
@@ -120,9 +130,10 @@ export class HeroEditor {
   }
 
   protected goBack(apply: (hero: Hero) => Partial<Hero>): void {
+    const near = this.current()?.near?.(this.hero()!) ?? [];
     this.changed.emit(apply(this.hero()!));
     // The button that was tapped goes away.
-    focusAfterRender(this.host, '#ed-title', this.injector);
+    focusAfterRender(this.host, [...near, '#ed-title'], this.injector);
   }
 
   protected close(): void {

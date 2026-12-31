@@ -10,6 +10,7 @@ import {
   sentFeats,
 } from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
+import { speciesFeat } from '../core/party/party-species';
 import { nameOfSlug } from '../core/party/party-spells';
 import {
   ABILITIES,
@@ -37,16 +38,23 @@ export interface FeatFault {
   text: string;
 }
 
-/** The picks that the fight gets, in the order of the page: by level, then from elsewhere. */
+/** Where a pick stands in the page's order: from being human, by level, from elsewhere. */
+export const orderOf = (pick: FeatPick) => (pick.from === 'species' ? 0 : (pick.level ?? 99));
+
+/** The picks that the fight gets, in that order. */
 function sent(hero: Hero): FeatPick[] {
+  const human = speciesFeat(hero);
   return (hero.feats ?? [])
-    .filter((p) => p.from === 'other' || (p.from === 'class' && p.level! <= hero.level))
-    .sort((a, b) => (a.level ?? 99) - (b.level ?? 99));
+    .filter(
+      (p) => p === human || p.from === 'other' || (p.from === 'class' && p.level! <= hero.level),
+    )
+    .sort((a, b) => orderOf(a) - orderOf(b));
 }
 
 /** The id of the row of the editor where a pick stands. */
 export function rowOf(hero: Hero, pick: FeatPick): string {
   if (pick.from === 'class') return `level-${hero.id}-${pick.level}`;
+  if (pick.from === 'species') return `human-${hero.id}`;
   const others = (hero.feats ?? []).filter((p) => p.from === 'other');
   return `other-${hero.id}-${others.indexOf(pick)}`;
 }
@@ -172,6 +180,12 @@ function faultOf(
   return initiateClash(pick.choices?.list, earlier);
 }
 
+/** Where a pick was had, in words that end a sentence. */
+function placeOf({ from, level }: FeatPick): string {
+  if (from === 'species') return 'from being human';
+  return from === 'class' ? `at level ${level}` : 'from elsewhere';
+}
+
 /**
  * Each pick the simulator would refuse, with the row where it can be put right.
  * A pick has one fault at most; of two of a kind the later one has it.
@@ -190,7 +204,7 @@ export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
     const earlier = had.get(feat.slug) ?? [];
     const text = faultOf(hero, list, { pick, feat }, { earlier, twoInitiates });
     if (text) faults.push({ field: rowOf(hero, pick), text });
-    const at = pick.from === 'class' ? `at level ${pick.level}` : 'from elsewhere';
+    const at = placeOf(pick);
     had.set(feat.slug, [
       ...earlier,
       { list: pick.choices?.list, where: `they have it ${at}`, who: `the one ${at}` },

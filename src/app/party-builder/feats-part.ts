@@ -3,8 +3,9 @@
 
 import { sentFeats } from '../core/party/party-feats';
 import { nameOfSlug } from '../core/party/party-spells';
+import { asPlayed, speciesFeat } from '../core/party/party-species';
 import { ABILITIES, AbilityKey, FeatPick, Hero } from '../core/party/party.model';
-import { featFaults, rowOf } from './feat-faults';
+import { featFaults, orderOf, rowOf } from './feat-faults';
 import type { HeroPart, Know } from './hero-parts';
 import { listed } from './old-result';
 
@@ -34,12 +35,19 @@ export function raisePhrase(raise: readonly AbilityKey[]): string {
     .join(' and ');
 }
 
-/** The feats that the fight gets: the background's own first, then by level. */
+/** Without a feat of a human that the choice does not offer: that one counts as not chosen. */
+const played = (hero: Hero, know: Know) => asPlayed(hero, null, know.feats.listOf(hero));
+
+/** Whether somebody picked anything here; the feat from being human is picked under Species. */
+const pickedHere = (hero: Hero) =>
+  !!hero.background || !!hero.feats?.some((pick) => pick.from !== 'species');
+
+/** The feats that the fight gets: those that are given first, then by level. */
 function usedFeats(hero: Hero, know: Know): { slug: string; pick?: FeatPick }[] {
   const background = hero.background && know.feats.background(hero.background.slug);
-  const picks = (sentFeats(hero).feats ?? [])
+  const picks = (sentFeats(played(hero, know)).feats ?? [])
     .filter((pick) => pick.from !== 'background')
-    .sort((a, b) => (a.level ?? 99) - (b.level ?? 99));
+    .sort((a, b) => orderOf(a) - orderOf(b));
   return [
     ...(background ? [{ slug: background.feat }] : []),
     ...picks.map((pick) => ({ slug: pick.feat, pick })),
@@ -65,6 +73,7 @@ export function featRow(hero: Hero, path: string): string {
   if (!pick) return `feats-${id}`;
   if (pick.from === 'class') return `level-${id}-${pick.level}`;
   if (pick.from === 'background') return `background-${id}`;
+  if (pick.from === 'species') return `human-${id}`;
   const before = sent.slice(0, sent.indexOf(pick)).filter((other) => other.from === 'other');
   return `other-${id}-${before.length}`;
 }
@@ -124,13 +133,18 @@ export const featsPart: HeroPart = {
   control: featRow,
   line(hero, know) {
     const { background } = hero;
-    if (!background && !hero.feats?.length) return { text: 'By the rules', yours: false };
+    if (!pickedHere(hero)) {
+      const human = speciesFeat(played(hero, know));
+      const given = human ? `, and ${pickName(human.feat, human, know)} from being human` : '';
+      return { text: `By the rules${given}`, yours: false };
+    }
     const feats = usedFeats(hero, know);
     const from = background ? [backgroundName(background.slug, know)] : [];
     const names = [...from, ...feats.map(({ slug, pick }) => pickName(slug, pick, know))];
     const rest = names.length - PICKS_NAMED;
-    // The background is named already: its own feat is not counted again.
-    const picked = feats.filter(({ pick }) => pick).length;
+    // The background is named already: its own feat is not counted again, nor is one that was
+    // picked under Species.
+    const picked = feats.filter(({ pick }) => pick && pick.from !== 'species').length;
     const count = `${picked} ${picked === 1 ? 'feat' : 'feats'}`;
     return {
       text:
@@ -156,8 +170,8 @@ export const featsPart: HeroPart = {
           ]
         : [];
     for (const pick of hero.feats ?? []) {
-      // The background's feat is the list's own.
-      if (pick.from === 'background') continue;
+      // The background's feat is the list's own; the one from being human stands under Species.
+      if (pick.from === 'background' || pick.from === 'species') continue;
       if (pick.from === 'class' && pick.level! > hero.level) {
         issues.push({
           text: `${featName(pick.feat, know)} is not used: they get a feat at level ${pick.level}, and they are level ${hero.level}.`,
@@ -171,7 +185,9 @@ export const featsPart: HeroPart = {
       }
     }
     issues.push(
-      ...featFaults(hero, list).map(({ text, field }) => ({ text, field, blocks: true })),
+      ...featFaults(played(hero, know), list)
+        .filter(({ field }) => field !== `human-${hero.id}`)
+        .map(({ text, field }) => ({ text, field, blocks: true })),
     );
     return issues;
   },
@@ -183,7 +199,12 @@ export const featsPart: HeroPart = {
   back: {
     label: 'Back to the rules',
     decided: 'By the rules.',
-    apply: () => ({ background: undefined, feats: undefined }),
+    apply: (hero) => ({
+      background: undefined,
+      feats: hero.feats?.some((pick) => pick.from === 'species')
+        ? picksFrom(hero, 'species')
+        : undefined,
+    }),
   },
   said(before, after, know) {
     const unmoved = (from: FeatPick['from']) =>
@@ -194,7 +215,7 @@ export const featsPart: HeroPart = {
         (unmoved('class') && otherSaid(before, after, know));
       if (one) return one;
     }
-    if (!after.background && !after.feats && before.feats?.length) return AGAIN;
+    if (!pickedHere(after) && before.feats?.some((pick) => pick.from !== 'species')) return AGAIN;
     const was = before.background;
     const now = after.background;
     if (now?.slug !== was?.slug) {

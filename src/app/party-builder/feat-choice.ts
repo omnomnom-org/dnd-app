@@ -26,6 +26,7 @@ import {
 } from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
 import { gradeNote } from '../core/party/party-spells';
+import { speciesFeat } from '../core/party/party-species';
 import {
   ABILITIES,
   AbilityKey,
@@ -173,6 +174,12 @@ export class FeatChoice {
       ? 'By the rules: your scores stay as they are'
       : 'By the rules: raises the best score',
   );
+
+  /** The feat that being human gives, by name: it is chosen under Species. */
+  protected readonly fromHuman = computed(() => {
+    const pick = speciesFeat(this.hero());
+    return pick && pickName(pick.feat, pick, this.know);
+  });
 
   /** A row for each level at which the class has given a feat by now. */
   protected readonly levels = computed(() => {

@@ -48,8 +48,9 @@ fight, when Play is pressed.
    (`core/party/party-draft.ts`), or it is gone after a reload.
 2. An entry in `PARTS` (`party-builder/hero-parts.ts`) and its id in `PartId`: the line of the
    row, what stands in the way of a fight, what a change is called, and which of the
-   simulator's errors belong to it (`paths`, `control`). The order of `PARTS` is the order of
-   the rows and of the editor's steps. What it needs to have heard from the simulator (spell
+   simulator's errors belong to it (`paths`, `control`; `claims` for a path under another
+   part's name, as the feat of a human). The order of `PARTS` is the order of the rows and of
+   the editor's steps. What it needs to have heard from the simulator (spell
    lists, feats) stands in `Know`, which `injectKnow()` fills.
 3. An editor component that takes `hero` (and `reported`, the simulator's errors about it) and
    gives `changed`, and one `@case` for it in `party-builder/hero-editor.html`.
@@ -114,7 +115,7 @@ the secret never reaches the browser.
 
 ### The Party Builder's way to the simulator
 
-Five Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
+Six Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests to the
 `PartyPage` entrypoint of the `dnd-app-sim` Worker, over the service binding `SIM_PARTY` in
 `wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
 
@@ -130,6 +131,9 @@ Five Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests 
 - `GET /api/party/items` reads the magic items for one class and level, with the same rules. The
   page asks it when somebody picks a character's magic items. It needs a simulator that answers
   `/content/items`: put that live before this page.
+- `GET /api/party/species` reads the species for one class and level, with the same rules. The
+  page asks it when somebody picks a character's species, and on a card that has one. It needs a
+  simulator that answers `/content/species`: put that live before this page.
 
 Of the visitor only `X-Visitor-Key` goes on, a SHA-256 of the address (for IPv6, of its first
 four groups): no cookie, address or user agent. The Functions log a label and a status,

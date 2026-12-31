@@ -4,6 +4,7 @@ import { Hero } from './party.model';
 import {
   answersOf,
   findItem,
+  forSpecies,
   itemName,
   ownItemField,
   readItemList,
@@ -14,6 +15,25 @@ import {
 
 const list = readItemList(itemList('fighter', 5))!;
 const named = (slug: string) => itemName(findItem(list, slug)!);
+
+describe('the list as it stands for a species', () => {
+  // As the simulator lists it for a class, without a word on the species.
+  const needs = 'only a dwarf or a wearer of the Belt of Dwarvenkind can attune to it';
+  const thrown = { ...list.items[0], slug: 'dwarven-thrower', fits: false, needs };
+  const asked = { ...list, items: [...list.items, thrown] };
+  const thrower = (species?: string) =>
+    findItem(forSpecies(asked, species), 'dwarven-thrower')!.item;
+
+  it('lets a dwarf attune to the Dwarven Thrower, and nobody else', () => {
+    expect(thrower('dwarf')).toMatchObject({ fits: true, needs: undefined });
+    for (const species of [undefined, 'elf']) expect(thrower(species)).toBe(thrown);
+  });
+
+  it('is the same list for whoever it changes nothing', () => {
+    expect(forSpecies(asked, 'elf')).toBe(asked);
+    expect(forSpecies(asked, 'dwarf')).toBe(forSpecies(asked, 'dwarf'));
+  });
+});
 
 describe('the list of magic items', () => {
   it('reads what an item asks and where it can be held or what it can be made of', () => {

@@ -181,6 +181,14 @@ export interface Hero {
   feats?: FeatPick[];
   /** The magic items somebody picked, in the order they were picked. */
   items?: ItemPick[];
+  /** Left out until somebody picks one: they play without a species' traits. */
+  species?: SpeciesPick;
+}
+
+/** A species, and the ancestor, lineage, gift or legacy where it has them. */
+export interface SpeciesPick {
+  species: string;
+  option?: string;
 }
 
 export interface BackgroundPick {
@@ -189,8 +197,8 @@ export interface BackgroundPick {
   raise?: AbilityKey[];
 }
 
-/** A level of the class, the background (only its choices stand here), or somebody else. */
-export const FEAT_SOURCES = ['class', 'background', 'other'] as const;
+/** A level of the class, the background (only its choices stand here), being human, or somebody else. */
+export const FEAT_SOURCES = ['class', 'background', 'species', 'other'] as const;
 
 export interface FeatPick {
   feat: string;
@@ -381,6 +389,7 @@ export interface Member {
   background?: BackgroundPick;
   feats?: FeatPick[];
   items?: ItemPick[];
+  species?: SpeciesPick;
 }
 
 /** A difficulty with its percentage, or a Challenge Rating, which takes none. */

@@ -26,12 +26,25 @@ const member: MemberResult = {
   notes: [],
   notPlayed: [],
   feats: [],
+  traits: [],
   items: [],
   attacks: [],
   byRules: [],
   summary: '',
   spells: null,
 };
+
+describe('the traits of a species', () => {
+  it('are each said with the simulator’s sentence, and not among what is not played', () => {
+    const entries = [
+      { of: 'trait', name: 'Fleet of Foot', grade: 'partial', text: 'Their Speed is played.' },
+    ];
+    const members = [{ hero: { fidelity: { entries } } }];
+    const [member] = readAnswer({ runs: 1, winRate: { point: 1 }, members })!.members;
+    expect(member.traits).toEqual(['Fleet of Foot: Their Speed is played.']);
+    expect(member.notPlayed).toEqual([]);
+  });
+});
 
 describe('chanceOf', () => {
   it('gives the share with its 95 % range', () => {

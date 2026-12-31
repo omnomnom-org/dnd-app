@@ -35,6 +35,17 @@ describe('buildRequest', () => {
     ]);
   });
 
+  it('sends the species with its choice, and the feat of a human only with a human', () => {
+    const feats = [{ feat: 'alert', from: 'species' as const }];
+    const member = (species?: Hero['species']) =>
+      buildRequest([{ ...hero, species, feats }], byDifficulty, step).party[0];
+    expect(member({ species: 'human' })).toMatchObject({ species: { species: 'human' }, feats });
+    const elf = { species: 'elf', option: 'elven-lineage-drow' };
+    expect(member(elf)).toMatchObject({ species: elf });
+    expect(member(elf)).not.toHaveProperty('feats');
+    expect(member()).not.toHaveProperty('species');
+  });
+
   // The Function refuses everything else at the top, a `level` too.
   it.each([
     ['a challenge', byDifficulty, null, ['challenge', 'party', 'runs', 'seed']],

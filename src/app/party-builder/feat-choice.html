@@ -134,6 +134,12 @@
       }
     }
 
+    @if (fromHuman(); as name) {
+      <div class="given from-human">
+        <p><b>The feat from being human.</b> {{ name }}. It is chosen under Species.</p>
+      </div>
+    }
+
     @if (levels().length || kept().length) {
       <div class="levels" role="group" [attr.aria-labelledby]="'levels-' + hero().id">
         <h3 [id]="'levels-' + hero().id">Feats at their levels</h3>

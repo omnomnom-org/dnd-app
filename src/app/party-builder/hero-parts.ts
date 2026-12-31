@@ -4,6 +4,7 @@
 import { InjectionToken, inject } from '@angular/core';
 import { FeatLists } from '../core/party/feat-lists';
 import { ItemLists } from '../core/party/item-lists';
+import { SpeciesLists } from '../core/party/species-lists';
 import { choiceOf, ownFault, ownOf, scoreIssue, scoresLine } from '../core/party/party-scores';
 import { castsSpells, effectivePicks, overLimits, unfitting } from '../core/party/party-spells';
 import {
@@ -18,8 +19,9 @@ import { SpellLists } from '../core/party/spell-lists';
 import { featsPart } from './feats-part';
 import { itemsPart } from './items-part';
 import { called } from './old-result';
+import { speciesPart } from './species-part';
 
-export type PartId = 'basics' | 'feats' | 'scores' | 'weapon' | 'spells' | 'items';
+export type PartId = 'basics' | 'species' | 'feats' | 'scores' | 'weapon' | 'spells' | 'items';
 
 /** `blocks`: the fight cannot be played with it. */
 export interface Issue {
@@ -47,6 +49,7 @@ export interface EditAt {
 export type Know = Pick<SpellLists, 'listOf' | 'spell'> & {
   feats: Pick<FeatLists, 'listOf' | 'feat' | 'background'>;
   items: Pick<ItemLists, 'listOf' | 'item'>;
+  species: Pick<SpeciesLists, 'listOf' | 'species'>;
 };
 
 export function injectKnow(): Know {
@@ -56,6 +59,7 @@ export function injectKnow(): Know {
     spell: spells.spell,
     feats: inject(FeatLists),
     items: inject(ItemLists),
+    species: inject(SpeciesLists),
   };
 }
 
@@ -64,6 +68,8 @@ export interface HeroPart {
   title: string;
   /** The paths of the simulator's errors that belong here, as they stand after `party[n].`. */
   paths: readonly string[];
+  /** A path under another part's name that is about this one for this character. */
+  claims?(hero: Hero, path: string): boolean;
   /** The id of the control that says what is wrong at such a path. */
   control?(hero: Hero, path: string): string | undefined;
   /** Absent: every character has it. */
@@ -77,6 +83,11 @@ export interface HeroPart {
   notPlayed?(hero: Hero, know: Know): { n: number; of: number };
   /** The way back to what the rules and the role choose. */
   back?: { label: string; decided: string; apply(hero: Hero): Partial<Hero> };
+  /**
+   * Where focus goes, the first that is there, after the way back or Undo: near what changed.
+   * Without it, to the top of the editor.
+   */
+  near?(hero: Hero): string[];
   /** One change of this part, as a sentence. */
   said(before: Hero, after: Hero, know: Know): string;
   /** A key: changes with the same key in a row are one step to undo. */
@@ -282,7 +293,15 @@ const spells: HeroPart = {
 };
 
 /** The order in which a card shows them and the editor goes through them. */
-export const PARTS: readonly HeroPart[] = [basics, featsPart, scores, weapon, spells, itemsPart];
+export const PARTS: readonly HeroPart[] = [
+  basics,
+  speciesPart,
+  featsPart,
+  scores,
+  weapon,
+  spells,
+  itemsPart,
+];
 
 export const HERO_PARTS = new InjectionToken<readonly HeroPart[]>('HERO_PARTS', {
   providedIn: 'root',
@@ -298,8 +317,10 @@ export const partsOf = (parts: readonly HeroPart[], hero: Hero): HeroPart[] =>
  */
 export function partAt(parts: readonly HeroPart[], hero: Hero, path: string): HeroPart {
   const first = /^\w*/.exec(path)![0];
+  const theirs = partsOf(parts, hero);
   return (
-    partsOf(parts, hero).find((part) => part.paths.includes(first)) ??
+    theirs.find((part) => part.claims?.(hero, path)) ??
+    theirs.find((part) => part.paths.includes(first)) ??
     parts.find((part) => part.id === 'basics')!
   );
 }
