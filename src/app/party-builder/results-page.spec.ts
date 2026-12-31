@@ -249,11 +249,11 @@ describe('the results page', () => {
     fixture.editing.reread(fixture.plays.takenId());
     await fixture.settle();
     await level(0, 11);
-    expect(clean(find('.result-old'))).toContain('. You changed the party or the fight. ');
+    expect(clean(find('.result-old'))).toContain('. You changed the party or the encounter. ');
     await played();
     expect(all('.since__changes li')).toHaveLength(0);
     expect(clean(find('.since__otherwise'))).toBe(
-      'The fight before was played before you changed the party or the fight.',
+      'The fight before was played before you changed the party or the encounter.',
     );
   });
 

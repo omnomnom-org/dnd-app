@@ -37,22 +37,26 @@ export const listed = (words: readonly string[]) =>
  * because one that was made before it has been undone or dropped, or because another tab's
  * party came in between: what that changed is in no step.
  */
-export function changedSince(then: AskedAt, now: AskedAt, most: number): string[] {
+export function changedSince(
+  then: AskedAt,
+  now: AskedAt,
+  most: number,
+  rest = (more: number) => `and ${more} more`,
+): string[] {
   const mark = then.changes.at(-1);
   const from = mark ? now.changes.indexOf(mark) + 1 : 0;
   if (then.rereads !== now.rereads || (mark && !from)) return [];
-  return (
-    now.changes
-      .slice(from)
-      .slice(-most)
-      // A count of the party that was so then would read as the count now.
-      .map((change) => uncounted(namedChange(change)))
-  );
+  const since = now.changes.slice(from);
+  // A count of the party that was so then would read as the count now.
+  const said = since.slice(-most).map((change) => uncounted(namedChange(change)));
+  // What is left out is counted: a list that just stops would read as all that was done.
+  return since.length > most ? [...said, rest(since.length - most)] : said;
 }
 
 /** What to say was changed since a fight, where its result is called old. */
 export function changesNote(then: AskedAt, now: AskedAt): string {
-  return changedSince(then, now, 3).join(' ') || `You changed ${changedWhat(then, now)}.`;
+  const said = changedSince(then, now, 3, (more) => `And ${more} more.`);
+  return said.join(' ') || `You changed ${changedWhat(then, now)}.`;
 }
 
 export function betweenFights(then: AskedAt, now: AskedAt): Between {
@@ -72,7 +76,7 @@ function changedWhat(then: Asked, now: Asked): string {
   const sameFight = JSON.stringify(fightOf(then.fight)) === JSON.stringify(fightOf(now.fight));
   const changed = samePlaces ? now.heroes.filter((hero, i) => !sameHero(hero, then.heroes[i])) : [];
   if (samePlaces && sameFight && !changed.length) return '';
-  return samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the fight';
+  return samePlaces && sameFight ? listed(changed.map(called)) : 'the party or the encounter';
 }
 
 /** What to say of a result the form has moved on from; '' while it still stands. */
