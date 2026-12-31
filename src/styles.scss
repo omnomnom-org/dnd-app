@@ -96,6 +96,14 @@
   --coin-gold: #e0b95c;
   --coin-silver: #b9bdc2;
   --coin-copper: #b06a3a;
+
+  /* ---- Charts ----------------------------------------------------------- */
+  /* Marks only, 3:1 against the surfaces; words keep the text colours. */
+  --chart-party: #{light-dark(#2a5db0, #5fa0e0)};
+  --chart-foe: #{light-dark(#a8283a, #e0667c)};
+  --chart-help: #{light-dark(#8f6600, #b8962f)};
+  --chart-neutral: #{light-dark(#7a6e57, #8d849a)};
+  --chart-dead: #{light-dark(#2c2114, #ece3d0)};
 }
 
 * {
