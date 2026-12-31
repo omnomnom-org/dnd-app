@@ -1,7 +1,7 @@
 <h3 id="results-since">{{ compared() ? 'Since the fight before' : 'What now?' }}</h3>
 @if (compared(); as c) {
   <p class="since__sum">
-    <strong>{{ c.verdict }}</strong>: {{ c.then }} then, {{ c.now }} now.
+    <strong>{{ c.verdict }}</strong>: {{ c.was }} then, {{ c.is }} now.
     @if (c.chance) {
       The two ranges overlap, so this may be chance.
     }

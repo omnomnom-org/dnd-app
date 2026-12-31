@@ -36,8 +36,8 @@ export class FightSince {
     const points = now.point - then.point;
     return {
       verdict: verdict(points),
-      then: then.headline,
-      now: now.headline,
+      was: then.headline,
+      is: now.headline,
       // Where nothing differs there is nothing to put down to chance.
       chance: points !== 0 && then.lo <= now.hi && now.lo <= then.hi,
     };
