@@ -14,7 +14,6 @@ import {
   readSpellList,
   sectionsOf,
   sentHeroes,
-  spellProblem,
   unfitting,
   withoutPick,
 } from './party-spells';
@@ -214,25 +213,6 @@ describe('the limits', () => {
   it('say how far a count is over, and nothing about free places', () => {
     expect(countText({ chosen: 2, allowed: 4 })).toBe('2 of 4 chosen');
     expect(countText({ chosen: 5, allowed: 4 })).toBe('5 of 4 chosen, 1 too many');
-  });
-
-  it('stop the fight with the first reason, at its character', () => {
-    const heroes = [hero(), hero({ prepared: ['healing-word', 'sleep', 'mockery'] })];
-    expect(spellProblem(heroes, () => bard, find)).toEqual({
-      field: 'party[1].spells[0]',
-      message: 'mockery cannot be chosen at level 10',
-    });
-    expect(
-      spellProblem([hero({ prepared: ['healing-word', 'sleep', 'shield'] })], () => bard, find),
-    ).toEqual({
-      field: 'party[0].spells[0]',
-      message: '3 prepared spells chosen, there are 2 places',
-    });
-  });
-
-  it('leave the fight to the simulator while the list is not loaded', () => {
-    expect(spellProblem([hero({ prepared: ['x'] })], () => null, find)).toBeNull();
-    expect(spellProblem([hero()], () => bard, find)).toBeNull();
   });
 });
 

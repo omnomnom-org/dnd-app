@@ -1,11 +1,9 @@
 @use './party-parts';
 
-// The host is not a box of its own: in the card's grid only what it shows takes room.
 :host {
-  display: contents;
+  display: block;
 }
 .spells {
-  grid-column: 1 / -1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -13,18 +11,14 @@
 p {
   margin: 0;
 }
-.spells__line {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-}
 .spells__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-1);
 }
-.spells__notices {
+.spells__notices,
+.spells__faults {
   margin: 0;
   padding: 0;
   list-style: none;

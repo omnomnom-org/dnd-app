@@ -63,6 +63,11 @@
 
   --border: #{light-dark(#d8c39a, #3a3247)};
   --border-strong: #{light-dark(#bda06d, #52485f)};
+  // The edge of a control: at least 3:1 against what it stands on.
+  --control-border: #{light-dark(#8c7345, #857a96)};
+  // Gold and red where they colour small text.
+  --gold-text: #{light-dark(#7d540a, #e0b95c)};
+  --link: #{light-dark(#7b1e2b, #e88a9d)};
 
   --primary: #{light-dark(#7b1e2b, #d1637a)};
   --primary-strong: #{light-dark(#611620, #e07d92)};
@@ -99,6 +104,15 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+}
+// A page with a bar at its foot scrolls what gets the focus clear of the bar.
+html:has(app-party-bar) {
+  scroll-padding: calc(var(--header-h) + 1rem) 0 8rem;
+
+  // The end of the page, with the footer's links, scrolls clear of it too.
+  body {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 body {
@@ -179,14 +193,14 @@ a:hover {
   font: inherit;
   color: var(--text);
   background: var(--surface-raised);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-md);
   transition:
     border-color var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out);
 }
 .field:hover {
-  border-color: var(--border-strong);
+  border-color: var(--text-muted);
 }
 .field:focus-visible {
   outline: none;

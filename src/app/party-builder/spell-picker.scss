@@ -30,7 +30,7 @@ legend {
 .count--over {
   color: var(--danger);
 }
-h4 {
+h3 {
   margin: var(--space-3) 0 0;
   font-size: var(--text-sm);
   color: var(--text-muted);
@@ -61,6 +61,8 @@ ul {
   color: var(--text-muted);
 }
 .behind {
+  @include party-parts.as-link;
   margin-top: var(--space-2);
+  padding-inline-start: 0;
   text-align: left;
 }

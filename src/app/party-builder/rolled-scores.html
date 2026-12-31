@@ -2,6 +2,7 @@
   <button
     type="button"
     class="btn roll__dice"
+    [id]="'roll-' + hero().id"
     [attr.aria-describedby]="general().length ? 'fault-' + hero().id + '-numbers' : null"
     (click)="roll()"
   >
@@ -36,6 +37,7 @@
         <input
           #number
           class="field"
+          [id]="'own-' + hero().id + '-' + i"
           type="number"
           inputmode="numeric"
           [min]="minScore"

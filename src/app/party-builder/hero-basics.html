@@ -1,0 +1,90 @@
+@if (faults().other.length) {
+  <div class="others" [id]="otherFaults" tabindex="-1">
+    @for (message of faults().other; track $index) {
+      <p class="fault">{{ message }}</p>
+    }
+  </div>
+}
+
+<label class="field-label">
+  Name
+  <input
+    #nameField
+    id="hero-name"
+    class="field"
+    type="text"
+    autocomplete="off"
+    [maxLength]="nameMax"
+    [value]="hero().name"
+    [attr.aria-invalid]="faults().name ? true : null"
+    [attr.aria-describedby]="faults().name ? 'hero-name-fault' : null"
+    (input)="changed.emit({ name: nameField.value })"
+  />
+</label>
+@if (faults().name) {
+  <p class="fault" id="hero-name-fault">{{ faults().name }}</p>
+}
+
+<div class="two">
+  <label class="field-label">
+    Class
+    <select
+      #classField
+      id="hero-class"
+      class="field hero-class"
+      [attr.aria-invalid]="faults().classSlug ? true : null"
+      [attr.aria-describedby]="faults().classSlug ? 'hero-class-fault' : null"
+      (change)="classChanged.emit(classField.value)"
+    >
+      @for (c of classes; track c.slug) {
+        <option [value]="c.slug" [selected]="c.slug === hero().classSlug">{{ c.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="field-label">
+    Level
+    <select
+      #levelField
+      id="hero-level"
+      class="field hero-level"
+      [attr.aria-invalid]="faults().level ? true : null"
+      [attr.aria-describedby]="faults().level ? 'hero-level-fault' : null"
+      (change)="changed.emit({ level: +levelField.value })"
+    >
+      @for (level of levels; track level) {
+        <option [value]="level" [selected]="level === hero().level">{{ level }}</option>
+      }
+    </select>
+  </label>
+</div>
+@if (faults().classSlug) {
+  <p class="fault" id="hero-class-fault">{{ faults().classSlug }}</p>
+}
+@if (faults().level) {
+  <p class="fault" id="hero-level-fault">{{ faults().level }}</p>
+}
+
+<fieldset class="roles">
+  <legend>Role in the party</legend>
+  @for (role of roles(); track role) {
+    <label class="role">
+      <input
+        type="radio"
+        name="hero-role"
+        [id]="'hero-role-' + role"
+        [value]="role"
+        [checked]="role === hero().role"
+        [attr.aria-invalid]="faults().role && role === hero().role ? true : null"
+        [attr.aria-describedby]="faults().role ? 'hero-role-fault' : null"
+        (change)="setRole(role)"
+      />
+      {{ roleNames[role] }}
+    </label>
+  }
+</fieldset>
+@if (faults().role) {
+  <p class="fault" id="hero-role-fault">{{ faults().role }}</p>
+}
+<p class="hint">
+  The role chooses everything that you leave open: scores, weapon and the way they fight.
+</p>

@@ -42,6 +42,10 @@ export class FightResult {
 
   readonly state = input<PlayState | null>(null);
   readonly played = input<Played | null>(null);
+  /** The sentence that says this result is old; '' while it is not. */
+  readonly old = input('');
+  /** The percentage of the fight before this one. */
+  readonly before = input<number | null>(null);
   readonly cancelled = output();
   readonly retry = output();
 
@@ -158,20 +162,22 @@ export class FightResult {
   });
 
   /** For screen readers: one short line when something changes. */
-  protected readonly announcement = computed(() => {
-    const state = this.state();
-    if (!state) return '';
-    if (state.wait) return `${state.wait.message} Trying again shortly.`;
-    if (state.waking) return 'The simulator is waking up. This can take up to two minutes.';
-    const chance = this.chance();
-    // "80% of 50 fights won.", but "100%. The party won all 50 fights. …"
-    const stop = chance?.sentence.startsWith('of ') ? '' : '.';
-    const said = chance ? `${chance.headline}${stop} ${chance.sentence}` : '';
-    if (state.cancelled) return `Cancelled. ${said}`.trim();
-    if (state.failure && said) return `Stopped early. ${state.failure.message} ${said}`;
-    if (said) return state.playing ? `${said} Still playing.` : said;
-    return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
-  });
+  protected readonly announcement = computed(() => announced(this.state()));
+}
+
+/** One short line on how the fight stands, for those who do not see it. */
+export function announced(state: PlayState | null): string {
+  if (!state) return '';
+  if (state.wait) return `${state.wait.message} Trying again shortly.`;
+  if (state.waking) return 'The simulator is waking up. This can take up to two minutes.';
+  const chance = state.result ? chanceOf(state.result.wins, state.result.runs) : null;
+  // "80% of 50 fights won.", but "100%. The party won all 50 fights. …"
+  const stop = chance?.sentence.startsWith('of ') ? '' : '.';
+  const said = chance ? `${chance.headline}${stop} ${chance.sentence}` : '';
+  if (state.cancelled) return `Cancelled. ${said}`.trim();
+  if (state.failure && said) return `Stopped early. ${state.failure.message} ${said}`;
+  if (said) return state.playing ? `${said} Still playing.` : said;
+  return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
 }
 
 // What the person chose stands before what was filled in for them.

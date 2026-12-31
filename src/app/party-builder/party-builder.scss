@@ -2,6 +2,8 @@
 
 :host {
   display: block;
+  // Room for the bar that lies over the foot of the page.
+  padding-bottom: 5rem;
 }
 
 .party-head {
@@ -49,16 +51,56 @@
   gap: var(--space-2);
   font-weight: 600;
 }
-.party__level .field {
-  width: 6rem;
+.party__step {
+  display: flex;
+  gap: var(--space-1);
+}
+.party__step .field {
+  width: 5.5rem;
+  padding-inline: var(--space-2);
+  text-align: center;
+}
+.party__step .btn {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+.party__step .btn[aria-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+// No bullets here, so no room is kept for them.
+.party .errors {
+  padding: var(--space-3);
+}
+.errors__title {
+  margin: 0;
+  font: 600 1rem var(--font-body);
+}
+.errors__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.errors__go {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--danger);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .class-choice {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: var(--space-2);
-}
-.play {
-  width: 100%;
 }
 
 @media (min-width: 600px) {
@@ -68,6 +110,18 @@
 }
 @media (min-width: 900px) {
   .party-grid {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   }
+}
+
+.party__kept {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+.party__kept .btn {
+  color: var(--link);
 }

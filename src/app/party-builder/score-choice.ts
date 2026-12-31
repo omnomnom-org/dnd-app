@@ -1,17 +1,6 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  Injector,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { FieldError } from '../core/party/party-errors';
 import {
-  NO_ORDERS,
   abilityAt,
   choiceOf,
   modifierText,
@@ -19,7 +8,6 @@ import {
   orderChange,
   orderKept,
   orderOf,
-  scoresLine,
   sheetFault,
   swapped,
 } from '../core/party/party-scores';
@@ -32,10 +20,9 @@ import {
   ScoreChoice as Choice,
   ScoreWay,
 } from '../core/party/party.model';
-import { focusAfterRender } from './focus-after-render';
 import { RolledScores } from './rolled-scores';
 
-/** The ability scores of one character, in its card. */
+/** The ability scores of one character, in the editor. */
 @Component({
   selector: 'app-score-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,9 +31,6 @@ import { RolledScores } from './rolled-scores';
   styleUrl: './score-choice.scss',
 })
 export class ScoreChoice {
-  private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
   readonly hero = input.required<Hero>();
   /** Why the last fight was not played, where it is about this character. */
   readonly reported = input<readonly FieldError[]>([]);
@@ -56,7 +40,6 @@ export class ScoreChoice {
   protected readonly minScore = MIN_SHEET_SCORE;
   protected readonly maxScore = MAX_SHEET_SCORE;
 
-  protected readonly open = signal(false);
   /** The field being typed in, which is not judged before it is left. */
   protected readonly typing = signal<number | null>(null);
   /** For screen readers: what a choice did to the other ability. */
@@ -65,7 +48,6 @@ export class ScoreChoice {
   protected readonly presses = signal(0);
 
   protected readonly way = computed(() => choiceOf(this.hero()).way);
-  protected readonly line = computed(() => scoresLine(this.hero()));
 
   protected readonly sheet = computed(() =>
     choiceOf(this.hero()).sheet.map((raw, i) => {
@@ -96,22 +78,19 @@ export class ScoreChoice {
     return fields.filter((field) => field.fault);
   });
 
-  protected readonly kept = computed(() => orderKept(this.hero()));
+  // What is reported about no one ability; the dice and typed numbers say their own.
+  protected readonly unplaced = computed(() =>
+    this.reported()
+      .filter((error) => abilityAt(error.field) === null)
+      .filter((error) => this.way() !== 'rolled' || !error.field.endsWith('.baseScores'))
+      .map((error) => error.message),
+  );
 
-  protected toggle(): void {
-    this.open.update((open) => !open);
-  }
+  protected readonly kept = computed(() => orderKept(this.hero()));
 
   protected choose(way: ScoreWay): void {
     this.swap.set('');
     this.change({ way });
-  }
-
-  /** Forgets the order set by hand. The button that was tapped goes away. */
-  protected byRole(): void {
-    this.swap.set('');
-    this.change({ way: 'role', ...NO_ORDERS });
-    focusAfterRender(this.host, '.scores__toggle', this.injector);
   }
 
   protected type(ability: number, raw: string): void {

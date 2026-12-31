@@ -3,7 +3,7 @@
 // gap on the page and never break it.
 
 import { gradeNote } from './party-spells';
-import { ScoreChoice } from './party.model';
+import { ABILITIES, ScoreChoice } from './party.model';
 
 export interface Note {
   code: string;
@@ -20,6 +20,8 @@ export interface MemberResult {
   alive: number;
   maxHp: number | null;
   ac: number | null;
+  /** Strength to Charisma, whoever gave them; null unless all six came. */
+  scores: number[] | null;
   /** What the simulator chose, grouped by where it came from. */
   filled: { from: string; items: string[] }[];
   /** What the person chose, as it was played; '' where they chose nothing. */
@@ -118,6 +120,11 @@ function gearText(field: (typeof GEAR_FIELDS)[number], hero: Json): string {
   }
 }
 
+function scoresOf(value: unknown): number[] | null {
+  const scores = ABILITIES.map(({ key }) => num(obj(value)[key])).filter((score) => score !== null);
+  return scores.length === ABILITIES.length ? scores : null;
+}
+
 function filledOf(hero: Json): MemberResult['filled'] {
   const from = obj(hero['from']);
   const groups = new Map<string, string[]>();
@@ -202,6 +209,7 @@ function memberOf(value: unknown): MemberResult {
     alive: num(member['survivalRate']) ?? 0,
     maxHp: num(hero['maxHp']),
     ac: num(hero['ac']),
+    scores: scoresOf(hero['abilityScores']),
     filled: filledOf(hero),
     given: givenOf(hero),
     notes: notesOf(hero),

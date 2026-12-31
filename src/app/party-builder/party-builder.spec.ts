@@ -31,10 +31,22 @@ describe('PartyBuilder', () => {
   };
   const names = () => [...page.querySelectorAll('.hero__name')].map((e) => e.textContent!.trim());
   const addRogue = () => {
-    tap('Add a character');
-    http.match((r) => r.method === 'GET');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap('Rogue');
+    http.match((r) => r.method === 'GET');
   };
+  const openCard = (index: number) => {
+    const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
+    if (toggle.getAttribute('aria-expanded') === 'true') return;
+    toggle.click();
+    fixture.detectChanges();
+  };
+  const editBasics = (index: number) => {
+    openCard(index);
+    page.querySelectorAll('app-hero-card')[index].querySelector<HTMLElement>('.row')!.click();
+    fixture.detectChanges();
+  };
+  const nameField = () => page.querySelector<HTMLInputElement>('.editor #hero-name')!;
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
     request.flush(simulate(request.request.body as SimulateRequest));
@@ -48,9 +60,15 @@ describe('PartyBuilder', () => {
     http.expectOne(SIMULATE_URL).flush(body, { status, statusText: 'No' });
     fixture.detectChanges();
   };
-  const play = () => tap('Play the fight');
+  const play = () => {
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+  };
   const select = (selector: string) => page.querySelector<HTMLElement>(selector);
-  const alert = (where: 'party' | 'fight') => select(`.${where} [role="alert"]`);
+  const alert = (where: 'party' | 'fight') =>
+    select(where === 'party' ? '.party .errors' : '.fight [role="alert"]');
+  const errorList = () =>
+    [...page.querySelectorAll('.errors__list li')].map((li) => li.textContent!.trim());
   const choose = (selector: string) => {
     select(selector)!.click();
     fixture.detectChanges();
@@ -87,23 +105,60 @@ describe('PartyBuilder', () => {
     ]);
   });
 
-  it('gives six rogues in three taps', () => {
+  it('says that a name is changed once, when its field is left', () => {
+    addRogue();
+    openCard(0);
+    select('.row[data-part="basics"]')!.click();
+    fixture.detectChanges();
+    const field = select('#hero-name') as HTMLInputElement;
+    const said = () => select('.editor__said')!.textContent!.trim();
+    for (const value of ['W', 'Wr', 'Wren']) {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(said()).toBe('');
+    }
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(said()).toBe('The name is changed.');
+  });
+
+  it('takes "Add a character" with nobody to the first class', async () => {
+    // Only what is in the document can have the focus.
+    document.body.append(page);
     tap('Add a character');
     http.match((r) => r.method === 'GET');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(select('.class-choice button'));
+    page.remove();
+  });
+
+  it('gives six rogues in three taps', () => {
     tap('Rogue');
+    http.match((r) => r.method === 'GET');
+    openCard(0);
     tap('Fill the party with copies of Rogue 1');
 
     expect(names()).toEqual([1, 2, 3, 4, 5, 6].map((n) => `Rogue ${n}`));
     expect(text()).toContain('6 of 6');
     expect(text()).toContain('The party is full.');
     expect(text()).not.toContain('Add a character');
-    expect(button('Copy Rogue 1').disabled).toBe(true);
+    openCard(0);
+    // A full party has no room for a copy, so the card does not offer one.
+    const offered = [...page.querySelectorAll('.card__actions button')];
+    expect(offered.map((b) => b.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'Move Rogue 1 up',
+      'Move Rogue 1 down',
+      'Remove Rogue 1',
+    ]);
   });
 
   it('copies and removes a character', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
     expect(names()).toEqual(['Rogue 1', 'Rogue 2']);
+    openCard(0);
     tap('Remove Rogue 1');
     expect(names()).toEqual(['Rogue 2']);
   });
@@ -120,17 +175,16 @@ describe('PartyBuilder', () => {
   });
 
   it('says what is missing and sends nothing', () => {
-    tap('Play the fight');
-    expect(page.querySelector('.party [role="alert"]')!.textContent).toContain(
-      'Add a character first.',
-    );
+    play();
+    expect(errorList()).toEqual(['Add a character first.']);
     http.expectNone(SIMULATE_URL);
   });
 
   it('plays a fight and shows the result', () => {
     addRogue();
+    openCard(0);
     tap('Fill the party with copies of Rogue 1');
-    tap('Play the fight');
+    play();
 
     const body = answer();
     expect(body.party).toHaveLength(6);
@@ -151,8 +205,9 @@ describe('PartyBuilder', () => {
 
   it('says once, not on every card, that a role is incomplete', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
-    tap('Play the fight');
+    play();
     const request = http.expectOne(SIMULATE_URL);
     const note = simulate(request.request.body as SimulateRequest).members[0].hero.notes[0];
     expect(note.code).toBe('role-incomplete');
@@ -169,7 +224,7 @@ describe('PartyBuilder', () => {
 
   it('keeps a result it has when cancelled, and lets no late answer in', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     answer();
     const second = http.expectOne(SIMULATE_URL);
     tap('Cancel');
@@ -177,18 +232,18 @@ describe('PartyBuilder', () => {
     expect(text()).toContain('Based on 50 fights.');
   });
 
-  it('drops the fight under way when a new one is started', () => {
+  it('starts no second fight while one is under way', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     const first = http.expectOne(SIMULATE_URL);
-    tap('Play the fight');
-    expect(first.cancelled).toBe(true);
-    answerAll();
+    play();
+    expect(first.cancelled).toBe(false);
+    http.expectNone(SIMULATE_URL);
   });
 
   it('keeps the party when the simulator does not answer, and tries again', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
     fixture.detectChanges();
     expect(text()).toContain('The simulator did not answer. Nothing is lost.');
@@ -196,6 +251,45 @@ describe('PartyBuilder', () => {
     tap('Try again');
     answerAll();
     expect(page.querySelector('.chance')).toBeTruthy();
+  });
+
+  // Behind the open editor nothing of the page is read out, so the editor says it.
+  const editorSaid = () => select('.editor__said')!.textContent!.trim();
+  const resultSaid = () => select('app-fight-result [role="status"]')!.textContent!.trim();
+
+  it('says the result inside the editor that is open when the fight ends', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    answer();
+    // Not every step of the way, only how it ended.
+    expect(editorSaid()).toBe('');
+    answer();
+    answer();
+    expect(resultSaid()).toContain('fights');
+    expect(editorSaid()).toBe(resultSaid());
+  });
+
+  it('says a failure inside the editor that is open when it arrives', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    fail(500);
+    expect(editorSaid()).toBe('The simulator did not answer. Nothing is lost.');
+  });
+
+  it('keeps a refusal of "Try again" off a character that has changed since', () => {
+    addRogue();
+    play();
+    fail(500);
+    editBasics(0);
+    type(nameField(), 'Wren');
+    tap('Try again');
+    // The same fight as before, so the refusal is about the rogue as they were.
+    fail(422, { errors: [{ field: 'party[0].level', message: 'Bad level.' }] });
+    expect(alert('party')).toBeNull();
+    expect(select('app-hero-card .bad')).toBeNull();
+    expect(select('.editor')!.textContent).not.toContain('Bad level.');
   });
 
   it('shows errors about the fight there and all others above the cards', () => {
@@ -208,7 +302,7 @@ describe('PartyBuilder', () => {
         { field: 'challenge.shape', message: 'No such group.' },
       ],
     });
-    expect(alert('party')!.textContent!.trim()).toBe('Rogue 1: Bad level.');
+    expect(errorList()).toEqual(['Rogue 1, name, class, level and role: Bad level.']);
     expect(alert('fight')!.textContent).toContain('Bad monster.');
     expect(alert('fight')!.textContent).toContain('No such group.');
     expect(document.activeElement).toBe(alert('party'));
@@ -217,8 +311,10 @@ describe('PartyBuilder', () => {
 
   it('says whose name was refused, in words', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
-    type(page.querySelectorAll<HTMLInputElement>('.hero input[type="text"]')[1], 'Bo 🗡');
+    editBasics(1);
+    type(nameField(), 'Bo 🗡');
     play();
     fail(422, { errors: [{ field: 'party[1].name', message: 'must match "[\\p{L}]"' }] });
     expect(alert('party')!.textContent).toContain('“Bo 🗡” cannot be used as a name.');
@@ -280,11 +376,10 @@ describe('PartyBuilder', () => {
 
   it('sends the name, role and level typed in a card', () => {
     addRogue();
-    const card = page.querySelector('.hero')!;
-    const [name, level] = card.querySelectorAll('input');
-    type(name, 'Vex');
-    type(level, '11');
-    type(card.querySelectorAll('select')[1], 'sustained-dps', 'change');
+    editBasics(0);
+    type(nameField(), 'Vex');
+    type(page.querySelector<HTMLSelectElement>('.editor .hero-level')!, '11', 'change');
+    choose('.editor input[value="sustained-dps"]');
     play();
     expect(answer().party[0]).toMatchObject({ name: 'Vex', level: 11, role: 'sustained-dps' });
     answer();
@@ -304,26 +399,34 @@ describe('PartyBuilder', () => {
     expect(level.value).toBe('20');
   });
 
-  it('keeps a card open when another one reports that it closed', () => {
+  it('keeps one card open at a time', () => {
     addRogue();
+    openCard(0);
     tap('Copy Rogue 1');
-    const [first, second] = page.querySelectorAll('details');
-    first.dispatchEvent(new Event('toggle'));
-    fixture.detectChanges();
-    expect([first.open, second.open]).toEqual([false, true]);
+    const expanded = () =>
+      [...page.querySelectorAll('.card__toggle')].map((t) => t.getAttribute('aria-expanded'));
+    expect(expanded()).toEqual(['false', 'true']);
+    openCard(0);
+    expect(expanded()).toEqual(['true', 'false']);
   });
 
   it('follows a new and a removed character with the focus', () => {
-    const summary = (i: number) => page.querySelectorAll('summary')[i];
+    const summary = (i: number) => page.querySelectorAll('.card__toggle')[i];
     addRogue();
-    expect(document.activeElement).toBe(summary(0));
-    tap('Copy Rogue 1');
+    // Another of the same class is one tap away, so the focus stays on it.
+    button('Rogue').focus();
+    tap('Rogue');
+    expect(document.activeElement).toBe(button('Rogue'));
+    openCard(0);
     tap('Copy Rogue 1');
     expect(document.activeElement).toBe(summary(2));
+    openCard(1);
     tap('Remove Rogue 2');
     expect(document.activeElement!.textContent).toContain('Rogue 3');
+    openCard(1);
     tap('Remove Rogue 3');
     expect(document.activeElement!.textContent).toContain('Rogue 1');
+    openCard(0);
     tap('Remove Rogue 1');
     expect(document.activeElement).toBe(select('.add-hero'));
   });
@@ -350,9 +453,9 @@ describe('PartyBuilder', () => {
   it('leaves the focus alone when the fight ends elsewhere', () => {
     addRogue();
     play();
-    button('Play the fight').focus();
+    button('Add a character').focus();
     answerAll();
-    expect(document.activeElement).toBe(button('Play the fight'));
+    expect(document.activeElement).toBe(button('Add a character'));
   });
 
   it('stops asking when the page is left', () => {
@@ -448,7 +551,7 @@ describe('PartyBuilder', () => {
     http.match((r) => r.method === 'GET');
     tap(className);
     type(level(), onlyHigh ? '7' : '3');
-    tap('Play the fight');
+    play();
     // Without the simulator's own word on it.
     for (let step = 0; step < 3; step++) {
       const request = http.expectOne(SIMULATE_URL);

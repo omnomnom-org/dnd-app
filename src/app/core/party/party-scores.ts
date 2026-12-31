@@ -145,7 +145,8 @@ export function modifierText(raw: string): string {
   return modifier < 0 ? `−${-modifier}` : `+${modifier}`;
 }
 
-function problemOf(hero: Hero): { part: string; message: string } | null {
+/** The first reason these scores cannot be played. */
+export function scoreIssue(hero: Hero): { part: string; message: string } | null {
   const { way, sheet, typed, dice } = choiceOf(hero);
   if (way === 'sheet') {
     const ability = sheet.findIndex((raw, i) => sheetFault(raw, i) !== '');
@@ -166,7 +167,7 @@ function problemOf(hero: Hero): { part: string; message: string } | null {
 /** Asked before the page sends anything; `party[i]` as the simulator writes it. */
 export function scoreProblem(heroes: readonly Hero[]): FieldError | null {
   for (const [index, hero] of heroes.entries()) {
-    const problem = problemOf(hero);
+    const problem = scoreIssue(hero);
     if (problem) return { field: `party[${index}].${problem.part}`, message: problem.message };
   }
   return null;

@@ -1,7 +1,7 @@
 // Parts the Party Builder's components share.
 .party-title {
   font-size: var(--text-xl);
-  color: var(--accent-gold);
+  color: var(--gold-text);
 }
 
 .hint {
@@ -15,4 +15,33 @@
   border: 1px solid var(--danger);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+// A choice that is a whole box to press, with its radio in it.
+@mixin choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+
+  &:has(:checked) {
+    border: 2px solid var(--gold-text);
+    font-weight: 700;
+  }
+
+  input {
+    flex: none;
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: var(--primary);
+  }
+}
+
+// An action among the words: it wears the colour of a link, not to pass for one more sentence.
+@mixin as-link {
+  color: var(--link);
 }

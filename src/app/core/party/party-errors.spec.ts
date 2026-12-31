@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { aboutFight, memberErrorText, memberIndex, spellAt } from './party-errors';
+import {
+  aboutFight,
+  fieldErrorText,
+  memberErrorText,
+  memberIndex,
+  memberPath,
+  spellAt,
+} from './party-errors';
 
 describe('errors of a fight', () => {
   it('belong to the fight when they are about the monsters or the challenge', () => {
@@ -48,5 +55,38 @@ describe('errors of a fight', () => {
     expect(text).toContain('“A🗡” cannot be used as a name.');
     expect(text).toContain('letters, numbers, spaces');
     expect(text).not.toContain('must match');
+  });
+
+  it('say the path inside the character', () => {
+    expect(memberPath('party[2].name')).toBe('name');
+    expect(memberPath('party[0].genome.weaponName')).toBe('weaponName');
+    expect(memberPath('party[0].spells[0].prepared[1]')).toBe('spells[0].prepared[1]');
+    expect(memberPath('party[0]')).toBe('');
+    expect(memberPath('')).toBe('');
+  });
+
+  it('name who and which part in a list of the whole party', () => {
+    const level = { field: 'party[0].level', message: 'Too high.' };
+    expect(memberErrorText(level, 'Ash', null, 'name, class, level and role')).toBe(
+      'Ash, name, class, level and role: Too high.',
+    );
+    expect(memberErrorText(level, '', null, 'weapon')).toBe('No name, weapon: Too high.');
+    const spell = { field: 'party[0].spells[0].prepared[0]', message: 'Named twice.' };
+    expect(memberErrorText(spell, 'Ash', 'Shield', 'spells')).toBe(
+      'Ash, spells, Shield: Named twice.',
+    );
+    const name = { field: 'party[0].name', message: 'must match "x"' };
+    expect(memberErrorText(name, 'A🗡', null, 'name')).toMatch(/^A🗡, name: “A🗡” cannot be used/);
+  });
+
+  it('name nobody at the field itself', () => {
+    const field = 'party[0].spells[0].prepared[0]';
+    expect(fieldErrorText({ field: 'party[0].level', message: 'Too high.' }, 'Ash')).toBe(
+      'Too high.',
+    );
+    expect(fieldErrorText({ field, message: 'Named twice.' }, 'Ash', 'Shield')).toBe(
+      'Shield: Named twice.',
+    );
+    expect(fieldErrorText({ field: 'party[0].name', message: 'x' }, 'A🗡')).toMatch(/^“A🗡” cannot/);
   });
 });

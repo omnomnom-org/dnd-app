@@ -1,0 +1,164 @@
+@use './party-parts';
+
+// On a phone a sheet from the foot; on a wider screen a panel at the right.
+.editor {
+  width: 100%;
+  max-width: 100%;
+  height: calc(100dvh - 1.25rem);
+  max-height: calc(100dvh - 1.25rem);
+  margin: auto 0 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-width: 1px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.editor[open] {
+  display: flex;
+  flex-direction: column;
+}
+.editor::backdrop {
+  background: rgb(10 6 16 / 60%);
+}
+@media (min-width: 600px) {
+  .editor {
+    width: min(31rem, 46vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+}
+@media (min-width: 900px) {
+  .editor::backdrop {
+    background: rgb(10 6 16 / 30%);
+  }
+}
+// Too little height for a head and a foot that stay: they scroll with the rest.
+@media (max-height: 26rem) {
+  .editor[open] {
+    display: block;
+    overflow-y: auto;
+    scroll-padding: var(--space-4);
+  }
+  .editor .editor__body {
+    overflow-y: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .editor[open] {
+    transition:
+      translate 0.2s ease-out,
+      opacity 0.2s ease-out;
+    @starting-style {
+      translate: 0 2rem;
+      opacity: 0;
+    }
+  }
+}
+
+.editor__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+h2 {
+  // Room for the focus ring above the line that says whose it is.
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xl);
+  color: var(--gold-text);
+  overflow-wrap: anywhere;
+}
+.editor__who {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.editor__x {
+  flex: none;
+  min-width: 2.75rem;
+}
+.editor__body {
+  // What is hidden from sight but placed absolutely scrolls with the body, not the drawer.
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  scroll-padding: var(--space-4);
+}
+.editor__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+.editor__state--yours {
+  border-left: 4px solid var(--gold-text);
+  background: var(--surface-raised);
+}
+.editor__back {
+  @include party-parts.as-link;
+  // At the right also on a line of its own.
+  margin-inline-start: auto;
+  padding-inline: var(--space-3);
+}
+.editor__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.editor__last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.editor__last span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.editor__undo {
+  @include party-parts.as-link;
+  flex: none;
+}
+.editor__nav {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+.editor__previous {
+  min-width: 2.75rem;
+}
+.editor__next {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+}
+.editor__done {
+  margin-left: auto;
+}
+
+@media (forced-colors: active) {
+  .editor {
+    border: 2px solid CanvasText;
+  }
+}

@@ -5,54 +5,107 @@
   </p>
 </header>
 
+<p class="visually-hidden" role="status">{{ said() }}</p>
+
 <div class="party-grid">
   <section class="panel party" aria-labelledby="party-title">
     <div class="party__head">
-      <h2 class="party-title" id="party-title">Your party</h2>
-      <span class="hint" aria-live="polite">{{ heroes().length }} of {{ maxParty }}</span>
+      <h2 class="party-title" id="party-title" tabindex="-1">Your party</h2>
+      <span class="hint">{{ heroes().length }} of {{ maxParty }}</span>
     </div>
 
-    @if (partyErrors().length) {
-      <ul class="errors" role="alert" tabindex="-1">
-        @for (error of partyErrors(); track $index) {
-          <li>{{ error }}</li>
-        }
-      </ul>
+    @if (editing.notice()) {
+      <p class="hint party__notice">{{ editing.notice() }}</p>
+    }
+
+    @if (partyReasons().length) {
+      <div class="errors" role="group" tabindex="-1" aria-labelledby="errors-title">
+        <h3 class="errors__title" id="errors-title">The fight cannot be played yet</h3>
+        <ul class="errors__list">
+          @for (reason of partyReasons(); track $index) {
+            <li>
+              @if (reason.at; as at) {
+                <button type="button" class="errors__go" (click)="goTo(at)">
+                  {{ reason.message }}
+                </button>
+              } @else {
+                {{ reason.message }}
+              }
+            </li>
+          }
+        </ul>
+      </div>
     }
 
     @if (heroes().length) {
-      <label class="party__level">
-        Level of the whole party
-        <input
-          #levelField
-          class="field"
-          type="number"
-          inputmode="numeric"
-          [min]="minLevel"
-          [max]="maxLevel"
-          [value]="level()"
-          (input)="typeLevel(levelField.value)"
-          (change)="leaveLevel(levelField)"
-        />
-      </label>
+      <div class="party__level">
+        <label for="party-level">Level of the whole party</label>
+        <span class="party__step">
+          <button
+            type="button"
+            class="btn party__down"
+            [attr.aria-disabled]="commonLevel() === minLevel ? 'true' : null"
+            (click)="stepLevel(-1)"
+          >
+            <app-icon name="minus" [size]="18" />
+            <span class="visually-hidden">One level lower for everyone</span>
+          </button>
+          <input
+            #levelField
+            id="party-level"
+            class="field"
+            type="number"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="mixed"
+            [min]="minLevel"
+            [max]="maxLevel"
+            [value]="commonLevel() ?? ''"
+            (input)="typeLevel(levelField.value)"
+            (change)="leaveLevel(levelField)"
+          />
+          <button
+            type="button"
+            class="btn party__up"
+            [attr.aria-disabled]="commonLevel() === maxLevel ? 'true' : null"
+            (click)="stepLevel(1)"
+          >
+            <app-icon name="plus" [size]="18" />
+            <span class="visually-hidden">One level higher for everyone</span>
+          </button>
+        </span>
+      </div>
     } @else {
       <app-empty-state
         icon="shield"
         heading="No characters yet"
-        message="Add one, then fill the party with copies."
+        message="Tap a class for each character. Everything else is chosen by the rules until you change it."
       />
+    }
+
+    @if (unfought()) {
+      <p class="hint party__unfought">
+        Hit Points, Armor Class and scores stand on each card after the first fight.
+      </p>
     }
 
     @for (hero of heroes(); track hero.id) {
       <app-hero-card
         [attr.data-hero]="hero.id"
         [hero]="hero"
-        [reported]="reportedAt(hero)"
         [open]="openId() === hero.id"
         [full]="full()"
+        [first]="$first"
+        [last]="$last"
+        [numbers]="numbersOf(hero)"
+        [old]="isOld(hero)"
+        [summary]="summaryOf(hero)"
+        [story]="toldOf(hero)"
+        [errors]="reasonsAt(hero)"
+        (moved)="move(hero, $event)"
+        (storyWanted)="seeStory(hero)"
         (openChange)="toggled(hero, $event)"
-        (changed)="change(hero, $event)"
-        (classChanged)="changeClass(hero, $event)"
+        (edit)="edit(hero, $event)"
         (copied)="copy(hero)"
         (filled)="fill(hero)"
         (removed)="remove(hero)"
@@ -65,36 +118,74 @@
       <button
         type="button"
         class="btn add-hero"
-        [attr.aria-expanded]="choosing()"
+        [attr.aria-expanded]="classesOpen()"
         (click)="startChoosing()"
       >
         <app-icon name="plus" [size]="18" /> Add a character
       </button>
-      @if (choosing()) {
-        <div class="class-choice" role="group" aria-label="Class of the new character">
+      @if (classesOpen()) {
+        <div class="class-choice" role="group" aria-label="Pick a class for each new character">
           @for (c of classes; track c.slug) {
             <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
           }
         </div>
       }
     }
+
+    @if (heroes().length) {
+      <p class="hint party__kept">
+        @if (editing.kept()) {
+          This browser keeps the party.
+        } @else {
+          This browser does not keep the party.
+        }
+        <button type="button" class="btn btn--ghost" (click)="startAfresh()">Start afresh</button>
+      </p>
+    }
   </section>
 
   <div class="party-side">
     <section class="panel fight" aria-labelledby="fight-title">
-      <app-fight-picker [(settings)]="fight" [errors]="fightErrors()" />
-      <button type="button" class="btn btn--primary play" (click)="play()">
-        <app-icon name="d20" [size]="18" /> Play the fight
-      </button>
+      <app-fight-picker
+        [settings]="fight()"
+        (settingsChange)="changeFight($event)"
+        [errors]="fightErrors()"
+      />
     </section>
 
     <section class="panel" aria-label="How it went">
       <app-fight-result
         [state]="shown()"
         [played]="played()"
+        [old]="old()"
+        [before]="before()"
         (cancelled)="cancel()"
         (retry)="retry()"
       />
     </section>
   </div>
 </div>
+
+<app-hero-editor
+  [hero]="edited()"
+  [part]="editAt()?.part ?? 'basics'"
+  [reported]="reported()"
+  [field]="editAt()?.field"
+  [said]="said()"
+  [last]="lastHere()"
+  (changed)="changeEdited($event)"
+  (classChanged)="changeClass($event)"
+  (partChange)="showPart($event)"
+  (undone)="undo()"
+  (closed)="closeEditor()"
+  (change)="leftField($event)"
+/>
+
+<app-party-bar
+  [text]="barText()"
+  [canUndo]="editing.canUndo()"
+  [label]="playLabel()"
+  [playing]="playing()"
+  (undone)="undo()"
+  (playAsked)="play()"
+/>

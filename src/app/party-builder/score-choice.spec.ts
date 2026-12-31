@@ -29,16 +29,40 @@ describe('ability scores and weapon on the Party Builder', () => {
     fixture.detectChanges();
   };
   const add = (className: string) => {
-    tap('Add a character');
-    http.match((r) => r.url === '/api/party/monsters');
+    if (!page.querySelector('.class-choice')) tap('Add a character');
     tap(className);
+    http.match((r) => r.url === '/api/party/monsters');
     http.match((r) => r.url.startsWith('/api/party/content'));
   };
 
-  const scores = (index = 0) => card(index).querySelector<HTMLElement>('app-score-choice')!;
-  const line = (index = 0) => clean(scores(index).querySelector('.scores__line')!);
-  const open = (name = 'Fighter 1', index = 0) =>
-    tap(`Choose ability scores of ${name}`, card(index));
+  const editor = () => page.querySelector<HTMLDialogElement>('dialog.editor')!;
+  const row = (part: string, index = 0) => {
+    const toggle = card(index).querySelector<HTMLButtonElement>('.card__toggle')!;
+    if (toggle.getAttribute('aria-expanded') !== 'true') {
+      toggle.click();
+      fixture.detectChanges();
+    }
+    return card(index).querySelector<HTMLButtonElement>(`.row[data-part="${part}"]`);
+  };
+  // The editor on one part of one character, opened from its row where it shows something else.
+  const edit = (part: string, index = 0) => {
+    const at = fixture.componentInstance['editAt']();
+    if (at?.id !== Number(card(index).dataset['hero']) || at.part !== part) {
+      row(part, index)?.click();
+      fixture.detectChanges();
+    }
+    return editor();
+  };
+
+  const scores = (index = 0) =>
+    edit('scores', index).querySelector<HTMLElement>('app-score-choice')!;
+  const line = (index = 0) => clean(row('scores', index)!.querySelector('.row__value')!);
+  const open = (index = 0) => edit('scores', index);
+  // The buttons of a card are there while it is open.
+  const act = (name: string, index = 0) => {
+    row('basics', index);
+    tap(name, card(index));
+  };
   const way = (label: string, index = 0) => {
     const option = [...scores(index).querySelectorAll('.scores__way')].find(
       (o) => clean(o) === label,
@@ -67,20 +91,24 @@ describe('ability scores and weapon on the Party Builder', () => {
   const faults = (index = 0) =>
     [...scores(index).querySelectorAll('.scores__notices')].map(clean).filter(Boolean).join(' ');
   const weapon = (index = 0) =>
-    card(index).querySelector<HTMLSelectElement>('app-weapon-choice select');
-  const dropped = (index = 0) => clean(card(index).querySelector('app-weapon-choice .dropped')!);
-  const weaponHint = (index = 0) => card(index).querySelector('app-weapon-choice .weapon .hint');
-  const select = (label: string, index = 0) =>
-    [...card(index).querySelectorAll('.hero__field')]
-      .find((f) => clean(f).startsWith(label))!
-      .querySelector('select')!;
-  const changeClass = (slug: string, index = 0) => type(select('Class', index), slug, 'change');
-  const changeRole = (role: string, index = 0) => type(select('Role', index), role, 'change');
+    edit('weapon', index).querySelector<HTMLSelectElement>('app-weapon-choice select');
+  const weaponHint = (index = 0) =>
+    edit('weapon', index).querySelector('app-weapon-choice .weapon .hint');
+  const said = () => clean(editor().querySelector('.editor__said')!);
+  const changeClass = (slug: string, index = 0) =>
+    type(edit('basics', index).querySelector<HTMLSelectElement>('.hero-class')!, slug, 'change');
+  const changeRole = (role: string, index = 0) => {
+    edit('basics', index).querySelector<HTMLInputElement>(`input[value="${role}"]`)!.click();
+    fixture.detectChanges();
+  };
   const setLevel = (level: string, index = 0) =>
-    type(card(index).querySelector<HTMLInputElement>('.hero__field input[type="number"]')!, level);
+    type(edit('basics', index).querySelector<HTMLSelectElement>('.hero-level')!, level, 'change');
   const partyErrors = () =>
     [...page.querySelectorAll('.party > .errors li')].map((li) => clean(li));
-  const play = () => tap('Play the fight');
+  const play = () => {
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+  };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
     const body = request.request.body as SimulateRequest;
@@ -118,9 +146,10 @@ describe('ability scores and weapon on the Party Builder', () => {
   afterEach(() => page.remove());
 
   it('starts with the role and offers four ways, named as one group', () => {
-    expect(line()).toBe('Ability scores: chosen by the role');
-    expect(scores().querySelector('input')).toBeNull();
+    expect(line()).toBe('By the role');
+    expect(editor().open).toBe(false);
     open();
+    expect(editor().open).toBe(true);
     const group = scores().querySelector('fieldset')!;
     expect(clean(group.querySelector('legend')!)).toBe(
       'How the ability scores of Fighter 1 are chosen',
@@ -132,7 +161,6 @@ describe('ability scores and weapon on the Party Builder', () => {
       'From my sheet',
     ]);
     expect(group.querySelector<HTMLInputElement>('input:checked')!.value).toBe('role');
-    expect(button('Close ability scores of Fighter 1').getAttribute('aria-expanded')).toBe('true');
     play();
     expect(answer().party[0]).not.toHaveProperty('abilityScores');
   });
@@ -157,9 +185,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(clean(document.getElementById(dexterity.getAttribute('aria-describedby')!)!)).toBe(
       'Modifier +4',
     );
-    expect(line()).toBe(
-      'Ability scores: from the sheet, STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10',
-    );
+    expect(line()).toBe('From the sheet, STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10');
     play();
     const member = answer().party[0];
     expect(member.abilityScores).toEqual({ str: 8, dex: 18, con: 14, int: 10, wis: 12, cha: 10 });
@@ -186,7 +212,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(faults()).toBe('');
     play();
     http.expectNone(SIMULATE_URL);
-    expect(partyErrors()).toEqual(['Fighter 1: Charisma is missing.']);
+    expect(partyErrors()).toEqual(['Fighter 1, ability scores: Charisma is missing.']);
     type(sheetFields()[5], '10');
     expect(partyErrors()).toEqual([]);
   });
@@ -202,10 +228,9 @@ describe('ability scores and weapon on the Party Builder', () => {
     way('Standard array');
     expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
 
-    tap('Back to the role’s scores for Fighter 1', card());
+    way('By the role');
     await fixture.whenStable();
-    expect(line()).toBe('Ability scores: chosen by the role');
-    expect(document.activeElement).toBe(scores().querySelector('.scores__toggle'));
+    expect(line()).toBe('By the role');
     play();
     expect(answer().party[0].genome).toEqual({ classSlug: 'fighter' });
   });
@@ -220,9 +245,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     arrange(0, '14');
     expect(shown()).toEqual(['14', '13', '15', '8', '12', '10']);
     expect(clean(scores().querySelector('.scores__swap')!)).toBe('Constitution now has 15.');
-    expect(line()).toBe(
-      'Ability scores: standard array, STR 14, DEX 13, CON 15, INT 8, WIS 12, CHA 10',
-    );
+    expect(line()).toBe('Standard array, STR 14, DEX 13, CON 15, INT 8, WIS 12, CHA 10');
     play();
     expect(answer().party[0].genome.abilityAssignment).toEqual([1, 2, 0, 5, 3, 4]);
     expect(clean(page.querySelector('app-fight-result')!)).toContain(
@@ -251,9 +274,9 @@ describe('ability scores and weapon on the Party Builder', () => {
 
   it.each([
     [
-      'back to the role’s scores, then another class',
+      'arranged as the role would again, then another class',
       () => {
-        tap('Back to the role’s scores for Fighter 1', card());
+        tap('Arrange as the role would', scores());
         changeClass('barbarian');
       },
     ],
@@ -288,9 +311,10 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(answer().party[0].genome.abilityAssignment![0]).toBe(0);
   });
 
-  it('forgets the order with "Back to the role’s scores", for the same class too', () => {
+  it('forgets the order with "Arrange as the role would", for the same class too', () => {
     setByHand();
-    tap('Back to the role’s scores for Fighter 1', card());
+    tap('Arrange as the role would', scores());
+    way('By the role');
     way('Standard array');
     expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
   });
@@ -340,10 +364,10 @@ describe('ability scores and weapon on the Party Builder', () => {
     open();
     way('Standard array');
     const words = () => scores().querySelector('.scores__swap span')!;
-    tap('Arrange as the role would', card());
+    tap('Arrange as the role would', scores());
     const first = words();
     expect(clean(first)).toBe('Arranged as the role would.');
-    tap('Arrange as the role would', card());
+    tap('Arrange as the role would', scores());
     // A new element in the live region, with the same words.
     expect(words()).not.toBe(first);
     expect(clean(words())).toBe('Arranged as the role would.');
@@ -391,7 +415,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     setLevel('9');
     expect(kept()).toBe('The numbers stay in the order you set; they were not arranged again.');
 
-    tap('Arrange as the role would', card());
+    tap('Arrange as the role would', scores());
     expect(shown()).toEqual(['12', '15', '13', '10', '14', '8']);
     expect(kept()).toBe('');
   });
@@ -405,7 +429,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     changeRole('sustained-dps');
     expect(clean(scores())).toContain('on the sheet at level 9');
     expect(weapon()!.value).toBe('Rapier');
-    tap('Copy Fighter 1', card());
+    act('Copy Fighter 1');
     expect(line(1)).toBe(line(0));
     expect(weapon(1)!.value).toBe('Rapier');
     play();
@@ -427,7 +451,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       'Longbow',
       'Shortbow',
     ]);
-    expect(card().querySelector(`label[for="${weapon()!.id}"]`)!.textContent).toBe('Weapon');
+    expect(editor().querySelector(`label[for="${weapon()!.id}"]`)!.textContent).toBe('Weapon');
     changeClass('rogue');
     expect([...weapon()!.options].map((o) => o.text)).toEqual([
       'By the role',
@@ -459,39 +483,39 @@ describe('ability scores and weapon on the Party Builder', () => {
   it('says it when another class cannot use the weapon', () => {
     type(weapon()!, 'Longsword', 'change');
     changeClass('paladin');
+    expect(said()).toBe('Paladin 1 is now a paladin.');
     expect(weapon()!.value).toBe('Longsword');
-    expect(dropped()).toBe('');
     changeClass('rogue');
-    expect(weapon()!.value).toBe('');
-    expect(dropped()).toBe(
-      'A rogue cannot use the Longsword, so the weapon is chosen by the role again.',
+    expect(said()).toBe(
+      'Rogue 1 is now a rogue. A rogue cannot use the Longsword, so the weapon is chosen by the role again.',
     );
-    setLevel('7');
-    expect(dropped()).toContain('A rogue cannot use');
+    expect(weapon()!.value).toBe('');
     changeClass('wizard');
-    expect(dropped()).toBe('');
-
+    expect(said()).toBe('Wizard 1 is now a wizard.');
+    // A class without the choice keeps none, and says which weapon went.
     changeClass('fighter');
     type(weapon()!, 'Greataxe', 'change');
     changeClass('wizard');
-    expect(dropped()).toBe(
-      'The weapon of a wizard is chosen by the role, so the Greataxe is no longer picked.',
+    expect(said()).toBe(
+      'Wizard 1 is now a wizard. The weapon of a wizard is chosen by the role, so the Greataxe is no longer picked.',
     );
   });
 
   it('shows a refusal of a score or weapon at that character, until it changes', () => {
-    tap('Copy Fighter 1', card());
-    open('Fighter 2', 1);
+    act('Copy Fighter 1');
+    open(1);
     way('From my sheet', 1);
     fill(['8', '18', '14', '10', '12', '10'], 1);
     play();
     refuse('party[1].abilityScores.str', 'must be between 1 and 30');
-    expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 1 and 30']);
+    expect(partyErrors()).toEqual([
+      'Fighter 2, ability scores, Strength: must be between 1 and 30',
+    ]);
     type(sheetFields(1)[0], '9');
     expect(partyErrors()).toEqual([]);
     play();
     refuse('party[1].genome.weaponName', 'a fighter cannot use that');
-    expect(partyErrors()).toEqual(['Fighter 2: a fighter cannot use that']);
+    expect(partyErrors()).toEqual(['Fighter 2, weapon: a fighter cannot use that']);
   });
 
   describe('rolled', () => {
@@ -500,7 +524,8 @@ describe('ability scores and weapon on the Party Builder', () => {
     const again = Array.from({ length: 24 }, () => 5);
     const own = () => sheetFields();
     const rows = () => [...scores().querySelectorAll('.throw')].map(clean);
-    const press = (name: string) => tap(`${name} for Fighter 1`, card());
+    const press = (name: string) =>
+      tap(name === 'Arrange as the role would' ? name : `${name} for Fighter 1`, scores());
 
     beforeEach(() => {
       const source = [...faces, ...again];
@@ -517,7 +542,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     it('shows the four dice of each number, the one left out in words, and the sum', () => {
       expect(rows()).toEqual([]);
       expect(numbers()).toHaveLength(0);
-      expect(line()).toBe('Ability scores: rolled, no six numbers yet');
+      expect(line()).toBe('Rolled, no six numbers yet');
       press('Roll');
       expect(rows()[0]).toBe('6531 6, 5, 3, and 1 left out sum 14');
       expect(rows()).toHaveLength(6);
@@ -533,7 +558,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(3, '18');
       expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
       expect(clean(scores().querySelector('.scores__swap')!)).toBe('Strength now has 3.');
-      expect(line()).toBe('Ability scores: rolled, STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6');
+      expect(line()).toBe('Rolled, STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6');
       expect(clean(scores())).toContain('The +2 and +1 of a background');
       expect(clean(weaponHint()!)).toContain('without looking at the scores');
       play();
@@ -553,7 +578,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(0, '10');
       changeClass('fighter');
       expect(kept()).toBe('The numbers stay in the order you set; they were not arranged again.');
-      tap('Arrange as the role would', card());
+      tap('Arrange as the role would', scores());
       expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
       expect(kept()).toBe('');
 
@@ -580,7 +605,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       type(own()[2], '14');
       play();
       http.expectNone(SIMULATE_URL);
-      expect(partyErrors()).toEqual(['Fighter 1: Number 6 is missing.']);
+      expect(partyErrors()).toEqual(['Fighter 1, ability scores: Number 6 is missing.']);
 
       type(own()[5], '7');
       expect(shown()).toEqual(['16', '12', '14', '7', '11', '9']);
@@ -605,14 +630,18 @@ describe('ability scores and weapon on the Party Builder', () => {
     it('asks for numbers before playing, and takes dice and copies along', () => {
       play();
       http.expectNone(SIMULATE_URL);
-      expect(partyErrors()).toEqual(['Fighter 1: Roll the dice or type in six numbers.']);
+      expect(partyErrors()).toEqual([
+        'Fighter 1, ability scores: Roll the dice or type in six numbers.',
+      ]);
       press('Roll');
       expect(partyErrors()).toEqual([]);
-      tap('Copy Fighter 1', card());
+      act('Copy Fighter 1');
       expect(line(1)).toBe(line(0));
       play();
       refuse('party[1].baseScores.str', 'must be between 3 and 18');
-      expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 3 and 18']);
+      expect(partyErrors()).toEqual([
+        'Fighter 2, ability scores, Strength: must be between 3 and 18',
+      ]);
     });
 
     const KEPT = 'The numbers stay in the order you set; they were not arranged again.';
@@ -622,9 +651,10 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(3, '18');
       expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
     };
-    it('forgets the order of the dice with "Back to the role’s scores"', () => {
+    it('forgets the order of the dice with "Arrange as the role would"', () => {
       setByHand();
-      press('Back to the role’s scores');
+      press('Arrange as the role would');
+      way('By the role');
       way('Rolled');
       expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
     });
@@ -701,11 +731,10 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(0, '6');
       way('Standard array');
       expect(shown()[0]).toBe('8');
-      press('Back to the role’s scores');
-      way('Standard array');
+      press('Arrange as the role would');
       expect(shown()[0]).toBe('15');
       way('Rolled');
-      expect(shown()[0]).toBe('18');
+      expect(shown()[0]).toBe('6');
     });
 
     it('goes back to the dice on "Roll" while own numbers are shown', () => {

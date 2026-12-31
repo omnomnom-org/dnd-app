@@ -16,13 +16,17 @@ import {
  */
 export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError | null {
   const party = (message: string) => ({ field: 'party', message });
-  const enemies = (message: string) => ({ field: 'enemies', message });
   if (heroes.length === 0) return party('Add a character first.');
   if (heroes.some((hero) => hero.name.trim() === '')) {
     return party('Every character needs a name.');
   }
   const scores = scoreProblem(heroes);
-  if (scores) return scores;
+  return scores ?? fightProblem(fight);
+}
+
+/** The same for the fight alone, for a party that is not ready either. */
+export function fightProblem(fight: Fight): FieldError | null {
+  const enemies = (message: string) => ({ field: 'enemies', message });
   if (fight.kind === 'monsters') {
     if (fight.picks.length === 0) return enemies('Pick at least one monster.');
     if (fight.picks.reduce((sum, pick) => sum + pick.count, 0) > MAX_MONSTERS) {

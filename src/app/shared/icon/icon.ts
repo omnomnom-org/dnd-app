@@ -6,6 +6,7 @@ export type IconName =
   | 'coins'
   | 'search'
   | 'filter'
+  | 'undo'
   | 'x'
   | 'menu'
   | 'chevron-down'
@@ -69,6 +70,9 @@ export type IconName =
         }
         @case ('filter') {
           <path d="M3 4h18l-7 8v6l-4 2v-8L3 4Z" />
+        }
+        @case ('undo') {
+          <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />
         }
         @case ('x') {
           <path d="M18 6 6 18M6 6l12 12" />

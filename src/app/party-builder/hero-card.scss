@@ -1,71 +1,380 @@
 :host {
   display: block;
+  container: card / inline-size;
 }
 
-.hero {
+.card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 
-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-  min-height: 2.75rem;
+.face {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
   padding: var(--space-3);
   border-radius: var(--radius-md);
+}
+.face:hover {
+  background: color-mix(in srgb, var(--accent-gold) 7%, transparent);
+}
+
+.card__who {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+}
+
+.card__toggle,
+.row {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
   cursor: pointer;
-  list-style: none;
 }
-summary::-webkit-details-marker {
-  display: none;
+
+.card__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0;
+  background: none;
 }
-summary::after {
-  content: 'Edit';
-  margin-left: auto;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--primary);
+// The whole face opens the card; the buttons for what is wrong lie above this.
+.card__toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
 }
-.hero[open] summary::after {
-  content: 'Close';
+.card__toggle:focus-visible {
+  outline: none;
+}
+.card__toggle:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.card__toggle app-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.card--open .card__toggle app-icon {
+  transform: rotate(180deg);
+}
+.card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .hero__name {
-  overflow-wrap: anywhere;
+  font: 600 1.125rem/1.2 var(--font-display);
 }
 .hero__sub {
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
-.hero__body {
+.nums {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1.25fr)) repeat(6, minmax(0, 1fr));
+  margin: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.hero__field {
+.nums div {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
+}
+.nums dt {
+  font-size: 0.6875rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--text-muted);
 }
-// On a phone half the card is too narrow for "Steady damage".
-@media (max-width: 599px) {
-  .hero__field--wide {
-    grid-column: 1 / -1;
-  }
+.nums dd {
+  margin: 0;
+  line-height: 1.3;
 }
-.hero__actions {
-  grid-column: 1 / -1;
+.nums .nums__main dd {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.16;
+}
+.nums .nums__main + div:not(.nums__main) {
+  border-left: 1px solid var(--border);
+}
+.nums.nums--old dd {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.mine {
+  margin: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.mine b {
+  color: var(--gold-text);
+}
+.mine .hint {
+  color: var(--text-muted);
+}
+
+.bad {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--gold-text);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bad app-icon {
+  flex: none;
+  color: var(--gold-text);
+}
+.bad--blocks {
+  border-color: var(--danger);
+}
+.bad--blocks app-icon {
+  color: var(--danger);
+}
+.bad__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bad__change {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+// One list with a line between the rows.
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+.rows li + li {
+  border-top: 1px solid var(--border);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-height: 3.25rem;
+  padding: var(--space-2) var(--space-3);
+  background: none;
+}
+.row:hover {
+  background: color-mix(in srgb, var(--accent-gold) 9%, transparent);
+}
+.row:focus-visible {
+  outline-offset: -2px;
+}
+.row__title,
+.row__value,
+.row__issue,
+.row__unplayed {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.row__value,
+.row__issue,
+.row__unplayed {
+  grid-column: 1 / 3;
+}
+.row__title {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.row--role .row__value {
+  color: var(--text-muted);
+}
+.row__issue {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--gold-text);
+}
+.row__issue app-icon {
+  vertical-align: text-bottom;
+}
+.row__issue--blocks {
+  color: var(--danger);
+}
+.row__unplayed {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.row__yours {
+  grid-area: 1 / 2;
+  justify-self: end;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--gold-text);
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--gold-text);
+}
+.row__change {
+  grid-area: 1 / 3 / span 2;
+  display: flex;
+  color: var(--text-muted);
+}
+// On a narrow card the arrow says it; the word is there for who hears the row.
+.row__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.after {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  padding: var(--space-3) var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.after__summary {
+  margin: 0;
+}
+.after__story {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--link);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.card__move {
+  min-width: 2.75rem;
+}
+.card__move[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  padding: var(--space-3);
 }
-.hero__actions .btn--ghost {
-  margin-left: auto;
+// Narrow enough for "Remove" and "Copy" to stand beside the arrows on the narrowest phone.
+.card__move,
+.card__copy,
+.card__remove {
+  padding-inline: var(--space-2);
+}
+.card__copy,
+.card__remove {
+  font-size: var(--text-sm);
+}
+// On the narrowest phones the word alone, so that both still fit in the row, and names of
+// scores that leave a gap between them.
+@container card (max-width: 19rem) {
+  .card__copy app-icon,
+  .card__remove app-icon {
+    display: none;
+  }
+  .card__actions {
+    column-gap: var(--space-1);
+  }
+  .nums dt {
+    font-size: 0.625rem;
+    letter-spacing: 0;
+  }
+}
+
+@container card (min-width: 32rem) {
+  .face {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: center;
+  }
+  .nums {
+    grid-area: 1 / 2;
+  }
+  .mine,
+  .bad {
+    grid-column: 1 / -1;
+  }
+  .card__toggle app-icon {
+    order: -1;
+  }
+  .card__text {
+    flex: 1;
+  }
+  .row {
+    grid-template-columns: 10.5rem minmax(0, 1fr) auto auto;
+    min-height: 2.75rem;
+  }
+  .row__title {
+    grid-area: 1 / 1;
+  }
+  .row__value,
+  .row__issue,
+  .row__unplayed {
+    grid-column: 2;
+  }
+  .row__yours {
+    grid-area: 1 / 3;
+  }
+  .row__change {
+    grid-area: 1 / 4;
+  }
+  .row__word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .row__go {
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .card {
+    border-color: var(--border-strong);
+  }
 }

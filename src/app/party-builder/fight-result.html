@@ -41,8 +41,14 @@
   }
 
   @if (chance(); as c) {
+    @if (old()) {
+      <p class="note result-old">{{ old() }}</p>
+    }
     <p class="chance">{{ c.headline }}</p>
     <p>{{ c.sentence }}</p>
+    @if (before() !== null) {
+      <p class="hint result-before">The fight before this one: {{ before() }}%.</p>
+    }
     <div
       class="range"
       role="img"
@@ -83,7 +89,7 @@
     <ul class="members">
       @for (row of members(); track row.id) {
         <li>
-          <strong class="members__name">{{ row.name }}</strong>
+          <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{ row.name }}</strong>
           <p>{{ row.line }}</p>
           @if (row.sheet) {
             <p class="hint">{{ row.sheet }}</p>

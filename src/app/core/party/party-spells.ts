@@ -2,8 +2,8 @@
 // the page computes from it. The limits are always those of the list.
 
 import { titleCase } from '../game-data/game-format';
-import { FieldError } from './party-errors';
 import { Hero, SpellListKey, SpellPicks, classOf } from './party.model';
+import { arr, num, obj, str } from './read-json';
 
 const CASTERS = new Set([
   'bard',
@@ -44,13 +44,6 @@ export interface SpellList {
 
 const KEYS: readonly SpellListKey[] = ['cantrips', 'prepared', 'magicalDiscoveries'];
 
-type Json = Record<string, unknown>;
-const obj = (value: unknown): Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : {};
-const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const num = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? value : 0;
-const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 const slugs = (value: unknown): string[] => arr(value).map(str).filter(Boolean);
 
 /** `null` when the body is not a list this page can show. */
@@ -211,23 +204,6 @@ export function overLimits(list: SpellList, picked: SpellPicks): string[] {
       const room = places === 1 ? 'is 1 place' : `are ${places} places`;
       return `${chosen} ${what} chosen, there ${room}`;
     });
-}
-
-/** The first reason the page itself has not to send the picks of this party. */
-export function spellProblem(
-  heroes: readonly Hero[],
-  listOf: (hero: Hero) => SpellList | null,
-  find: (slug: string) => Spell | undefined,
-): FieldError | null {
-  for (const [index, hero] of heroes.entries()) {
-    const list = hero.spells && listOf(hero);
-    if (!list) continue;
-    const message =
-      unfitting(list, hero.spells!, find)[0]?.message ??
-      overLimits(list, effectivePicks(list, hero.spells))[0];
-    if (message) return { field: `party[${index}].spells[0]`, message };
-  }
-  return null;
 }
 
 // ---- What the choice shows -----------------------------------------------
