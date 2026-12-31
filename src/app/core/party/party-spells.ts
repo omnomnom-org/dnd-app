@@ -176,7 +176,7 @@ export function unfitting(
       const row = list.spells.find((spell) => spell.slug === slug);
       if (places(list, key) > 0 && row?.for.includes(key)) return [];
       const known = row ?? find(slug);
-      const name = known?.name ?? slug;
+      const name = known?.name ?? nameOfSlug(slug);
       const borrowed =
         key === 'prepared' &&
         list.classSlug === 'bard' &&
