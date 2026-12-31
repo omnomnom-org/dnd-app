@@ -26,9 +26,11 @@ npm start
 Open `http://localhost:4200/`. In development the `/api/items` request is served by a
 local mock interceptor (`src/app/core/items/mock-items.interceptor.ts`) using the
 sample catalog in `src/dev/items.fixture.ts`, so the app is fully browsable without the
-Cloudflare backend. Only `src/environments/environment.ts` imports what lies in `src/dev/`,
-and a production build uses `environment.prod.ts` instead, so no sample data ships. A lint
-rule keeps it that way.
+Cloudflare backend. Only `src/environments/environment.ts` imports the sample data in
+`src/dev/` (tests aside, other files use only its types), and a production build uses
+`environment.prod.ts` instead, so no sample data ships. A lint rule keeps it that way, and
+`npm run build` fails if anything from `src/dev/` is in the production build
+(`scripts/check-no-sample-data.mjs`).
 
 The Party Builder (`/party`) sits behind the `partyPage` switch in `src/environments/`:
 on in development, where `src/dev/party.fixture.ts` answers for the simulator with made-up

@@ -8,6 +8,7 @@
     "start": "ng serve",
     "prebuild": "npm run generate:build-info",
     "build": "ng build",
+    "postbuild": "node scripts/check-no-sample-data.mjs",
     "prewatch": "npm run generate:build-info",
     "watch": "ng build --watch --configuration development",
     "pretest": "npm run generate:build-info",
