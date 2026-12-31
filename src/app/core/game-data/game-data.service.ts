@@ -22,6 +22,8 @@ export interface SpellListRow {
 export interface MonsterListRow {
   monsterID: number;
   monsterName: string;
+  /** The simulator's name for the monster. */
+  monsterSlug: string;
   creatureTypeName: string;
   crLabel: string;
   crValue: number;

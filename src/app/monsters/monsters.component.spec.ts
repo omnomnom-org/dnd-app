@@ -9,6 +9,7 @@ function row(id: number, name: string, extra: Partial<MonsterListRow> = {}): Mon
   return {
     monsterID: id,
     monsterName: name,
+    monsterSlug: name.toLowerCase().replaceAll(' ', '-'),
     creatureTypeName: 'Beast',
     crLabel: '1',
     crValue: 1,
