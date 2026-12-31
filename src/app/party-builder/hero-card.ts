@@ -9,15 +9,18 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { FeatLists } from '../core/party/feat-lists';
-import { ItemLists } from '../core/party/item-lists';
-import { SpeciesLists } from '../core/party/species-lists';
 import { sameReason } from '../core/party/party-errors';
-import { castsSpells } from '../core/party/party-spells';
 import { ABILITIES, Hero, ROLE_NAMES, classOf } from '../core/party/party.model';
-import { SpellLists } from '../core/party/spell-lists';
 import { Icon } from '../shared/icon/icon';
-import { EditAt, HERO_PARTS, Issue, PartReason, injectKnow, partsOf } from './hero-parts';
+import {
+  EditAt,
+  HERO_PARTS,
+  Issue,
+  PartReason,
+  injectHeroLists,
+  injectKnow,
+  partsOf,
+} from './hero-parts';
 import { called } from './old-result';
 
 /** How long a level has to stand before its list is asked for: "1" may become "12". */
@@ -51,10 +54,6 @@ function withReasons(issues: Issue[], reasons: readonly PartReason[]): Issue[] {
   styleUrl: './hero-card.scss',
 })
 export class HeroCard {
-  private readonly lists = inject(SpellLists);
-  private readonly featLists = inject(FeatLists);
-  private readonly itemLists = inject(ItemLists);
-  private readonly speciesLists = inject(SpeciesLists);
   private readonly know = injectKnow();
   private readonly parts = inject(HERO_PARTS);
 
@@ -119,16 +118,6 @@ export class HeroCard {
   private readonly classSlug = computed(() => this.hero().classSlug);
   private readonly level = computed(() => this.hero().level);
   private readonly settled = signal<number | null>(null);
-  // Somebody who picked spells has them checked against the list, open or not.
-  private readonly picked = computed(() => castsSpells(this.classSlug()) && !!this.hero().spells);
-  // A background or feats are named by their list, open or not.
-  private readonly named = computed(() => !!this.hero().background || !!this.hero().feats);
-  // Magic items too: their list says which of them a fight can use.
-  private readonly equipped = computed(() => !!this.hero().items);
-
-  // A species is named by its list, which also says whether a choice is missing.
-  private readonly born = computed(() => !!this.hero().species);
-
   constructor() {
     effect((onCleanup) => {
       const level = this.level();
@@ -139,17 +128,11 @@ export class HeroCard {
       const timer = setTimeout(() => this.settled.set(level), LEVEL_DELAY_MS);
       onCleanup(() => clearTimeout(timer));
     });
-    effect(() => {
-      if (this.picked()) this.lists.want(this.classSlug(), this.settled() ?? this.level());
-    });
-    effect(() => {
-      if (this.named()) this.featLists.want(this.classSlug(), this.settled() ?? this.level());
-    });
-    effect(() => {
-      if (this.equipped()) this.itemLists.want(this.classSlug(), this.settled() ?? this.level());
-    });
-    effect(() => {
-      if (this.born()) this.speciesLists.want(this.classSlug(), this.settled() ?? this.level());
-    });
+    for (const { lists, needs } of injectHeroLists()) {
+      const needed = computed(() => needs(this.hero()));
+      effect(() => {
+        if (needed()) lists.want(this.classSlug(), this.settled() ?? this.level());
+      });
+    }
   }
 }

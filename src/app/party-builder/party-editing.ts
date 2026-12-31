@@ -134,8 +134,8 @@ export class PartyEditing {
     this.writing = setTimeout(() => this.flush(), WRITE_DELAY_MS);
   }
 
-  /** Writes now what is waiting to be written. */
-  private flush(): void {
+  /** Writes now what is waiting to be written; the page that is left asks for it. */
+  flush(): void {
     if (this.writing === null) return;
     clearTimeout(this.writing);
     this.writing = null;

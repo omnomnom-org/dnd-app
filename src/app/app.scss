@@ -169,10 +169,15 @@ main {
   }
 }
 
-// With the Party Builder there are eight entries. Brand and labels then need about
-// 1370px, more than --container: the top bar gets wider, and the drawer stays longer.
+// With the Encounter Simulator there are eight entries. Brand and labels then need about
+// 1380px, more than --container: the top bar gets wider, its links narrower, and the drawer
+// stays longer.
 .topbar__inner:has(.nav-link:nth-child(8)) {
   max-width: 1400px;
+
+  .nav-link {
+    padding-inline: 0.6rem;
+  }
 }
 @media (max-width: 1399px) {
   .topbar__inner:has(.nav-link:nth-child(8)) {
@@ -185,5 +190,13 @@ main {
     .brand__name {
       font-size: var(--text-base);
     }
+  }
+}
+
+// Where the Encounter Simulator has its own places to keep in sight, on a phone and in a
+// window that is not high, the header of the site scrolls away.
+@media (max-width: 599px), (max-height: 500px) {
+  :host:has(app-party-bar) .topbar {
+    position: static;
   }
 }

@@ -3,7 +3,7 @@ import { delay, from, map } from 'rxjs';
 import { environment, partyPage } from '../../../environments/environment';
 import { SimulateRequest } from './party.model';
 
-// Dev-only: made-up answers for /api/party/* so the Party Builder works without
+// Dev-only: made-up answers for /api/party/* so the Encounter Simulator works without
 // the simulator. The fixture comes through the `partyPage` switch, so a build
 // with the page off does not carry it.
 const ROUTE = /^\/api\/party\/(simulate|monsters|spells|feats|items|species|weapons|armors)$/;

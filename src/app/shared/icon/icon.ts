@@ -22,6 +22,7 @@ export type IconName =
   | 'alert'
   | 'sparkles'
   | 'shield'
+  | 'swords'
   | 'gem'
   | 'chest'
   | 'crown'
@@ -118,6 +119,10 @@ export type IconName =
         @case ('sparkles') {
           <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
           <path d="m6.3 6.3 2.1 2.1M15.6 15.6l2.1 2.1M17.7 6.3l-2.1 2.1M8.4 15.6l-2.1 2.1" />
+        }
+        @case ('swords') {
+          <path d="M4 4l10 10M4 4v3l9 9M4 4h3l9 9M12 18l4-4M15 17l4 4" />
+          <path d="M20 4 10 14M20 4v3l-4 4M20 4h-3l-4 4M12 18l-4-4M9 17l-4 4" />
         }
         @case ('shield') {
           <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />

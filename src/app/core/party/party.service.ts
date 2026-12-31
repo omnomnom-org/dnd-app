@@ -69,7 +69,7 @@ const SENTENCES: Record<string, string> = {
   'rate-limited':
     'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
   busy: 'The simulator is busy with other people’s fights. Try again in a moment.',
-  closed: 'The party builder is switched off for now. Nothing is lost.',
+  closed: 'The encounter simulator is switched off for now. Nothing is lost.',
   restarting: 'The simulator is restarting. Try again in a minute.',
   'payload-too-large': 'This fight is too large to send.',
   'not-an-object': MISMATCH,

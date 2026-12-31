@@ -105,9 +105,19 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
-// A page with a bar at its foot scrolls what gets the focus clear of the bar.
+// The Encounter Simulator scrolls what gets the focus clear of the bar at its foot, and of the
+// header and the three places at its head.
 html:has(app-party-bar) {
-  scroll-padding: calc(var(--header-h) + 1rem) 0 8rem;
+  scroll-padding: calc(var(--header-h) + 4.5rem) 0 8rem;
+
+  // On a phone the header of the site scrolls away, and only the places stay.
+  @media (max-width: 599px) {
+    scroll-padding-top: 4rem;
+  }
+  // In a window that is not high, neither of them stays.
+  @media (max-height: 500px) {
+    scroll-padding-top: 1rem;
+  }
 
   // The end of the page, with the footer's links, scrolls clear of it too.
   body {

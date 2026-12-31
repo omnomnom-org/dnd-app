@@ -1,0 +1,59 @@
+<div class="frame">
+  <header class="simhead">
+    <h1>Encounter Simulator</h1>
+    <p class="flavor">Gather a party, set an encounter, and see how often they walk away.</p>
+  </header>
+
+  <app-sim-places />
+
+  <p class="visually-hidden" role="status">{{ desk.said() }}</p>
+
+  <div class="sub">
+    @if (editing.notice()) {
+      <p class="hint party__notice">{{ editing.notice() }}</p>
+    }
+    @if (blockers().length) {
+      <div class="errors blocks" role="group" tabindex="-1" aria-labelledby="errors-title">
+        <h2 class="errors__title" id="errors-title">The fight cannot be played yet</h2>
+        <ul class="errors__list">
+          @for (blocker of blockers(); track $index) {
+            <li>
+              <button type="button" class="errors__go" (click)="lead(blocker)">
+                {{ blocker.message }}
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    <router-outlet />
+  </div>
+</div>
+
+<app-hero-editor
+  [hero]="edited()"
+  [part]="desk.editAt()?.part ?? 'basics'"
+  [reported]="reported()"
+  [answered]="answered()"
+  [field]="desk.editAt()?.field"
+  [said]="desk.said()"
+  [last]="lastHere()"
+  (changed)="changeEdited($event)"
+  (classChanged)="changeClass($event)"
+  (partChange)="showPart($event)"
+  (undone)="undo()"
+  (closed)="closeEditor()"
+  (change)="leftField($event)"
+/>
+
+<app-party-bar
+  [text]="barText()"
+  [results]="resultsLink()"
+  [canUndo]="editing.canUndo()"
+  [label]="plays.playLabel()"
+  [playing]="plays.playing()"
+  [stoppable]="plays.playing() && desk.page() !== 'results'"
+  (undone)="undo()"
+  (playAsked)="play()"
+  (cancelled)="desk.cancel()"
+/>

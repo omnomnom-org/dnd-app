@@ -1,0 +1,112 @@
+<div class="party__head">
+  <h2 class="party-title page-title" id="party-title" tabindex="-1">Party Builder</h2>
+  <span class="hint">{{ heroes().length }} of {{ maxParty }}</span>
+</div>
+
+<section class="panel party" aria-labelledby="party-title">
+  @if (heroes().length) {
+    <div class="party__level">
+      <label for="party-level">Level of the whole party</label>
+      <span class="party__step">
+        <button
+          type="button"
+          class="btn party__down"
+          [attr.aria-disabled]="commonLevel() === minLevel ? 'true' : null"
+          (click)="stepLevel(-1)"
+        >
+          <app-icon name="minus" [size]="18" />
+          <span class="visually-hidden">One level lower for everyone</span>
+        </button>
+        <input
+          #levelField
+          id="party-level"
+          class="field"
+          type="number"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="mixed"
+          [min]="minLevel"
+          [max]="maxLevel"
+          [value]="commonLevel() ?? ''"
+          (input)="typeLevel(levelField.value)"
+          (change)="leaveLevel(levelField)"
+        />
+        <button
+          type="button"
+          class="btn party__up"
+          [attr.aria-disabled]="commonLevel() === maxLevel ? 'true' : null"
+          (click)="stepLevel(1)"
+        >
+          <app-icon name="plus" [size]="18" />
+          <span class="visually-hidden">One level higher for everyone</span>
+        </button>
+      </span>
+    </div>
+  } @else {
+    <app-empty-state
+      icon="shield"
+      heading="No characters yet"
+      message="Tap a class for each character. Everything else is chosen by the rules until you change it."
+    />
+  }
+
+  @if (plays.unfought()) {
+    <p class="hint party__unfought">
+      Hit Points, Armor Class and scores stand on each card after the first fight.
+    </p>
+  }
+
+  @for (hero of heroes(); track hero.id) {
+    <app-hero-card
+      [attr.data-hero]="hero.id"
+      [hero]="hero"
+      [open]="editing.openId() === hero.id"
+      [full]="full()"
+      [first]="$first"
+      [last]="$last"
+      [numbers]="plays.numbersOf(hero)"
+      [old]="plays.isOld(hero)"
+      [summary]="plays.summaryOf(hero)"
+      [story]="plays.toldOf(hero)"
+      [errors]="plays.reasonsAt(hero)"
+      (moved)="move(hero, $event)"
+      (storyWanted)="seeStory(hero)"
+      (openChange)="toggled(hero, $event)"
+      (edit)="desk.edit(hero, $event)"
+      (copied)="copy(hero)"
+      (filled)="fill(hero)"
+      (removed)="remove(hero)"
+    />
+  }
+
+  @if (full()) {
+    <p class="hint">The party is full.</p>
+  } @else {
+    <button
+      type="button"
+      class="btn add-hero"
+      [attr.aria-expanded]="classesOpen()"
+      (click)="startChoosing()"
+    >
+      <app-icon name="plus" [size]="18" /> Add a character
+    </button>
+    @if (classesOpen()) {
+      <div class="class-choice" role="group" aria-label="Pick a class for each new character">
+        @for (c of classes; track c.slug) {
+          <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
+        }
+      </div>
+    }
+  }
+
+  @if (heroes().length) {
+    <p class="hint party__kept">
+      @if (editing.kept()) {
+        This browser keeps the party.
+      } @else {
+        This browser does not keep the party.
+      }
+      <button type="button" class="btn btn--ghost" (click)="startAfresh()">Start afresh</button>
+    </p>
+  }
+</section>

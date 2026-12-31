@@ -1,5 +1,5 @@
 import { PartyPageSwitch } from '../app/core/party/party-switch';
-import { partyRoute } from '../app/party-builder/party-builder.route';
+import { encounterSimulatorRoutes } from '../app/party-builder/encounter-simulator.route';
 import { Fixtures } from '../dev/fixtures';
 
 export const environment = {
@@ -13,7 +13,10 @@ export const environment = {
 export const fixtures: Fixtures | null = null;
 
 /**
- * The Party Builder. To take it out of the site, route and menu entry, set `null`;
+ * The Encounter Simulator. To take it out of the site, routes and menu entry, set `null`;
  * that alone does not close the way to the simulator, see README.md.
  */
-export const partyPage: PartyPageSwitch | null = { route: partyRoute, fixture: null };
+export const partyPage: PartyPageSwitch | null = {
+  routes: encounterSimulatorRoutes,
+  fixture: null,
+};

@@ -28,8 +28,10 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('Equipment');
     expect(fixture.nativeElement.textContent).toContain('Loot Generator');
     expect(fixture.nativeElement.textContent).toContain('Loot Splitter');
-    expect(fixture.nativeElement.textContent).toContain('Party Builder');
-    expect(fixture.nativeElement.querySelector('.nav-desktop a[href="/party"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('Encounter Simulator');
+    expect(
+      fixture.nativeElement.querySelector('.nav-desktop a[href="/encounter-simulator"]'),
+    ).toBeTruthy();
   });
 
   it('renders the site footer after the main content', () => {

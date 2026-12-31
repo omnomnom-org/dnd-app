@@ -1,4 +1,4 @@
-// What the Party Builder sends and reads. Field names follow the simulator's
+// What the Encounter Simulator sends and reads. Field names follow the simulator's
 // contract; answers are read defensively (see party-result.ts).
 
 export const MAX_PARTY = 6;

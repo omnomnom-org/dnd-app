@@ -1,4 +1,4 @@
-// Parts the Party Builder's components share.
+// Parts the Encounter Simulator's components share.
 .party-title {
   font-size: var(--text-xl);
   color: var(--gold-text);
@@ -44,4 +44,25 @@
 // An action among the words: it wears the colour of a link, not to pass for one more sentence.
 @mixin as-link {
   color: var(--link);
+}
+
+// A sub-page: its heading, and under it one panel.
+@mixin sub-page {
+  :host {
+    display: block;
+  }
+  .page-title {
+    margin-bottom: var(--space-4);
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  @media (min-width: 600px) {
+    .panel {
+      padding: var(--space-5);
+    }
+  }
 }

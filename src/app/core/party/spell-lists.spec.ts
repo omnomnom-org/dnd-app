@@ -81,7 +81,7 @@ describe('SpellLists', () => {
       { code: 'rate-limited' },
       'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
     ],
-    [503, { code: 'closed' }, 'The party builder is switched off for now. Nothing is lost.'],
+    [503, { code: 'closed' }, 'The encounter simulator is switched off for now. Nothing is lost.'],
     [503, { code: 'restarting' }, 'The simulator is restarting. Try again in a minute.'],
     [502, { error: 'x' }, 'The simulator did not answer. Your party and your picks stay.'],
   ])('says why the list did not come with a %i %o', (status, body, message) => {

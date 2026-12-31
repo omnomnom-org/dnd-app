@@ -103,7 +103,7 @@ describe('FightPicker', () => {
 
   it.each([
     [429, { code: 'busy' }, 'The simulator is busy with other people’s fights.'],
-    [503, { code: 'closed' }, 'The party builder is switched off for now.'],
+    [503, { code: 'closed' }, 'The encounter simulator is switched off for now.'],
   ])('says why the list did not come with a %i', async (status, body, message) => {
     await search('wo');
     http

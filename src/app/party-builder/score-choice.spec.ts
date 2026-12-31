@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,11 +7,11 @@ import { itemList, simulate } from '../../dev/party.fixture';
 import { ITEMS_URL, ItemLists } from '../core/party/item-lists';
 import { Hero, SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 import { ScoreChoice } from './score-choice';
 
-describe('ability scores and weapon on the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('ability scores and weapon in the Encounter Simulator', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -48,7 +49,7 @@ describe('ability scores and weapon on the Party Builder', () => {
   };
   // The editor on one part of one character, opened from its row where it shows something else.
   const edit = (part: string, index = 0) => {
-    const at = fixture.componentInstance['editAt']();
+    const at = fixture.desk.editAt();
     if (at?.id !== Number(card(index).dataset['hero']) || at.part !== part) {
       row(part, index)?.click();
       fixture.detectChanges();
@@ -105,11 +106,17 @@ describe('ability scores and weapon on the Party Builder', () => {
   };
   const setLevel = (level: string, index = 0) =>
     type(edit('basics', index).querySelector<HTMLSelectElement>('.hero-level')!, level, 'change');
-  const partyErrors = () =>
-    [...page.querySelectorAll('.party > .errors li')].map((li) => clean(li));
-  const play = () => {
+  const partyErrors = () => [...page.querySelectorAll('.blocks li')].map((li) => clean(li));
+  // What became of a fight is shown on the results' own sub-page.
+  const results = async () => {
+    await fixture.go('results');
+    return page.querySelector('app-fight-result')!;
+  };
+  // "Play" leads to the results; the test goes on at the party.
+  const play = async () => {
     page.querySelector<HTMLButtonElement>('.bar__play')!.click();
     fixture.detectChanges();
+    await fixture.go('party');
   };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
@@ -127,17 +134,19 @@ describe('ability scores and weapon on the Party Builder', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     page = fixture.nativeElement;
-    document.body.append(page);
     add('Fighter');
     // The picked monsters need no search.
-    fixture.componentInstance['fight'].update((settings) => ({
+    fixture.editing.fight.update((settings) => ({
       ...settings,
       kind: 'monsters',
       picks: [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 1 }],
@@ -145,9 +154,9 @@ describe('ability scores and weapon on the Party Builder', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => page.remove());
+  afterEach(() => fixture.destroy());
 
-  it('starts with the role and offers four ways, named as one group', () => {
+  it('starts with the role and offers four ways, named as one group', async () => {
     expect(line()).toBe('By the role');
     expect(editor().open).toBe(false);
     open();
@@ -163,11 +172,11 @@ describe('ability scores and weapon on the Party Builder', () => {
       'From my sheet',
     ]);
     expect(group.querySelector<HTMLInputElement>('input:checked')!.value).toBe('role');
-    play();
+    await play();
     expect(answer().party[0]).not.toHaveProperty('abilityScores');
   });
 
-  it('takes the six scores of a sheet, with their modifiers, and sends them', () => {
+  it('takes the six scores of a sheet, with their modifiers, and sends them', async () => {
     open();
     way('From my sheet');
     expect(sheetFields().map((f) => f.value)).toEqual(['', '', '', '', '', '']);
@@ -188,16 +197,16 @@ describe('ability scores and weapon on the Party Builder', () => {
       'Modifier +4',
     );
     expect(line()).toBe('From the sheet, STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10');
-    play();
+    await play();
     const member = answer().party[0];
     expect(member.abilityScores).toEqual({ str: 8, dex: 18, con: 14, int: 10, wis: 12, cha: 10 });
     expect(member.genome).toEqual({ classSlug: 'fighter' });
-    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+    expect(clean(await results())).toContain(
       'As you gave them: STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10.',
     );
   });
 
-  it('says a wrong number once the field is left, and a missing one when asked to play', () => {
+  it('says a wrong number once the field is left, and a missing one when asked to play', async () => {
     open();
     way('From my sheet');
     const [strength] = sheetFields();
@@ -212,7 +221,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     strength.dispatchEvent(new Event('blur'));
     fill(['8', '18', '14', '10', '12']);
     expect(faults()).toBe('');
-    play();
+    await play();
     http.expectNone(SIMULATE_URL);
     expect(partyErrors()).toEqual(['Fighter 1, ability scores: Charisma is missing.']);
     type(sheetFields()[5], '10');
@@ -233,11 +242,11 @@ describe('ability scores and weapon on the Party Builder', () => {
     way('By the role');
     await fixture.whenStable();
     expect(line()).toBe('By the role');
-    play();
+    await play();
     expect(answer().party[0].genome).toEqual({ classSlug: 'fighter' });
   });
 
-  it('starts the standard array as the role would, and exchanges two numbers', () => {
+  it('starts the standard array as the role would, and exchanges two numbers', async () => {
     open();
     way('Standard array');
     expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
@@ -248,19 +257,19 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(shown()).toEqual(['14', '13', '15', '8', '12', '10']);
     expect(clean(scores().querySelector('.scores__swap')!)).toBe('Constitution now has 15.');
     expect(line()).toBe('Standard array, STR 14, DEX 13, CON 15, INT 8, WIS 12, CHA 10');
-    play();
+    await play();
     expect(answer().party[0].genome.abilityAssignment).toEqual([1, 2, 0, 5, 3, 4]);
-    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+    expect(clean(await results())).toContain(
       'Your order of the standard array, with what the rules add: STR 14, DEX 13, CON 15',
     );
   });
 
-  it('calls the array the role’s where nobody touched it', () => {
+  it('calls the array the role’s where nobody touched it', async () => {
     open();
     way('Standard array');
-    play();
+    await play();
     answer();
-    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+    expect(clean(await results())).toContain(
       'The standard array in the role’s order, with what the rules add: STR 15, DEX 13, CON 14',
     );
   });
@@ -303,17 +312,17 @@ describe('ability scores and weapon on the Party Builder', () => {
         changeRole('sustained-dps');
       },
     ],
-  ])('forgets an order that was not on screen: %s', (_, leave) => {
+  ])('forgets an order that was not on screen: %s', async (_, leave) => {
     setByHand();
     leave();
     way('Standard array');
     expect(shown()[0]).toBe('15');
     expect(kept()).toBe('');
-    play();
+    await play();
     expect(answer().party[0].genome.abilityAssignment![0]).toBe(0);
   });
 
-  it('forgets the order with "Arrange as the role would", for the same class too', () => {
+  it('forgets the order with "Arrange as the role would", for the same class too', async () => {
     setByHand();
     tap('Arrange as the role would', scores());
     way('By the role');
@@ -321,7 +330,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
   });
 
-  it('keeps an order that was on screen, and says so for every other class', () => {
+  it('keeps an order that was on screen, and says so for every other class', async () => {
     setByHand();
     changeClass('barbarian');
     expect(kept()).toBe(KEPT);
@@ -336,7 +345,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(shown()[0]).toBe('12');
   });
 
-  it('keeps an order that goes back to its own class unseen, and no other', () => {
+  it('keeps an order that goes back to its own class unseen, and no other', async () => {
     setByHand();
     changeClass('barbarian');
     way('By the role');
@@ -345,7 +354,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
   });
 
-  it('has nothing to say where the new role arranges the same', () => {
+  it('has nothing to say where the new role arranges the same', async () => {
     open();
     way('Standard array');
     arrange(0, '14');
@@ -354,7 +363,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(kept()).toBe('');
   });
 
-  it('has nothing more to say once the order is set for the new class', () => {
+  it('has nothing more to say once the order is set for the new class', async () => {
     setByHand();
     changeClass('barbarian');
     expect(kept()).toBe(KEPT);
@@ -362,7 +371,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(kept()).toBe('');
   });
 
-  it('reads out again that it arranged as the role would', () => {
+  it('reads out again that it arranged as the role would', async () => {
     open();
     way('Standard array');
     const words = () => scores().querySelector('.scores__swap span')!;
@@ -375,7 +384,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(clean(words())).toBe('Arranged as the role would.');
   });
 
-  it('marks the field of a missing number and of a refused one, with the words for it', () => {
+  it('marks the field of a missing number and of a refused one, with the words for it', async () => {
     const tied = (field: HTMLInputElement) =>
       field
         .getAttribute('aria-describedby')!
@@ -384,7 +393,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     open();
     way('From my sheet');
     fill(['8', '18', '14', '10', '12']);
-    play();
+    await play();
     const charisma = sheetFields()[5];
     expect(charisma.getAttribute('aria-invalid')).toBe('true');
     expect(tied(charisma)).toEqual(['', 'Charisma is missing.']);
@@ -392,7 +401,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     type(charisma, '10');
     expect(charisma.getAttribute('aria-invalid')).toBeNull();
 
-    play();
+    await play();
     refuse('party[0].abilityScores.str', 'must be between 1 and 30');
     const [strength] = sheetFields();
     expect(strength.getAttribute('aria-invalid')).toBe('true');
@@ -402,7 +411,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(faults()).toBe('');
   });
 
-  it('arranges again for another class until somebody set the order by hand', () => {
+  it('arranges again for another class until somebody set the order by hand', async () => {
     open();
     way('Standard array');
     changeClass('wizard');
@@ -422,7 +431,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(kept()).toBe('');
   });
 
-  it('keeps everything through another level and role, and takes it into copies', () => {
+  it('keeps everything through another level and role, and takes it into copies', async () => {
     open();
     way('From my sheet');
     fill(['8', '18', '14', '10', '12', '10']);
@@ -434,14 +443,14 @@ describe('ability scores and weapon on the Party Builder', () => {
     act('Copy Fighter 1');
     expect(line(1)).toBe(line(0));
     expect(weapon(1)!.value).toBe('Rapier');
-    play();
+    await play();
     const [first, second] = answer().party;
     expect({ ...second, name: first.name }).toEqual(first);
     expect(first.genome).toEqual({ classSlug: 'fighter', weaponName: 'Rapier' });
     expect(first.level).toBe(9);
   });
 
-  it('offers the weapon of those classes that take one', () => {
+  it('offers the weapon of those classes that take one', async () => {
     expect([...weapon()!.options].map((o) => o.text)).toEqual([
       'By the role',
       'Greataxe',
@@ -466,7 +475,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(weapon()).toBeNull();
   });
 
-  it('hints at the weapon only while scores are chosen and the role picks it', () => {
+  it('hints at the weapon only while scores are chosen and the role picks it', async () => {
     expect(weaponHint()).toBeNull();
     open();
     way('Standard array');
@@ -478,11 +487,11 @@ describe('ability scores and weapon on the Party Builder', () => {
     expect(weaponHint()).toBeNull();
     expect(weapon()!.getAttribute('aria-describedby')).toBeNull();
     type(weapon()!, '', 'change');
-    play();
+    await play();
     expect(answer().party[0].genome).not.toHaveProperty('weaponName');
   });
 
-  it('says it when another class cannot use the weapon', () => {
+  it('says it when another class cannot use the weapon', async () => {
     type(weapon()!, 'Longsword', 'change');
     changeClass('paladin');
     expect(said()).toBe('Paladin 1 is now a paladin.');
@@ -503,19 +512,19 @@ describe('ability scores and weapon on the Party Builder', () => {
     );
   });
 
-  it('shows a refusal of a score or weapon at that character, until it changes', () => {
+  it('shows a refusal of a score or weapon at that character, until it changes', async () => {
     act('Copy Fighter 1');
     open(1);
     way('From my sheet', 1);
     fill(['8', '18', '14', '10', '12', '10'], 1);
-    play();
+    await play();
     refuse('party[1].abilityScores.str', 'must be between 1 and 30');
     expect(partyErrors()).toEqual([
       'Fighter 2, ability scores, Strength: must be between 1 and 30',
     ]);
     type(sheetFields(1)[0], '9');
     expect(partyErrors()).toEqual([]);
-    play();
+    await play();
     refuse('party[1].genome.weaponName', 'a fighter cannot use that');
     expect(partyErrors()).toEqual(['Fighter 2, weapon: a fighter cannot use that']);
   });
@@ -541,7 +550,7 @@ describe('ability scores and weapon on the Party Builder', () => {
     });
     afterEach(() => vi.restoreAllMocks());
 
-    it('shows the four dice of each number, the one left out in words, and the sum', () => {
+    it('shows the four dice of each number, the one left out in words, and the sum', async () => {
       expect(rows()).toEqual([]);
       expect(numbers()).toHaveLength(0);
       expect(line()).toBe('Rolled, no six numbers yet');
@@ -554,7 +563,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(clean(scores().querySelector('.roll__said')!)).toBe('Rolled 14, 6, 18, 10, 3, 14.');
     });
 
-    it('arranges them as the role would, exchanges two and sends them as base scores', () => {
+    it('arranges them as the role would, exchanges two and sends them as base scores', async () => {
       press('Roll');
       expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
       arrange(3, '18');
@@ -563,17 +572,17 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(line()).toBe('Rolled, STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6');
       expect(clean(scores())).toContain('The +2 and +1 of a background');
       expect(clean(weaponHint()!)).toContain('without looking at the scores');
-      play();
+      await play();
       const member = answer().party[0];
       expect(member.baseScores).toEqual({ str: 3, dex: 14, con: 14, int: 18, wis: 10, cha: 6 });
       expect(member).not.toHaveProperty('abilityScores');
       expect(member.genome).toEqual({ classSlug: 'fighter' });
-      expect(clean(page.querySelector('app-fight-result')!)).toContain(
+      expect(clean(await results())).toContain(
         'Your own numbers, with what the rules add: STR 3, DEX 14, CON 14, INT 18, WIS 10, CHA 6.',
       );
     });
 
-    it('arranges a new roll as the role would, and another class until set by hand', () => {
+    it('arranges a new roll as the role would, and another class until set by hand', async () => {
       press('Roll');
       changeClass('wizard');
       expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
@@ -593,7 +602,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(kept()).toBe('');
     });
 
-    it('takes numbers typed in instead, and comes back to the dice', () => {
+    it('takes numbers typed in instead, and comes back to the dice', async () => {
       press('Roll');
       press('Type in my own numbers');
       expect(button('Type in my own numbers for Fighter 1').getAttribute('aria-pressed')).toBe(
@@ -605,13 +614,13 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(faults()).toBe('Number 3 must be a whole number from 3 to 18.');
       expect(own()[2].getAttribute('aria-invalid')).toBe('true');
       type(own()[2], '14');
-      play();
+      await play();
       http.expectNone(SIMULATE_URL);
       expect(partyErrors()).toEqual(['Fighter 1, ability scores: Number 6 is missing.']);
 
       type(own()[5], '7');
       expect(shown()).toEqual(['16', '12', '14', '7', '11', '9']);
-      play();
+      await play();
       expect(answer().party[0].baseScores).toEqual({
         str: 16,
         dex: 12,
@@ -629,8 +638,8 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(own().map((f) => f.value)).toEqual(['9', '16', '14', '11', '12', '7']);
     });
 
-    it('asks for numbers before playing, and takes dice and copies along', () => {
-      play();
+    it('asks for numbers before playing, and takes dice and copies along', async () => {
+      await play();
       http.expectNone(SIMULATE_URL);
       expect(partyErrors()).toEqual([
         'Fighter 1, ability scores: Roll the dice or type in six numbers.',
@@ -639,7 +648,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(partyErrors()).toEqual([]);
       act('Copy Fighter 1');
       expect(line(1)).toBe(line(0));
-      play();
+      await play();
       refuse('party[1].baseScores.str', 'must be between 3 and 18');
       expect(partyErrors()).toEqual([
         'Fighter 2, ability scores, Strength: must be between 3 and 18',
@@ -653,7 +662,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       arrange(3, '18');
       expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
     };
-    it('forgets the order of the dice with "Arrange as the role would"', () => {
+    it('forgets the order of the dice with "Arrange as the role would"', async () => {
       setByHand();
       press('Arrange as the role would');
       way('By the role');
@@ -663,7 +672,7 @@ describe('ability scores and weapon on the Party Builder', () => {
 
     it.each(['By the role', 'From my sheet', 'Standard array'])(
       'forgets an order of the dice that was not on screen: %s',
-      (other) => {
+      async (other) => {
         setByHand();
         way(other);
         changeClass('barbarian');
@@ -674,7 +683,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       },
     );
 
-    it('keeps an order of the dice that was on screen, and says so', () => {
+    it('keeps an order of the dice that was on screen, and says so', async () => {
       setByHand();
       changeClass('barbarian');
       expect(kept()).toBe(KEPT);
@@ -684,7 +693,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(shown()).toEqual(['3', '14', '14', '18', '10', '6']);
     });
 
-    it('starts typed numbers in the role’s order, and keeps their order apart', () => {
+    it('starts typed numbers in the role’s order, and keeps their order apart', async () => {
       setByHand();
       press('Type in my own numbers');
       fill(['14', '14', '14', '10', '10', '3']);
@@ -704,7 +713,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(kept()).toBe('');
     });
 
-    it('speaks of a kept order only once there are numbers to see it on', () => {
+    it('speaks of a kept order only once there are numbers to see it on', async () => {
       press('Type in my own numbers');
       fill(['14', '14', '14', '10', '10', '3']);
       arrange(0, '3');
@@ -715,7 +724,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(kept()).toBe(KEPT);
     });
 
-    it('forgets the order of the dice once typed numbers are on screen', () => {
+    it('forgets the order of the dice once typed numbers are on screen', async () => {
       setByHand();
       press('Type in my own numbers');
       changeClass('barbarian');
@@ -724,7 +733,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(shown()).toEqual(['18', '14', '14', '3', '10', '6']);
     });
 
-    it('keeps one order for the standard array and another for the dice', () => {
+    it('keeps one order for the standard array and another for the dice', async () => {
       way('Standard array');
       arrange(0, '8');
       way('Rolled');
@@ -739,7 +748,7 @@ describe('ability scores and weapon on the Party Builder', () => {
       expect(shown()[0]).toBe('6');
     });
 
-    it('goes back to the dice on "Roll" while own numbers are shown', () => {
+    it('goes back to the dice on "Roll" while own numbers are shown', async () => {
       press('Type in my own numbers');
       press('Roll');
       expect(rows()).toHaveLength(6);
@@ -754,24 +763,24 @@ describe('ability scores and weapon on the Party Builder', () => {
         .split(' ')
         .map((id) => clean(document.getElementById(id)!));
 
-    it('ties the reason for not playing to the buttons, or to the field it names', () => {
-      play();
+    it('ties the reason for not playing to the buttons, or to the field it names', async () => {
+      await play();
       const why = 'Roll the dice or type in six numbers.';
       expect(tied(button('Roll for Fighter 1'))).toEqual([why]);
       expect(tied(button('Type in my own numbers for Fighter 1'))).toEqual([why]);
 
       press('Type in my own numbers');
       fill(['9', '16']);
-      play();
+      await play();
       expect(own()[2].getAttribute('aria-invalid')).toBe('true');
       expect(tied(own()[2])).toEqual(['Number 3 is missing.']);
       expect(own()[3].getAttribute('aria-invalid')).toBeNull();
       expect(button('Roll for Fighter 1').getAttribute('aria-describedby')).toBeNull();
     });
 
-    it('marks the arranged number that the simulator refuses', () => {
+    it('marks the arranged number that the simulator refuses', async () => {
       press('Roll');
-      play();
+      await play();
       refuse('party[0].baseScores.str', 'must be between 3 and 18');
       const [strength, dexterity] = numbers();
       expect(strength.getAttribute('aria-invalid')).toBe('true');
@@ -815,7 +824,7 @@ describe('the scores of a sheet beside magic items', () => {
       .flush(itemList('fighter', 5));
   });
 
-  it('says that belts and their like are added only where one of them is picked', () => {
+  it('says that belts and their like are added only where one of them is picked', async () => {
     expect(said(hero)).toBe(without);
     expect(said({ ...hero, items: [{ item: 'cloak-of-protection' }] })).toBe(without);
     expect(said({ ...hero, items: [{ item: 'belt-of-giant-strength-fire' }] })).toBe(worn);

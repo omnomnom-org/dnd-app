@@ -1,5 +1,5 @@
 import { PartyPageSwitch } from '../app/core/party/party-switch';
-import { partyRoute } from '../app/party-builder/party-builder.route';
+import { encounterSimulatorRoutes } from '../app/party-builder/encounter-simulator.route';
 import { Fixtures } from '../dev/fixtures';
 
 export const environment = {
@@ -15,8 +15,8 @@ export const fixtures: Fixtures | null = {
   gameData: () => import('../dev/game-data.fixture'),
 };
 
-/** The Party Builder, played against the mock here. See environment.prod.ts. */
+/** The Encounter Simulator, played against the mock here. See environment.prod.ts. */
 export const partyPage: PartyPageSwitch | null = {
-  route: partyRoute,
+  routes: encounterSimulatorRoutes,
   fixture: () => import('../dev/party.fixture'),
 };

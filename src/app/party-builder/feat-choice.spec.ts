@@ -1,12 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FEAT_REFUSALS, featList } from '../../dev/party.fixture';
 import { FEATS_URL } from '../core/party/feat-lists';
 import { FeatPick, Hero } from '../core/party/party.model';
 import { FeatChoice } from './feat-choice';
-import { PartyBuilder } from './party-builder';
+import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
 const fighter: Hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
 const fromSheet = { way: 'sheet', sheet: ['16', '14', '14', '8', '10', '10'] } as const;
@@ -698,8 +699,8 @@ describe('choosing a background and feats', () => {
   });
 });
 
-describe('a background on the Party Builder', () => {
-  let fixture: ComponentFixture<PartyBuilder>;
+describe('a background in the Encounter Simulator', () => {
+  let fixture: Simulator;
   let http: HttpTestingController;
   let page: HTMLElement;
 
@@ -725,13 +726,15 @@ describe('a background on the Party Builder', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PartyBuilder],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
-    fixture = TestBed.createComponent(PartyBuilder);
+    fixture = await mountSimulator();
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
-    document.body.append(page);
     fixture.detectChanges();
     tap('Add a character');
     tap('Fighter');
@@ -740,7 +743,7 @@ describe('a background on the Party Builder', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => page.remove());
+  afterEach(() => fixture.destroy());
 
   it('does not play a feat that is taken twice, and says where it is', () => {
     const level = page.querySelector<HTMLInputElement>('#party-level')!;
