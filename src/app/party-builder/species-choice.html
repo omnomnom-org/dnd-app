@@ -82,10 +82,10 @@
                             <span class="note">
                               <span class="visually-hidden">, </span>
                               @if (trait.mark) {
-                                <span class="mark">{{ trait.mark }}.</span>
+                                <span class="mark">{{ trait.mark }}.</span>&ngsp;
                               }
                               @if (trait.later) {
-                                <span class="mark">{{ trait.later }}.</span>
+                                <span class="mark">{{ trait.later }}.</span>&ngsp;
                               }
                               {{ trait.text }}
                             </span>
@@ -135,12 +135,12 @@
 
 <ng-template #traitLine let-trait>
   <li>
-    <b>{{ trait.name }}.</b>
+    <b>{{ trait.name }}.</b>&ngsp;
     @if (trait.mark) {
-      <span class="mark">{{ trait.mark }}.</span>
+      <span class="mark">{{ trait.mark }}.</span>&ngsp;
     }
     @if (trait.later) {
-      <span class="mark">{{ trait.later }}.</span>
+      <span class="mark">{{ trait.later }}.</span>&ngsp;
     }
     {{ trait.text }}
   </li>

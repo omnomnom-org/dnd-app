@@ -109,6 +109,15 @@ describe('choosing a species', () => {
     expect(openOnes()).toEqual([]);
   });
 
+  it('keeps a space between a trait, its mark and its text', () => {
+    show(fighter);
+    serve();
+    click(head('human'));
+
+    const lines = all('.traits li').map(clean);
+    expect(lines).toContainEqual(expect.stringMatching(/^Resourceful\. Partly played\. After /));
+  });
+
   it('takes a species, asks for its option right there, and takes that', () => {
     show(fighter);
     serve();
