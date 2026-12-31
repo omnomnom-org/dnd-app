@@ -4,7 +4,13 @@ import { FieldError, aboutFight } from '../core/party/party-errors';
 import { sameHero } from '../core/party/party-draft';
 import { withUsedItems } from '../core/party/party-items';
 import { fightProblem, findProblem } from '../core/party/party-request';
-import { ItemReport, MemberResult, chanceOf } from '../core/party/party-result';
+import {
+  ItemReport,
+  MemberResult,
+  Opponent,
+  PartyResult,
+  chanceOf,
+} from '../core/party/party-result';
 import { scoreProblem } from '../core/party/party-scores';
 import { sentHeroes } from '../core/party/party-spells';
 import { Hero, fightOf } from '../core/party/party.model';
@@ -34,6 +40,12 @@ interface Fought {
   numbers: CardNumbers;
   summary: string;
   items: ItemReport[];
+}
+
+/** A fight that ended with a result: what it was asked for, and whom it set against them. */
+export interface LastFight {
+  asked: Asked;
+  enemies: readonly Opponent[];
 }
 
 /** One word of the simulator on the fight that is under way. */
@@ -70,6 +82,9 @@ export class PartyPlay {
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
   private readonly percentageBefore = signal<number | null>(null);
   private readonly waiting = signal(false);
+  private readonly ended = signal<LastFight | null>(null);
+  /** The last fight that ended with a result. */
+  readonly lastFight = this.ended.asReadonly();
 
   /** The party and the fight as they were sent. */
   readonly played = this.sent.asReadonly();
@@ -237,6 +252,9 @@ export class PartyPlay {
     this.state.update(
       (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
+    // The fights it had played are its result.
+    const result = this.state()?.result;
+    if (result) this.keepLast(this.resultOf()!, result);
   }
 
   /**
@@ -271,11 +289,16 @@ export class PartyPlay {
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
+      if (state.result && !state.playing) this.keepLast(asked, state.result);
       // A refusal has no more to show than its reasons, which stand on every sub-page.
       const toSee = !!state.result || state.failure?.kind !== 'refused';
       if (toSee && !state.playing) this.waiting.set(true);
       this.told.next({ state, arrived });
     });
+  }
+
+  private keepLast(asked: Asked, { fight }: PartyResult): void {
+    this.ended.set({ asked, enemies: fight.enemies });
   }
 
   // The simulator counts the party by place, as it was when the fight was asked for.
