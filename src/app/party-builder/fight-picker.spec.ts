@@ -54,6 +54,11 @@ describe('FightPicker', () => {
     vi.useRealTimers();
   });
 
+  it('has the name of the search field written above it', () => {
+    const box = page.querySelector('input[type="search"]')!;
+    expect(box.closest('label')!.textContent!.trim()).toBe('Find a monster by name');
+  });
+
   it('searches only from the second letter on', async () => {
     await search('w');
     http.expectNone(() => true);
