@@ -38,6 +38,10 @@ describe('readStory', () => {
     ['a ladder of five steps', (s) => (s.ladder = [30, 0, 0, 0, 20])],
     ['a count that is not a number', (s) => (s.ladder[3] = '0' as unknown as number)],
     ['a negative count', (s) => (s.nodes['wyvern']['dead'] = -1)],
+    [
+      'a negative rung that still adds up',
+      (s) => (s.ladder = [s.ladder[0] + 1, s.ladder[1], s.ladder[2], -1, s.ladder[4], 0]),
+    ],
     ['a missing count of a node', (s) => delete s.nodes['hero']['came']],
     ['no rounds', (s) => delete (s.rounds as Partial<Story['rounds']>).sum],
     ['no shortest fight', (s) => delete (s.rounds as Partial<Story['rounds']>).min],

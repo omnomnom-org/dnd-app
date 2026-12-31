@@ -534,6 +534,12 @@ describe('FightResult', () => {
       for (const id of ['results-ended', 'results-course']) {
         expect(page.querySelector(`#${id}`)!.getAttribute('tabindex')).toBe('-1');
       }
+      // What each part was counted over: the ladder, the tiles, the turns.
+      expect(all('.chip')).toEqual([
+        'Counted over all 50 fights',
+        'Average of 50 fights',
+        'Average of 50 fights',
+      ]);
     });
 
     it('gives every ending a row, and says the down-at-0 hint once, with them', () => {
@@ -572,6 +578,14 @@ describe('FightResult', () => {
 
     it('gives each character their turns, and each kind of monster its part', () => {
       show({ result: told() });
+      expect(all('app-story-turns-key .key li')).toEqual([
+        'Attacked',
+        'Only helped a companion',
+        'Did something else',
+        'Lost the turn to a monster',
+        'Down at 0 Hit Points',
+        'Dead',
+      ]);
       expect(row(0)).toContain('5.8 turns came to them in a fight: 4.5 attacked');
       expect(row(1)).toContain('5.6 turns came to them in a fight: 4.5 attacked');
       expect(row(1)).toContain('They went down in 27 of 50 fights');

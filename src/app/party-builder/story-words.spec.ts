@@ -258,6 +258,12 @@ describe('a character’s turns', () => {
     );
   });
 
+  it('counts help apart only where it came in turns that are attacks', () => {
+    const only = turnsSaid(node({ came: 50, helpedOnly: 50, helped: 50 }), 50);
+    expect(only).toContain('1.0 only helped a companion.');
+    expect(only).not.toContain('They helped a companion');
+  });
+
   it('says of a hero no turn came to that none did', () => {
     expect(turnsSaid(node(), 50)).toBe(
       'No turn came to them: every fight was over before one did.',
