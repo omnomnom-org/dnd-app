@@ -18,11 +18,11 @@
       <p class="hint party__notice">{{ editing.notice() }}</p>
     }
 
-    @if (partyReasons().length) {
+    @if (plays.partyReasons().length) {
       <div class="errors" role="group" tabindex="-1" aria-labelledby="errors-title">
         <h3 class="errors__title" id="errors-title">The fight cannot be played yet</h3>
         <ul class="errors__list">
-          @for (reason of partyReasons(); track $index) {
+          @for (reason of plays.partyReasons(); track $index) {
             <li>
               @if (reason.at; as at) {
                 <button type="button" class="errors__go" (click)="goTo(at)">
@@ -83,7 +83,7 @@
       />
     }
 
-    @if (unfought()) {
+    @if (plays.unfought()) {
       <p class="hint party__unfought">
         Hit Points, Armor Class and scores stand on each card after the first fight.
       </p>
@@ -97,11 +97,11 @@
         [full]="full()"
         [first]="$first"
         [last]="$last"
-        [numbers]="numbersOf(hero)"
-        [old]="isOld(hero)"
-        [summary]="summaryOf(hero)"
-        [story]="toldOf(hero)"
-        [errors]="reasonsAt(hero)"
+        [numbers]="plays.numbersOf(hero)"
+        [old]="plays.isOld(hero)"
+        [summary]="plays.summaryOf(hero)"
+        [story]="plays.toldOf(hero)"
+        [errors]="plays.reasonsAt(hero)"
         (moved)="move(hero, $event)"
         (storyWanted)="seeStory(hero)"
         (openChange)="toggled(hero, $event)"
@@ -149,16 +149,16 @@
       <app-fight-picker
         [settings]="fight()"
         (settingsChange)="changeFight($event)"
-        [errors]="fightErrors()"
+        [errors]="plays.fightErrors()"
       />
     </section>
 
     <section class="panel" aria-label="How it went">
       <app-fight-result
-        [state]="shown()"
-        [played]="played()"
-        [old]="old()"
-        [before]="before()"
+        [state]="plays.shown()"
+        [played]="plays.played()"
+        [old]="plays.old()"
+        [before]="plays.before()"
         (cancelled)="cancel()"
         (retry)="retry()"
       />
@@ -185,8 +185,8 @@
 <app-party-bar
   [text]="barText()"
   [canUndo]="editing.canUndo()"
-  [label]="playLabel()"
-  [playing]="playing()"
+  [label]="plays.playLabel()"
+  [playing]="plays.playing()"
   (undone)="undo()"
   (playAsked)="play()"
 />

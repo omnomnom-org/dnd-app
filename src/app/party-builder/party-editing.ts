@@ -60,6 +60,8 @@ export class PartyEditing {
   readonly fight = signal<FightSettings>(DEFAULT_FIGHT);
   /** The level of the whole party, for the next character. */
   readonly level = signal(DEFAULT_LEVEL);
+  /** The id of the character whose card is open: not part of the draft, nor kept. */
+  readonly openId = signal<number | null>(null);
 
   private readonly steps = signal<Step[]>([]);
   readonly last = computed<Change | null>(() => this.steps().at(-1) ?? null);

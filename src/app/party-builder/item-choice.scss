@@ -78,16 +78,11 @@ p {
 .to-weapon,
 .to-role {
   min-height: 2.75rem;
+  @include party-parts.as-link;
 }
 .add,
 .to-weapon,
 .to-role {
   align-self: flex-start;
   text-align: left;
-}
-.item__remove,
-.add,
-.to-weapon,
-.to-role {
-  @include party-parts.as-link;
 }
