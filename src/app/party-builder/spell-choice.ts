@@ -70,6 +70,10 @@ export class SpellChoice {
   private readonly listLevel = computed(() => this.settled() ?? this.level());
   protected readonly state = computed(() => this.lists.state(this.classSlug(), this.listLevel()));
   protected readonly list = computed(() => this.lists.list(this.classSlug(), this.listLevel()));
+  protected readonly failure = computed(() => {
+    const state = this.state();
+    return state?.status === 'failed' ? state.message : '';
+  });
 
   protected readonly picks = computed(() => {
     const list = this.list();
@@ -87,6 +91,14 @@ export class SpellChoice {
     const list = this.list();
     const picks = this.picks();
     return list && picks && this.hero().spells && !this.open() ? overLimits(list, picks) : [];
+  });
+
+  /** For screen readers: the wait for the list, and its arrival. */
+  protected readonly news = computed(() => {
+    if (!this.wanted() || this.state()?.status === 'failed') return '';
+    const list = this.list();
+    if (!list) return 'Looking for spells.';
+    return this.open() ? `${list.spells.length} spells to choose from.` : '';
   });
 
   constructor() {

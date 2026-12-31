@@ -101,6 +101,27 @@ describe('FightPicker', () => {
     expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
   });
 
+  it.each([
+    [429, { code: 'busy' }, 'The simulator is busy with other people’s fights.'],
+    [503, { code: 'closed' }, 'The party builder is switched off for now.'],
+  ])('says why the list did not come with a %i', async (status, body, message) => {
+    await search('wo');
+    http
+      .expectOne((r) => r.url === '/api/party/monsters')
+      .flush(body, { status, statusText: 'No' });
+    await settle();
+    expect(page.textContent).toContain(message);
+  });
+
+  it('says of a broken answer that it cannot be read', async () => {
+    await search('wo');
+    http
+      .expectOne((r) => r.url === '/api/party/monsters')
+      .error(new ProgressEvent('error'), { status: 200, statusText: 'OK' });
+    await settle();
+    expect(page.textContent).toContain('The simulator sent an answer this page cannot read.');
+  });
+
   it('keeps the focus in the list when a picked monster is removed', async () => {
     const pick = (slug: string, name: string) => ({ slug, name, cr: 1, count: 1 });
     fixture.componentRef.setInput('settings', {

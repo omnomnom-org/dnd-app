@@ -2,12 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal, untracked } from '@angular/core';
 import { catchError, map, of } from 'rxjs';
 import { Spell, SpellList, readSpellList } from './party-spells';
+import { listProblem } from './party.service';
 import { Hero } from './party.model';
 
 export const SPELLS_URL = '/api/party/spells';
 
 export type ListState =
-  { status: 'loading' } | { status: 'failed' } | { status: 'ready'; list: SpellList };
+  | { status: 'loading' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; list: SpellList };
 
 const keyOf = (classSlug: string, level: number) => `${classSlug}/${level}`;
 
@@ -59,9 +62,14 @@ export class SpellLists {
     this.http
       .get<unknown>(SPELLS_URL, { params: { class: classSlug, level } })
       .pipe(
-        map(readSpellList),
-        catchError(() => of(null)),
+        map((body): ListState => {
+          const list = readSpellList(body);
+          return list ? { status: 'ready', list } : { status: 'failed', message: listProblem() };
+        }),
+        catchError((error: unknown) =>
+          of<ListState>({ status: 'failed', message: listProblem(error) }),
+        ),
       )
-      .subscribe((list) => set(list ? { status: 'ready', list } : { status: 'failed' }));
+      .subscribe(set);
   }
 }

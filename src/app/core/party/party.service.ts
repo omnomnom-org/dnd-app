@@ -83,6 +83,7 @@ const SENTENCES: Record<string, string> = {
 };
 
 const NO_ANSWER = 'The simulator did not answer. Nothing is lost.';
+const UNREADABLE = 'The simulator sent an answer this page cannot read.';
 // Left out while the countdown says the same.
 const ADVICE = / Try again[^.]*\.$/;
 
@@ -122,6 +123,21 @@ export function readProblem(error: unknown): Refusal {
     errors,
     retryAfter,
   };
+}
+
+/**
+ * Why a list could not be read, for the spells and the monsters alike. No
+ * `error`: the answer came, and it is not a list.
+ */
+export function listProblem(error?: unknown): string {
+  // A resource hands an HTTP error on as the cause of its own.
+  const given = (error as { cause?: unknown } | undefined)?.cause ?? error;
+  const status = given instanceof HttpErrorResponse ? given.status : 0;
+  if (given === undefined || (status >= 200 && status < 300)) return UNREADABLE;
+  const { message } = readProblem(given);
+  return message === NO_ANSWER
+    ? 'The simulator did not answer. Your party and your picks stay.'
+    : message;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -183,7 +199,7 @@ export class PartyService {
         const answer = readAnswer(reply.body);
         if (!answer) {
           const failure: Failure = {
-            message: 'The simulator sent an answer this page cannot read.',
+            message: UNREADABLE,
             kind: 'unreachable',
             errors: [],
           };

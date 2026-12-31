@@ -45,16 +45,16 @@
         @if (state()?.status === 'failed') {
           <app-load-error
             heading="The spell list did not load"
-            message="The simulator did not answer. Your party and your picks stay."
+            [message]="failure()"
             (retry)="retry()"
           />
         } @else if (!list()) {
           <app-skeleton height="2.75rem" />
-          <p class="visually-hidden" role="status">Looking for spells.</p>
         } @else if (open()) {
           <app-spell-picker [list]="list()!" [picks]="picks()!" (ticked)="tick($event)" />
         }
       }
+      <p class="visually-hidden spells__news" role="status">{{ news() }}</p>
     }
   </div>
 }

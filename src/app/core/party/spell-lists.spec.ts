@@ -53,7 +53,7 @@ describe('SpellLists', () => {
   it('asks a failed list again only when told to', () => {
     lists.want('wizard', 5);
     asked()[0].flush('', { status: 503, statusText: 'No' });
-    expect(lists.state('wizard', 5)).toEqual({ status: 'failed' });
+    expect(lists.state('wizard', 5)!.status).toBe('failed');
     expect(lists.list('wizard', 5)).toBeNull();
     lists.want('wizard', 5);
     expect(asked()).toEqual([]);
@@ -67,9 +67,32 @@ describe('SpellLists', () => {
     lists.retry('wizard', 5);
   });
 
+  const unreadable = 'The simulator sent an answer this page cannot read.';
+
   it('takes an answer that is no spell list for a failure', () => {
     lists.want('wizard', 5);
     asked()[0].flush({ anything: true });
-    expect(lists.state('wizard', 5)).toEqual({ status: 'failed' });
+    expect(lists.state('wizard', 5)).toEqual({ status: 'failed', message: unreadable });
+  });
+
+  it.each([
+    [
+      429,
+      { code: 'rate-limited' },
+      'Too many fights in a short time, from your connection or from everybody together. Try again in a minute.',
+    ],
+    [503, { code: 'closed' }, 'The party builder is switched off for now. Nothing is lost.'],
+    [503, { code: 'restarting' }, 'The simulator is restarting. Try again in a minute.'],
+    [502, { error: 'x' }, 'The simulator did not answer. Your party and your picks stay.'],
+  ])('says why the list did not come with a %i %o', (status, body, message) => {
+    lists.want('wizard', 5);
+    asked()[0].flush(body, { status, statusText: 'No' });
+    expect(lists.state('wizard', 5)).toEqual({ status: 'failed', message });
+  });
+
+  it('says of broken JSON that it cannot be read', () => {
+    lists.want('wizard', 5);
+    asked()[0].error(new ProgressEvent('error'), { status: 200, statusText: 'OK' });
+    expect(lists.state('wizard', 5)).toEqual({ status: 'failed', message: unreadable });
   });
 });

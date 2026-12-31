@@ -26,7 +26,7 @@ import {
   crText,
   wholeIn,
 } from '../core/party/party.model';
-import { PartyService } from '../core/party/party.service';
+import { PartyService, listProblem } from '../core/party/party.service';
 import { LoadError } from '../shared/browse/load-error';
 import { SearchBox } from '../shared/browse/search-box';
 import { Icon } from '../shared/icon/icon';
@@ -63,6 +63,7 @@ export class FightPicker {
     { initialValue: '' },
   );
   protected readonly search = inject(PartyService).monsters(this.delayed);
+  protected readonly failure = computed(() => listProblem(this.search.error()));
   protected readonly searching = computed(() => this.query().trim().length >= 2);
   protected readonly found = computed(() =>
     this.search.hasValue() ? (this.search.value().items ?? []) : [],
