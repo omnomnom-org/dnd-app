@@ -85,6 +85,8 @@ jobs:
     concurrency:
       group: deploy-production
       cancel-in-progress: false
+    outputs:
+      site: ${{ steps.deploy.outputs.site }}
     steps:
       # First attempts on main run in push order (workflow concurrency), but re-running an old
       # run would put its older build back over a newer one; roll back in Cloudflare instead.
@@ -123,6 +125,7 @@ jobs:
           path: dist/dnd-app/browser
 
       - name: Deploy
+        id: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCT_ID }}
@@ -132,5 +135,25 @@ jobs:
             exit 1
           fi
           # --no-install: use the lockfile's wrangler, never one fetched at deploy time
+          set -o pipefail
           npx --no-install wrangler pages deploy dist/dnd-app/browser \
-            --project-name=dnd-app --branch=main --commit-hash="$GITHUB_SHA"
+            --project-name=dnd-app --branch=main --commit-hash="$GITHUB_SHA" | tee deploy.log
+          # The address of this very deployment, for the job below.
+          site=$(grep -oE 'https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev' deploy.log | tail -1)
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+
+  # A job of its own: the site is deployed, and stays so, whether the simulator answers or not.
+  play-party:
+    name: Play a party through the site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Play one party
+        env:
+          SITE: ${{ needs.deploy.outputs.site }}
+        run: scripts/play-party.sh "$SITE"

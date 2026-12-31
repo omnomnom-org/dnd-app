@@ -30,10 +30,9 @@ Cloudflare backend. Only `src/environments/environment.ts` imports what lies in 
 and a production build uses `environment.prod.ts` instead, so no sample data ships. A lint
 rule keeps it that way.
 
-The Party Builder (`/party`) sits behind the `partyPage` switch in `src/environments/`,
-which is on in development and in production. In development `src/dev/party.fixture.ts`
-answers for the simulator with made-up numbers; a production build carries no fixture and
-asks the simulator (see below).
+The Party Builder (`/party`) sits behind the `partyPage` switch in `src/environments/`:
+on in development, where `src/dev/party.fixture.ts` answers for the simulator with made-up
+numbers, and off in production, which then has neither the route nor the menu entry.
 
 ## Building
 

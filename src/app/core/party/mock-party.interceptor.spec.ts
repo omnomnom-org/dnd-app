@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { firstValueFrom } from 'rxjs';
 import { MONSTERS, simulate } from '../../../dev/party.fixture';
 import { partyPage as production } from '../../../environments/environment.prod';
-import { partyRoute } from '../../party-builder/party-builder.route';
 import { mockPartyInterceptor } from './mock-party.interceptor';
 import { buildRequest } from './party-request';
 import { readAnswer } from './party-result';
@@ -128,7 +127,7 @@ describe('the made-up answers', () => {
 });
 
 describe('the partyPage switch', () => {
-  it('is on in production, without sample answers', () => {
-    expect(production).toEqual({ route: partyRoute, fixture: null });
+  it('is off in production', () => {
+    expect(production).toBeNull();
   });
 });
