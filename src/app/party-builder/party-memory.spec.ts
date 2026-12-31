@@ -235,6 +235,16 @@ describe('undo and memory of the Party Builder', () => {
     expect(names()).toEqual(['Rogue 1', 'Bard 1']);
   });
 
+  it('has nothing to undo where the typing ends as it began', () => {
+    open();
+    add('Rogue');
+    type(nameField(), 'Rogue 1x');
+    type(nameField(), 'Rogue 1');
+    // The step before it is the next one again.
+    undo();
+    expect(names()).toEqual([]);
+  });
+
   it('undoes the level of the whole party, however it was typed', () => {
     open();
     add('Rogue');

@@ -32,6 +32,8 @@ interface Step extends Change {
   key?: string;
 }
 
+const same = (a: PartyDraft, b: PartyDraft) => JSON.stringify(a) === JSON.stringify(b);
+
 const savedCharacters = (count: number) =>
   count === 1 ? '1 saved character' : `${count} saved characters`;
 
@@ -85,16 +87,22 @@ export class PartyEditing {
   /** Changes with the same `key` in a row are one step to undo: somebody is typing. */
   change(text: string, next: Partial<PartyDraft>, at: ChangeAt = {}): boolean {
     const before = this.draft();
-    if (JSON.stringify({ ...before, ...next }) === JSON.stringify(before)) return false;
-    this.put({ ...before, ...next });
-    this.steps.update((steps) => {
-      const top = steps.at(-1);
-      const step: Step = { text, heroId: at.heroId, part: at.part, key: at.key, before };
-      if (at.key && top?.key === at.key) {
-        return [...steps.slice(0, -1), { ...step, before: top.before }];
-      }
-      return [...steps, step].slice(-MAX_STEPS);
-    });
+    const after = { ...before, ...next };
+    if (same(after, before)) return false;
+    const top = this.steps().at(-1);
+    const typing = at.key && top?.key === at.key ? top : null;
+    if (typing && same(after, typing.before)) {
+      // Back where the typing began: nothing is left to undo, and these are the same objects.
+      this.put(typing.before);
+      this.steps.update((steps) => steps.slice(0, -1));
+    } else {
+      this.put(after);
+      const { heroId, part, key } = at;
+      const step: Step = { text, heroId, part, key, before: typing?.before ?? before };
+      this.steps.update((steps) =>
+        [...(typing ? steps.slice(0, -1) : steps), step].slice(-MAX_STEPS),
+      );
+    }
     this.changed();
     return true;
   }
