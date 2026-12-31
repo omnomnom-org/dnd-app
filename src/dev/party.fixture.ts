@@ -132,9 +132,9 @@ function warningsFor(request: SimulateRequest, found: { cr: number; count: numbe
   return warnings;
 }
 
-function scoresOf({ abilityScores, genome }: Member) {
+function scoresOf({ abilityScores, baseScores, genome }: Member) {
   const order = genome.abilityAssignment;
-  if (!order) return abilityScores;
+  if (!order) return abilityScores ?? baseScores;
   return Object.fromEntries(ABILITIES.map(({ key }, i) => [key, STANDARD_ARRAY[order[i]]]));
 }
 

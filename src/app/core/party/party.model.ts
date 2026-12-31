@@ -168,11 +168,15 @@ export type AbilityScores = Record<AbilityKey, number>;
 export const STANDARD_ARRAY: readonly number[] = [15, 14, 13, 12, 10, 8];
 export const MIN_SHEET_SCORE = 1;
 export const MAX_SHEET_SCORE = 30;
+/** What three d6 can give. */
+export const MIN_ROLLED_SCORE = 3;
+export const MAX_ROLLED_SCORE = 18;
 
 /** The ways to choose the ability scores, in the order the page offers them. */
 export const SCORE_WAYS = [
   { value: 'role', label: 'By the role' },
   { value: 'array', label: 'Standard array' },
+  { value: 'rolled', label: 'Rolled' },
   { value: 'sheet', label: 'From my sheet' },
 ] as const;
 
@@ -185,6 +189,15 @@ export interface ScoreChoice {
   sheet: readonly string[];
   /** The standard array as arranged by hand; left out while the role's order stands. */
   order?: HandOrder;
+  /** Four dice for each of the six numbers, once rolled. */
+  dice?: readonly (readonly number[])[];
+  /** Numbers typed in, and whether they are the ones taken instead of the dice. */
+  own?: readonly string[];
+  typed?: boolean;
+  /** The rolled numbers arranged by hand: places in the list from the highest down. */
+  rolledOrder?: HandOrder;
+  /** The typed numbers arranged by hand, apart from the dice. */
+  ownOrder?: HandOrder;
 }
 
 /** An order set by hand belongs to the class and role it was set for. */
@@ -301,6 +314,8 @@ export interface Member {
   genome: { classSlug: string; abilityAssignment?: number[]; weaponName?: string };
   /** The scores as they are played; never beside an `abilityAssignment`. */
   abilityScores?: AbilityScores;
+  /** Six rolled numbers, arranged, before anything is added to them. */
+  baseScores?: AbilityScores;
   /** One entry for the one class. */
   spells?: SpellPicks[];
 }

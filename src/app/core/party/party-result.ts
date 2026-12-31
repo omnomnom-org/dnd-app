@@ -333,6 +333,7 @@ const SOURCES: Record<string, string> = {
 
 // How the scores that came back are introduced: only those of the sheet are unchanged.
 function givenIntro({ way, order }: Choice): string {
+  if (way === 'rolled') return 'Your own numbers, with what the rules add';
   if (way !== 'array') return 'As you gave them';
   const whose = order
     ? 'Your order of the standard array'

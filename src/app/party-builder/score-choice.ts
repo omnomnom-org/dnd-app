@@ -11,12 +11,14 @@ import {
 } from '@angular/core';
 import { FieldError } from '../core/party/party-errors';
 import {
+  NO_ORDERS,
   abilityAt,
-  arrayOrder,
   choiceOf,
-  handOrder,
   modifierText,
+  numbersOf,
+  orderChange,
   orderKept,
+  orderOf,
   scoresLine,
   sheetFault,
   swapped,
@@ -27,16 +29,17 @@ import {
   MAX_SHEET_SCORE,
   MIN_SHEET_SCORE,
   SCORE_WAYS,
-  STANDARD_ARRAY,
   ScoreChoice as Choice,
   ScoreWay,
 } from '../core/party/party.model';
 import { focusAfterRender } from './focus-after-render';
+import { RolledScores } from './rolled-scores';
 
 /** The ability scores of one character, in its card. */
 @Component({
   selector: 'app-score-choice',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RolledScores],
   templateUrl: './score-choice.html',
   styleUrl: './score-choice.scss',
 })
@@ -75,14 +78,22 @@ export class ScoreChoice {
       return { ...ability, raw, modifier: modifierText(raw), fault };
     }),
   );
-  protected readonly faults = computed(() =>
-    this.way() === 'sheet' ? this.sheet().filter((field) => field.fault) : [],
-  );
-
+  /** The six choices of an arrangement; null while there are not six numbers. */
   protected readonly arranged = computed(() => {
-    const numbers = STANDARD_ARRAY.map((value, place) => ({ value, place }));
-    const order = arrayOrder(this.hero());
-    return ABILITIES.map((ability, i) => ({ ...ability, place: order[i], numbers }));
+    const numbers = numbersOf(this.hero())?.map((value, place) => ({ value, place }));
+    if (!numbers) return null;
+    const order = orderOf(this.hero());
+    return ABILITIES.map((ability, i) => {
+      const reported = this.reported().find((error) => abilityAt(error.field) === ability.name);
+      const fault = reported ? `${ability.name}: ${reported.message}` : '';
+      return { ...ability, place: order[i], numbers, fault };
+    });
+  });
+
+  /** The faulty fields of the way shown. */
+  protected readonly faults = computed(() => {
+    const fields = this.way() === 'sheet' ? this.sheet() : (this.arranged() ?? []);
+    return fields.filter((field) => field.fault);
   });
 
   protected readonly kept = computed(() => orderKept(this.hero()));
@@ -99,7 +110,7 @@ export class ScoreChoice {
   /** Forgets the order set by hand. The button that was tapped goes away. */
   protected byRole(): void {
     this.swap.set('');
-    this.change({ way: 'role', order: undefined });
+    this.change({ way: 'role', ...NO_ORDERS });
     focusAfterRender(this.host, '.scores__toggle', this.injector);
   }
 
@@ -114,21 +125,25 @@ export class ScoreChoice {
   }
 
   protected arrange(ability: number, place: number): void {
-    const before = arrayOrder(this.hero());
+    const before = orderOf(this.hero());
     const order = swapped(before, ability, place);
     const other = before.indexOf(place);
+    const numbers = numbersOf(this.hero())!;
     this.swap.set(
-      other === ability
-        ? ''
-        : `${ABILITIES[other].name} now has ${STANDARD_ARRAY[before[ability]]}.`,
+      other === ability ? '' : `${ABILITIES[other].name} now has ${numbers[before[ability]]}.`,
     );
-    this.change({ order: handOrder(this.hero(), order) });
+    this.change(orderChange(this.hero(), order));
   }
 
   protected asTheRole(): void {
     this.swap.set('Arranged as the role would.');
     this.presses.update((presses) => presses + 1);
-    this.change({ order: undefined });
+    this.change(orderChange(this.hero()));
+  }
+
+  protected roll(change: Partial<Choice>): void {
+    this.swap.set('');
+    this.change(change);
   }
 
   private change(change: Partial<Choice>): void {

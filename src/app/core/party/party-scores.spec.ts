@@ -5,6 +5,7 @@ import { copyHero, fillParty, withClass } from './party-roster';
 import {
   abilityAt,
   modifierText,
+  numbersOf,
   roleOrder,
   scoreProblem,
   scoresLine,
@@ -206,5 +207,59 @@ describe('copies and another class', () => {
     expect(wizard.weapon).toBeUndefined();
     expect(classOf('wizard').weapons).toBeUndefined();
     expect(withClass([chosen], { ...chosen, weapon: 'Longbow' }, 'rogue').weapon).toBeUndefined();
+  });
+});
+
+describe('rolled numbers', () => {
+  // Totals 14, 6, 18, 10, 3 and 14.
+  const dice = [
+    [6, 5, 3, 1],
+    [2, 2, 2, 2],
+    [6, 6, 6, 1],
+    [4, 3, 3, 2],
+    [1, 1, 1, 1],
+    [5, 5, 4, 4],
+  ];
+  const own = ['9', '16', '14', '11', '12', '7'];
+  const rolled = (more: Partial<ScoreChoice> = {}): Hero => ({
+    ...ginger,
+    scores: { way: 'rolled', sheet: SHEET, ...more },
+  });
+
+  it('are arranged from the highest down as the role would, and sent as base scores', () => {
+    expect(numbersOf(rolled({ dice }))).toEqual([18, 14, 14, 10, 6, 3]);
+    const member = sent(rolled({ dice, order: byHand([5, 4, 3, 2, 1, 0]) }));
+    expect(member.baseScores).toEqual({ str: 18, dex: 14, con: 14, int: 3, wis: 10, cha: 6 });
+    expect(member).not.toHaveProperty('abilityScores');
+    expect(member.genome).toEqual({ classSlug: 'fighter' });
+  });
+
+  it('take the typed ones while those are chosen, and keep their own order by hand', () => {
+    const hero = rolled({ dice, own, typed: true, ownOrder: byHand([5, 4, 3, 2, 1, 0]) });
+    expect(sent(hero).baseScores).toEqual({ str: 7, dex: 9, con: 11, int: 12, wis: 14, cha: 16 });
+    expect(scoresLine(hero)).toBe('rolled, STR 7, DEX 9, CON 11, INT 12, WIS 14, CHA 16');
+  });
+
+  it('are asked for before the page sends anything', () => {
+    const problem = (more: Partial<ScoreChoice>) => scoreProblem([rolled(more)]);
+    expect(problem({})).toEqual({
+      field: 'party[0].baseScores',
+      message: 'Roll the dice or type in six numbers.',
+    });
+    expect(scoresLine(rolled())).toBe('rolled, no six numbers yet');
+    expect(sentScores(rolled())).toEqual({});
+    expect(problem({ dice })).toBeNull();
+    expect(problem({ typed: true })?.message).toBe('Number 1 is missing.');
+    for (const wrong of ['2', '19', '10.5']) {
+      const typed = { typed: true, own: [...own.slice(0, 5), wrong] };
+      expect(problem(typed)?.message).toBe('Number 6 must be a whole number from 3 to 18.');
+      expect(numbersOf(rolled(typed))).toBeNull();
+    }
+    expect(problem({ typed: true, own: ['3', '18', '3', '18', '3', '18'] })).toBeNull();
+  });
+
+  it('names the ability of a refusal of the simulator', () => {
+    expect(abilityAt('party[0].baseScores.str')).toBe('Strength');
+    expect(abilityAt('party[0].baseScores')).toBeNull();
   });
 });

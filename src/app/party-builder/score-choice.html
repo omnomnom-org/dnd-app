@@ -82,28 +82,47 @@
       </fieldset>
     }
 
-    @if (way() === 'array') {
+    @if (way() === 'rolled') {
+      <app-rolled-scores [hero]="hero()" [reported]="reported()" (changed)="roll($event)" />
+    }
+
+    @if (way() === 'array' || way() === 'rolled') {
       <p class="hint">
-        The +2 and +1 of a background and the increases of the levels are added by the rules.
+        The +2 and +1 of a background, the increases of the levels and what some classes gain at
+        level 20 are added by the rules.
       </p>
-      <fieldset class="six">
-        <legend class="visually-hidden">Standard array of {{ hero().name }}</legend>
-        @for (ability of arranged(); track ability.key; let i = $index) {
-          <label class="score">
-            {{ ability.name }}
-            <select #number class="field" (change)="arrange(i, +number.value)">
-              @for (option of ability.numbers; track option.place) {
-                <option [value]="option.place" [selected]="option.place === ability.place">
-                  {{ option.value }}
-                </option>
-              }
-            </select>
-          </label>
-        }
-      </fieldset>
-      <button type="button" class="btn btn--ghost scores__again" (click)="asTheRole()">
-        Arrange as the role would
-      </button>
+      @if (arranged(); as six) {
+        <fieldset class="six">
+          <legend class="visually-hidden">
+            {{ way() === 'array' ? 'Standard array' : 'Rolled numbers' }} of {{ hero().name }}
+          </legend>
+          @for (ability of six; track ability.key; let i = $index) {
+            <label class="score">
+              {{ ability.name }}
+              <select
+                #number
+                class="field"
+                [attr.aria-invalid]="ability.fault ? true : null"
+                [attr.aria-describedby]="
+                  ability.fault ? 'fault-' + hero().id + '-' + ability.key : null
+                "
+                (change)="arrange(i, +number.value)"
+              >
+                @for (option of ability.numbers; track option.place) {
+                  <option [value]="option.place" [selected]="option.place === ability.place">
+                    {{ option.value }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
+        </fieldset>
+        <button type="button" class="btn btn--ghost scores__again" (click)="asTheRole()">
+          Arrange as the role would
+        </button>
+      } @else {
+        <p class="hint">Once there are six numbers, they are arranged here.</p>
+      }
     }
     <p class="visually-hidden scores__swap" role="status">
       @for (press of [presses()]; track press) {

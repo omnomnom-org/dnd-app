@@ -1,0 +1,68 @@
+@use './party-parts';
+@use './score-fields';
+
+:host {
+  display: flex;
+  flex-direction: column;
+}
+p {
+  margin: 0;
+}
+.roll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+.roll__own[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.throws {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+// The words stand under the dice; the sum stands beside both.
+.throw {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'dice total'
+    'words total';
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.throw__dice {
+  grid-area: dice;
+  display: flex;
+  gap: var(--space-1);
+}
+.die {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-weight: 700;
+}
+.die--left {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 400;
+  text-decoration: line-through;
+}
+.throw__words {
+  grid-area: words;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.throw__total {
+  grid-area: total;
+  font-size: var(--text-lg);
+}

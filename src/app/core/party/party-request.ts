@@ -35,7 +35,7 @@ export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError |
 // No `id`: the simulator numbers heroes by their place, so the same party meets
 // the same dice.
 function member(hero: Hero): Member {
-  const { abilityScores, abilityAssignment } = sentScores(hero);
+  const { abilityScores, abilityAssignment, baseScores } = sentScores(hero);
   return {
     type: 'build',
     level: hero.level,
@@ -47,6 +47,7 @@ function member(hero: Hero): Member {
       ...(hero.weapon && { weaponName: hero.weapon }),
     },
     ...(abilityScores && { abilityScores }),
+    ...(baseScores && { baseScores }),
     ...(hero.spells && { spells: [hero.spells] }),
   };
 }
