@@ -199,6 +199,23 @@ describe('the sub-pages of the Encounter Simulator', () => {
     told.mockRestore();
   });
 
+  it('leaves the focus on "Play" while the fight goes on', async () => {
+    await open('results');
+    await fixture.go('party');
+    await add('Rogue');
+    await fixture.go('results');
+    find('.bar__play')!.focus();
+    await play();
+    answer();
+    await fixture.settle();
+    // The first fights played: the focus goes to what they said.
+    expect(focused()).toBe(find('.result-title'));
+    find('.bar__play')!.focus();
+    answer();
+    await fixture.settle();
+    expect(focused()).toBe(find('.bar__play'));
+  });
+
   it('writes down what was typed last as the page is left', async () => {
     await open();
     await add('Rogue');

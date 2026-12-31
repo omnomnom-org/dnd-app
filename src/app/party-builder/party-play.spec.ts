@@ -148,6 +148,28 @@ describe('PartyPlay', () => {
     expect(plays.playLabel()).toBe('Play again');
   });
 
+  it('wakes nobody after a cancel before the first answer', () => {
+    vi.useFakeTimers();
+    party('rogue');
+    plays.play();
+    const pending = request();
+    vi.advanceTimersByTime(WAKING_AFTER_MS);
+    expect(plays.shown()?.waking).toBe(true);
+
+    plays.cancel();
+    expect(pending.cancelled).toBe(true);
+    expect(plays.shown()).toMatchObject({ waking: false, wait: null, result: null });
+  });
+
+  it('forgets what held a fight back once one is asked for', () => {
+    party('rogue');
+    set(0, { name: '' });
+    expect(plays.play()).toBe(false);
+    set(0, { name: 'Ash' });
+    refuse({ field: 'party[0].level', message: 'Bad level.' });
+    expect(messages()).toEqual(['Ash, name, class, level and role: Bad level.']);
+  });
+
   it('drops the request of a fight that another one replaces', () => {
     party('rogue');
     plays.play();
