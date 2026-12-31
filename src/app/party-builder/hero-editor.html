@@ -6,6 +6,7 @@
   aria-labelledby="ed-title"
   (cancel)="escape($event)"
   (close)="closedByItself()"
+  (pointerdown)="pressed($event)"
   (click)="outside($event)"
 >
   @if (hero(); as who) {

@@ -223,6 +223,45 @@ describe('PartyBuilder', () => {
     expect(page.querySelector('.chance')).toBeTruthy();
   });
 
+  // Behind the open editor nothing of the page is read out, so the editor says it.
+  const editorSaid = () => select('.editor__said')!.textContent!.trim();
+  const resultSaid = () => select('app-fight-result [role="status"]')!.textContent!.trim();
+
+  it('says the result inside the editor that is open when the fight ends', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    answer();
+    // Not every step of the way, only how it ended.
+    expect(editorSaid()).toBe('');
+    answer();
+    answer();
+    expect(resultSaid()).toContain('fights');
+    expect(editorSaid()).toBe(resultSaid());
+  });
+
+  it('says a failure inside the editor that is open when it arrives', () => {
+    addRogue();
+    play();
+    editBasics(0);
+    fail(500);
+    expect(editorSaid()).toBe('The simulator did not answer. Nothing is lost.');
+  });
+
+  it('keeps a refusal of "Try again" off a character that has changed since', () => {
+    addRogue();
+    play();
+    fail(500);
+    editBasics(0);
+    type(nameField(), 'Wren');
+    tap('Try again');
+    // The same fight as before, so the refusal is about the rogue as they were.
+    fail(422, { errors: [{ field: 'party[0].level', message: 'Bad level.' }] });
+    expect(alert('party')).toBeNull();
+    expect(select('app-hero-card .bad')).toBeNull();
+    expect(select('.editor')!.textContent).not.toContain('Bad level.');
+  });
+
   it('shows errors about the fight there and all others above the cards', () => {
     addRogue();
     play();

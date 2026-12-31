@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readDraft, sameHero, writeDraft } from './party-draft';
-import { DEFAULT_FIGHT, Hero, NAME_MAX, classOf } from './party.model';
+import { DEFAULT_FIGHT, Hero, MonsterPick, NAME_MAX, classOf } from './party.model';
+import { MONSTERS } from '../../../dev/party.fixture';
 
 const HERO: Hero = { id: 7, name: 'Wren', classSlug: 'rogue', role: 'burst', level: 3 };
 
@@ -75,6 +76,30 @@ describe('the party as the browser keeps it', () => {
       expect(readDraft(raw)).toBe('unreadable');
     },
   );
+
+  const picked = ({ slug, name, cr }: (typeof MONSTERS)[number]): MonsterPick => ({
+    slug,
+    name,
+    cr,
+    count: 2,
+  });
+  const readBack = (picks: MonsterPick[]) =>
+    read(writeDraft({ heroes: [], fight: { ...DEFAULT_FIGHT, picks }, level: 5 })).draft.fight
+      .picks;
+
+  it('keeps a pick of Challenge Rating 0', () => {
+    const pick: MonsterPick = { slug: 'shrieker-fungus', name: 'Shrieker Fungus', cr: 0, count: 3 };
+    expect(readBack([pick])).toEqual([pick]);
+  });
+
+  it.each(MONSTERS)('keeps a pick of $name', (monster) => {
+    expect(readBack([picked(monster)])).toEqual([picked(monster)]);
+  });
+
+  it.each([-1, '1', true, undefined])('drops a pick of Challenge Rating %j', (cr) => {
+    const fight = { ...DEFAULT_FIGHT, picks: [{ slug: 'wolf', name: 'Wolf', cr, count: 1 }] };
+    expect(read(stored([], { fight })).draft.fight.picks).toEqual([]);
+  });
 
   it('keeps six characters and counts the ones it leaves out', () => {
     const seven = read(stored(Array.from({ length: 7 }, () => HERO)));

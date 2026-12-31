@@ -50,6 +50,7 @@ export class HeroEditor {
   private open = false;
   /** A close is on its way through the history; a second one would leave the page. */
   private closing = false;
+  private pressedInside = false;
 
   readonly hero = input<Hero | null>(null);
   readonly part = input<PartId>('basics');
@@ -136,17 +137,23 @@ export class HeroEditor {
     this.close();
   }
 
-  // A tap beside the sheet lands on the dialog itself, outside its box.
+  protected pressed(event: MouseEvent): void {
+    this.pressedInside = !this.beside(event);
+  }
+
+  // A press that began in the sheet, to mark the text of a field for one, has not left it.
   protected outside(event: MouseEvent): void {
+    const began = this.pressedInside;
+    this.pressedInside = false;
+    if (!began && event.detail !== 0 && this.beside(event)) this.close();
+  }
+
+  // A tap beside the sheet lands on the dialog itself, outside its box.
+  private beside({ target, clientX, clientY }: MouseEvent): boolean {
     const dialog = this.dialog().nativeElement;
-    if (event.target !== dialog || event.detail === 0) return;
+    if (target !== dialog) return false;
     const box = dialog.getBoundingClientRect();
-    const inside =
-      event.clientX >= box.left &&
-      event.clientX <= box.right &&
-      event.clientY >= box.top &&
-      event.clientY <= box.bottom;
-    if (!inside) this.close();
+    return clientX < box.left || clientX > box.right || clientY < box.top || clientY > box.bottom;
   }
 
   private show(): void {

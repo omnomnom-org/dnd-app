@@ -220,14 +220,18 @@ function readScores(value: unknown): ScoreChoice | undefined {
   };
 }
 
+// A monster's rating is the list's own: it can be 0, which no fight is built from, or none at all.
+const monsterRating = (cr: unknown): cr is number | null =>
+  cr === null || (typeof cr === 'number' && Number.isFinite(cr) && cr >= 0);
+
 function readPick(value: unknown): MonsterPick | null {
   const { slug, name, cr, count } = obj(value);
-  if (!str(slug) || !str(name) || !CHALLENGE_RATINGS.includes(cr as number)) return null;
+  if (!str(slug) || !str(name) || !monsterRating(cr)) return null;
   if (!whole(count, 1, MAX_MONSTERS)) return null;
   return {
     slug: str(slug).slice(0, MAX_TEXT),
     name: str(name).slice(0, MAX_TEXT),
-    cr: cr as number,
+    cr,
     count,
   };
 }

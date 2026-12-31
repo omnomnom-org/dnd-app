@@ -43,7 +43,7 @@ import { SpellLists } from '../core/party/spell-lists';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { FightPicker } from './fight-picker';
-import { FightResult, Played } from './fight-result';
+import { FightResult, Played, announced } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { CardNumbers, HeroCard } from './hero-card';
 import { HeroEditor } from './hero-editor';
@@ -511,15 +511,17 @@ export class PartyBuilder {
       return;
     }
     this.keepPercentage();
-    this.resultOf.set({ heroes, fight: this.fight() });
-    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight });
+    const asked = { heroes, fight: this.fight() };
+    this.resultOf.set(asked);
+    this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight }, asked);
   }
 
   /** The same fight again, as it was asked. */
   protected retry(): void {
     const played = this.played();
     if (!played) return;
-    this.start(played);
+    // A refusal is about the characters as they were then, not as they may be now.
+    this.start(played, this.resultOf()!);
     // "Try again" goes away with the failure it stood under.
     this.focusResult();
   }
@@ -537,10 +539,10 @@ export class PartyBuilder {
     if (result) this.before.set(chanceOf(result.wins, result.runs).point);
   }
 
-  private start(played: Played): void {
+  private start(played: Played, asked: Asked): void {
     this.run?.unsubscribe();
     this.held.set(null);
-    this.asked.set({ heroes: this.heroes(), fight: this.fight() });
+    this.asked.set(asked);
     this.played.set(played);
     let arrived = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
@@ -550,6 +552,8 @@ export class PartyBuilder {
       arrived ||= !!state.result;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
+      // Behind an open editor the result's own status line is not read out.
+      if (!state.playing && this.editAt()) this.say(announced(state));
       if (state.failure?.kind === 'refused' && !state.result) this.showErrors();
       else if (onCancel || onPlay) this.focusResult();
     });
