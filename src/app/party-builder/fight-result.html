@@ -10,7 +10,7 @@
   @if (s.playing) {
     <div class="progress">
       <p class="hint">
-        @if (result(); as r) {
+        @if (s.result; as r) {
           {{ r.runs }} of {{ allRuns }} fights played…
         } @else {
           Playing the fight…
@@ -25,178 +25,187 @@
     }
   }
 
-  @if (s.cancelled && !result()) {
-    <p class="hint">Play a fight to see how it goes.</p>
+  @if (s.cancelled && !s.result) {
+    @if (result()) {
+      <p class="note result-kept">You cancelled the last fight. This is the one before it.</p>
+    } @else {
+      <p class="hint">Play a fight to see how it goes.</p>
+    }
   }
 
   @if (s.failure; as failure) {
-    @if (result()) {
+    @if (s.result) {
       <p class="note">Stopped early. {{ failure.message }}</p>
-    } @else if (failure.kind === 'unreachable') {
-      <app-load-error heading="No result" [message]="failure.message" (retry)="retry.emit()" />
     } @else {
-      <p>The fight was not played. The reason stands above.</p>
+      @if (failure.kind === 'unreachable') {
+        <app-load-error heading="No result" [message]="failure.message" (retry)="retry.emit()" />
+      } @else {
+        <p>The fight was not played. The reason stands above.</p>
+      }
+      @if (result()) {
+        <p class="note result-kept">The result below is of the fight before.</p>
+      }
     }
   }
+}
 
-  @if (chance(); as c) {
-    @if (old()) {
-      <p class="note result-old">{{ old() }}</p>
-    }
-    <p class="chance">{{ c.headline }}</p>
-    <p>{{ c.sentence }}</p>
-    @if (before() !== null) {
-      <p class="hint result-before">The fight before this one: {{ before() }}%.</p>
-    }
-    <div
-      class="range"
-      role="img"
-      [attr.aria-label]="c.point + ' percent, range ' + c.lo + ' to ' + c.hi"
-    >
-      <span class="range__fill" [style.left.%]="c.lo" [style.width.%]="c.hi - c.lo"></span>
-      <span class="range__mark" [style.left.%]="c.point"></span>
-    </div>
-    @if (!s.playing && result()!.runs < allRuns) {
-      <p class="hint">Based on {{ result()!.runs }} fights.</p>
-    }
-    <p class="hint">A fight still undecided after 50 rounds counts as not won.</p>
+@if (chance(); as c) {
+  @if (old()) {
+    <p class="note result-old">{{ old() }}</p>
+  }
+  <p class="chance">{{ c.headline }}</p>
+  <p>{{ c.sentence }}</p>
+  @if (before() !== null) {
+    <p class="hint result-before">The fight before this one: {{ before() }}%.</p>
+  }
+  <div
+    class="range"
+    role="img"
+    [attr.aria-label]="c.point + ' percent, range ' + c.lo + ' to ' + c.hi"
+  >
+    <span class="range__fill" [style.left.%]="c.lo" [style.width.%]="c.hi - c.lo"></span>
+    <span class="range__mark" [style.left.%]="c.point"></span>
+  </div>
+  @if (!state()?.playing && result()!.runs < allRuns) {
+    <p class="hint">Based on {{ result()!.runs }} fights.</p>
+  }
+  <p class="hint">A fight still undecided after 50 rounds counts as not won.</p>
 
-    @if (opponents()) {
-      <h3>Against {{ opponents() }}</h3>
-    }
-    @if (size().length) {
-      <p class="hint">{{ size().join(' ') }}</p>
-    }
-    @if (result()!.fight.warnings.length) {
-      <ul class="warnings">
-        @for (warning of result()!.fight.warnings; track $index) {
-          <li>{{ warning }}</li>
-        }
-      </ul>
-    }
-
-    <h3>What each one did, per fight</h3>
-    <p class="hint">
-      A character who is neither standing nor killed is down at 0 Hit Points. When nobody in the
-      party stands, the fight is lost, even if nobody was killed.
-    </p>
-    @if (hasSheet()) {
-      <p class="hint">
-        Compare Hit Points and Armor Class with your sheet; they cannot be typed in yet.
-      </p>
-    }
-    <ul class="members">
-      @for (row of members(); track row.id) {
-        <li>
-          <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{ row.name }}</strong>
-          <p>{{ row.line }}</p>
-          @if (row.sheet) {
-            <p class="hint">{{ row.sheet }}</p>
-          }
-          @if (row.attacks) {
-            <p class="hint member__attacks">{{ row.attacks }}</p>
-          }
-          @if (row.gear) {
-            <p class="hint">{{ row.gear }}</p>
-          }
-          @for (line of row.byRules; track line) {
-            <p class="hint">{{ line }}</p>
-          }
-          @for (note of row.notes; track $index) {
-            <p class="hint">{{ note.text }}</p>
-          }
-          @if (row.spells; as spells) {
-            @if (spells.whole) {
-              <p class="hint">{{ spells.whole }}</p>
-            }
-            @for (group of spells.groups; track $index) {
-              <details class="hint">
-                <summary>{{ group.title }}</summary>
-                @if (group.shared) {
-                  <p>{{ group.shared }}</p>
-                }
-                <ul>
-                  @for (spell of group.rows; track spell.slug) {
-                    <li>{{ spell.text }}</li>
-                  }
-                </ul>
-              </details>
-            }
-          }
-          @if (row.member.summary) {
-            <p class="hint">{{ row.member.summary }}</p>
-            @if (row.member.notPlayed.length; as gaps) {
-              <details class="hint">
-                <summary>
-                  {{ gaps }} class {{ gaps === 1 ? 'feature' : 'features' }} not played, or only in
-                  part
-                </summary>
-                <ul>
-                  @for (line of row.member.notPlayed; track $index) {
-                    <li>{{ line }}</li>
-                  }
-                </ul>
-              </details>
-            }
-          } @else if (row.member.notPlayed.length) {
-            <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
-          }
-          @if (row.member.traits.length; as count) {
-            <details class="hint member__traits">
-              <summary>
-                {{ count === 1 ? 'Their species trait' : 'Their ' + count + ' species traits' }}, as
-                the simulator plays {{ count === 1 ? 'it' : 'them' }}
-              </summary>
-              <ul>
-                @for (line of row.member.traits; track $index) {
-                  <li>{{ line }}</li>
-                }
-              </ul>
-            </details>
-          }
-          @if (row.member.items.length; as count) {
-            <details class="hint member__items">
-              <summary>
-                {{ count === 1 ? 'Their magic item' : 'Their ' + count + ' magic items' }}, as the
-                simulator plays {{ count === 1 ? 'it' : 'them' }}
-              </summary>
-              <ul>
-                @for (item of row.member.items; track $index) {
-                  <li>{{ item.text }}</li>
-                }
-              </ul>
-            </details>
-          }
-          @if (row.member.feats.length; as count) {
-            <details class="hint member__feats">
-              <summary>
-                {{ count === 1 ? 'Their feat' : 'Their ' + count + ' feats' }}, as the simulator
-                plays {{ count === 1 ? 'it' : 'them' }}
-              </summary>
-              <ul>
-                @for (line of row.member.feats; track $index) {
-                  <li>{{ line }}</li>
-                }
-              </ul>
-            </details>
-          }
-          @for (limit of row.limits; track $index) {
-            <p class="hint">{{ limit }}</p>
-          }
-        </li>
+  @if (opponents()) {
+    <h3>Against {{ opponents() }}</h3>
+  }
+  @if (size().length) {
+    <p class="hint">{{ size().join(' ') }}</p>
+  }
+  @if (result()!.fight.warnings.length) {
+    <ul class="warnings">
+      @for (warning of result()!.fight.warnings; track $index) {
+        <li>{{ warning }}</li>
       }
     </ul>
-
-    <div class="note">
-      <h3>Before you trust this number</h3>
-      <ul>
-        <li>The book’s experience budget does not know about magic items.</li>
-        @if (missing(); as line) {
-          <li>{{ line }}</li>
-        }
-      </ul>
-    </div>
   }
-} @else {
+
+  <h3>What each one did, per fight</h3>
+  <p class="hint">
+    A character who is neither standing nor killed is down at 0 Hit Points. When nobody in the party
+    stands, the fight is lost, even if nobody was killed.
+  </p>
+  @if (hasSheet()) {
+    <p class="hint">
+      Compare Hit Points and Armor Class with your sheet; they cannot be typed in yet.
+    </p>
+  }
+  <ul class="members">
+    @for (row of members(); track row.id) {
+      <li>
+        <strong class="members__name" [id]="'did-' + row.id" tabindex="-1">{{ row.name }}</strong>
+        <p>{{ row.line }}</p>
+        @if (row.sheet) {
+          <p class="hint">{{ row.sheet }}</p>
+        }
+        @if (row.attacks) {
+          <p class="hint member__attacks">{{ row.attacks }}</p>
+        }
+        @if (row.gear) {
+          <p class="hint">{{ row.gear }}</p>
+        }
+        @for (line of row.byRules; track line) {
+          <p class="hint">{{ line }}</p>
+        }
+        @for (note of row.notes; track $index) {
+          <p class="hint">{{ note.text }}</p>
+        }
+        @if (row.spells; as spells) {
+          @if (spells.whole) {
+            <p class="hint">{{ spells.whole }}</p>
+          }
+          @for (group of spells.groups; track $index) {
+            <details class="hint">
+              <summary>{{ group.title }}</summary>
+              @if (group.shared) {
+                <p>{{ group.shared }}</p>
+              }
+              <ul>
+                @for (spell of group.rows; track spell.slug) {
+                  <li>{{ spell.text }}</li>
+                }
+              </ul>
+            </details>
+          }
+        }
+        @if (row.member.summary) {
+          <p class="hint">{{ row.member.summary }}</p>
+          @if (row.member.notPlayed.length; as gaps) {
+            <details class="hint">
+              <summary>
+                {{ gaps }} class {{ gaps === 1 ? 'feature' : 'features' }} not played, or only in
+                part
+              </summary>
+              <ul>
+                @for (line of row.member.notPlayed; track $index) {
+                  <li>{{ line }}</li>
+                }
+              </ul>
+            </details>
+          }
+        } @else if (row.member.notPlayed.length) {
+          <p class="hint">Not fully played: {{ row.member.notPlayed.join('; ') }}</p>
+        }
+        @if (row.member.traits.length; as count) {
+          <details class="hint member__traits">
+            <summary>
+              {{ count === 1 ? 'Their species trait' : 'Their ' + count + ' species traits' }}, as
+              the simulator plays {{ count === 1 ? 'it' : 'them' }}
+            </summary>
+            <ul>
+              @for (line of row.member.traits; track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+          </details>
+        }
+        @if (row.member.items.length; as count) {
+          <details class="hint member__items">
+            <summary>
+              {{ count === 1 ? 'Their magic item' : 'Their ' + count + ' magic items' }}, as the
+              simulator plays {{ count === 1 ? 'it' : 'them' }}
+            </summary>
+            <ul>
+              @for (item of row.member.items; track $index) {
+                <li>{{ item.text }}</li>
+              }
+            </ul>
+          </details>
+        }
+        @if (row.member.feats.length; as count) {
+          <details class="hint member__feats">
+            <summary>
+              {{ count === 1 ? 'Their feat' : 'Their ' + count + ' feats' }}, as the simulator plays
+              {{ count === 1 ? 'it' : 'them' }}
+            </summary>
+            <ul>
+              @for (line of row.member.feats; track $index) {
+                <li>{{ line }}</li>
+              }
+            </ul>
+          </details>
+        }
+        @for (limit of row.limits; track $index) {
+          <p class="hint">{{ limit }}</p>
+        }
+      </li>
+    }
+  </ul>
+
+  <div class="note">
+    <h3>Before you trust this number</h3>
+    <ul>
+      <li>The book’s experience budget does not know about magic items.</li>
+      @if (missing(); as line) {
+        <li>{{ line }}</li>
+      }
+    </ul>
+  </div>
+} @else if (!state()) {
   <p class="hint">Play a fight to see how it goes.</p>
 }

@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulate } from '../../dev/party.fixture';
+import { chanceOf } from '../core/party/party-result';
 import { addHero } from '../core/party/party-roster';
 import { DEFAULT_FIGHT, Hero, SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL, WAKING_AFTER_MS } from '../core/party/party.service';
@@ -336,5 +337,119 @@ describe('PartyPlay', () => {
     plays.play();
     expect(plays.takenId()).toBe(last);
     request();
+  });
+
+  describe('what is kept', () => {
+    const percent = ({ wins, runs }: { wins: number; runs: number }) => chanceOf(wins, runs).point;
+    const played = () => {
+      plays.play();
+      answerAll();
+      return plays.standing()!;
+    };
+    const before = () => plays.previous()?.result ?? null;
+
+    beforeEach(() => party('rogue', 'wizard'));
+
+    it('brings back the last result after a cancel before the first answer, old or not', () => {
+      const first = played();
+      set(0, { level: 4 });
+      plays.play();
+      // While nothing has come, the fight before is the one that stands.
+      expect(before()).toBe(first.result);
+      expect(plays.before()).toBe(percent(first.result));
+      plays.look();
+
+      plays.cancel();
+      expect(plays.shown()).toMatchObject({ cancelled: true, result: null });
+      expect(plays.standing()).toBe(first);
+      expect(plays.old()).toBe('This fight was played before you changed Rogue 1.');
+      expect(plays.playLabel()).toBe('Play again');
+      expect(plays.toldOf(hero(0))).toBe(true);
+      expect(plays.lastFight()).toBe(first);
+      expect(before()).toBeNull();
+      // Nothing new has arrived.
+      expect(plays.unseen()).toBe(false);
+      editing.undo();
+      expect(plays.old()).toBe('');
+      request();
+    });
+
+    it('shows the fights played up to a cancel, beside the one before', () => {
+      const first = played();
+      anotherFight();
+      plays.play();
+      answer();
+      answer();
+      plays.cancel();
+      expect(plays.standing()!.result).toBe(plays.shown()!.result);
+      expect(plays.standing()!.result.runs).toBe(200);
+      expect(plays.standing()!.asked.fight.difficulty).toBe('high');
+      expect(before()).toBe(first.result);
+      expect(plays.old()).toBe('');
+      expect(plays.unseen()).toBe(true);
+      request();
+    });
+
+    it('moves on only with the first answer of the next fight', () => {
+      const first = played();
+      anotherFight();
+      plays.play();
+      expect(plays.standing()).toBe(first);
+      answer();
+      expect(plays.standing()).not.toBe(first);
+      expect(before()).toBe(first.result);
+      // The one under way has not ended, so it is not the last one that did.
+      expect(plays.lastFight()).toBe(first);
+      answer();
+      answer();
+      expect(before()).toBe(first.result);
+      expect(plays.lastFight()).toBe(plays.standing());
+    });
+
+    it('loses nothing to a refusal, a server that does not answer, or "Try again"', () => {
+      const first = played();
+      anotherFight();
+      const second = played();
+      set(0, { level: 4 });
+      const kept = () => {
+        expect(plays.standing()).toBe(second);
+        expect(before()).toBe(first.result);
+        expect(plays.old()).toBe('This fight was played before you changed Rogue 1.');
+      };
+
+      refuse({ field: 'party[0].level', message: 'Bad level.' });
+      kept();
+      plays.play();
+      fail(500);
+      kept();
+      plays.retry();
+      fail(500);
+      kept();
+      plays.retry();
+      answerAll();
+      expect(before()).toBe(second.result);
+      expect(plays.old()).toBe('');
+    });
+
+    it('keeps the last and the one before it over ten fights in a row', () => {
+      let last = played();
+      for (let round = 1; round < 10; round++) {
+        set(0, { level: 3 + (round % 2) });
+        const next = played();
+        expect(next).not.toBe(last);
+        expect(before()).toBe(last.result);
+        expect(plays.before()).toBe(percent(last.result));
+        expect(plays.old()).toBe('');
+        last = next;
+      }
+    });
+
+    it('gives no id of a character again that the fight before knows', () => {
+      const gone = hero(1).id;
+      played();
+      editing.change('one leaves', { heroes: [hero(0)] });
+      played();
+      expect(plays.takenId()).toBe(gone);
+    });
   });
 });

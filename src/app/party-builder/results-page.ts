@@ -13,7 +13,7 @@ import { SimDesk } from './sim-desk';
     <section class="panel" aria-label="How it went">
       <app-fight-result
         [state]="plays.shown()"
-        [played]="plays.played()"
+        [standing]="plays.standing()"
         [old]="plays.old()"
         [before]="plays.before()"
         (cancelled)="desk.cancel()"

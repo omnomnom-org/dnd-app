@@ -218,8 +218,8 @@ describe('the closed cards of the party', () => {
     request().flush({}, { status: 500, statusText: 'No' });
     await redraw();
     expect([hp(0), isOld(0)]).toEqual(['52', true]);
-    // The result is gone, and with it the place the link leads to.
-    expect(page.querySelector('.after__story')).toBeNull();
+    // The result stays, and with it the place the link leads to.
+    expect(page.querySelector('.after__story')).not.toBeNull();
     expect(page.querySelector('.after__summary')).not.toBeNull();
   });
 });

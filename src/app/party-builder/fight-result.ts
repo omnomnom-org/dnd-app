@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   MemberResult,
+  PartyResult,
   SpellNote,
   SpellReport,
   attacksLine,
@@ -27,6 +28,12 @@ export interface Played {
   fight: Fight;
 }
 
+/** A result and what was played for it. */
+export interface Standing {
+  played: Played;
+  result: PartyResult;
+}
+
 export const ALL_RUNS = STEPS.reduce((sum, step) => sum + step.runs, 0);
 /** Classes whose standard list has no spell above level 3, though they have the slots from 7 on. */
 const FULL_CASTERS = ['bard', 'cleric', 'druid', 'sorcerer', 'warlock', 'wizard'];
@@ -42,8 +49,10 @@ const count = (value: number) => value.toLocaleString('en-US');
 export class FightResult {
   private readonly lists = inject(SpellLists);
 
+  /** How the newest fight stands. */
   readonly state = input<PlayState | null>(null);
-  readonly played = input<Played | null>(null);
+  /** The result on the page; of an earlier fight where the newest brought none. */
+  readonly standing = input<Standing | null>(null);
   /** The sentence that says this result is old; '' while it is not. */
   readonly old = input('');
   /** The percentage of the fight before this one. */
@@ -53,7 +62,7 @@ export class FightResult {
 
   protected readonly allRuns = ALL_RUNS;
 
-  protected readonly result = computed(() => this.state()?.result ?? null);
+  protected readonly result = computed(() => this.standing()?.result ?? null);
 
   protected readonly chance = computed(() => {
     const result = this.result();
@@ -61,7 +70,7 @@ export class FightResult {
   });
 
   protected readonly opponents = computed(() => {
-    const fight = this.played()?.fight;
+    const fight = this.standing()?.played.fight;
     const found = this.result()?.fight.enemies ?? [];
     const enemies = found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
     return enemies.map((e) => `${e.count} × ${e.name} (CR ${crText(e.cr)})`).join(', ');
@@ -70,7 +79,7 @@ export class FightResult {
   /** Sentences about the size of the fight, as far as the answer says it. */
   protected readonly size = computed(() => {
     const facts = this.result()?.fight;
-    const fight = this.played()?.fight;
+    const fight = this.standing()?.played.fight;
     const lines: string[] = [];
     if (!facts) return lines;
     const { xp, budget } = facts;
@@ -111,7 +120,7 @@ export class FightResult {
 
   protected readonly members = computed(() => {
     const result = this.result();
-    const heroes = this.played()?.heroes ?? [];
+    const heroes = this.standing()?.played.heroes ?? [];
     return (result?.members ?? []).map((member, i) => ({
       id: heroes[i]?.id ?? i,
       name: heroes[i]?.name.trim() ?? '',

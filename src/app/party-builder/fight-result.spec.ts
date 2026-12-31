@@ -42,8 +42,10 @@ describe('FightResult', () => {
   let shown: PlayState;
   const show = (change: Partial<PlayState> = {}, fight = byDifficulty(0), party = heroes) => {
     shown = state(change);
+    const { result } = shown;
     fixture.componentRef.setInput('state', shown);
-    fixture.componentRef.setInput('played', { heroes: party, fight });
+    const standing = result && { played: { heroes: party, fight }, result };
+    fixture.componentRef.setInput('standing', standing);
     fixture.detectChanges();
   };
   const text = () => page.textContent!.replace(/\s+/g, ' ');
@@ -440,5 +442,34 @@ describe('FightResult', () => {
   it('shows how to begin again after a cancel without a result', () => {
     show({ cancelled: true, result: null });
     expect(text()).toContain('Play a fight to see how it goes.');
+  });
+
+  it('keeps the result of the fight before where the newest brought none', () => {
+    const news = (change: Partial<PlayState> | null) => {
+      fixture.componentRef.setInput('state', change && state(change));
+      fixture.detectChanges();
+    };
+    const cancelled = 'You cancelled the last fight. This is the one before it.';
+    const below = 'The result below is of the fight before.';
+    show();
+    news({ cancelled: true, result: null });
+    expect(text()).toContain(cancelled);
+    expect(text()).not.toContain('Play a fight');
+    expect(page.querySelector('.chance')).not.toBeNull();
+
+    news({ result: null, failure });
+    expect(text()).toContain('No answer.');
+    expect(text()).toContain(below);
+    expect(page.querySelector('.chance')).not.toBeNull();
+
+    news({ result: null, failure: { message: 'No.', kind: 'refused', errors: [] } });
+    expect(text()).toContain('The fight was not played. The reason stands above.');
+    expect(text()).toContain(below);
+
+    // A refusal whose reason is gone says nothing more of its fight.
+    news(null);
+    expect(page.querySelector('.chance')).not.toBeNull();
+    expect(text()).not.toContain('Play a fight');
+    expect(text()).not.toContain(below);
   });
 });
