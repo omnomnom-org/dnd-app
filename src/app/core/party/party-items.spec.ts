@@ -16,6 +16,15 @@ import {
 const list = readItemList(itemList('fighter', 5))!;
 const named = (slug: string) => itemName(findItem(list, slug)!);
 
+const pearl = {
+  slug: 'pearl-of-power',
+  name: 'Pearl of Power',
+  fits: false,
+  grade: 'not-played',
+  needs: 'only a Spellcaster can attune to a Pearl of Power: a hero of a class that casts',
+  text: 'Pearl of Power: not played yet. The power it gives is not played.',
+};
+
 describe('the list as it stands for a character', () => {
   const hero: Hero = { id: 1, name: 'F', classSlug: 'fighter', role: 'tank', level: 5 };
   const belt = 'belt-of-dwarvenkind';
@@ -79,6 +88,26 @@ describe('the list as it stands for a character', () => {
     }
   });
 
+  it('opens every other item for a Spellcaster to the same, graded as the list has it', () => {
+    const pearls = readItemList({ items: [pearl] })!;
+    const at = (level: number) => {
+      const who = of('elf', 'elven-lineage-high-elf', level);
+      return findItem(forHero(pearls, who), 'pearl-of-power')!.item;
+    };
+    const { grade, text } = pearl;
+    expect(at(5)).toMatchObject({ fits: true, needs: undefined, grade, text });
+    expect(at(4).fits).toBe(false);
+  });
+
+  it('has the wand do nothing in a fight for whoever their species opens it to', () => {
+    const open = wand(of('elf', 'elven-lineage-high-elf'));
+    const said =
+      'Wand of the War Mage changes nothing for them: they cast no spell with an attack roll.';
+    expect(open).toMatchObject({ grade: 'no-effect', text: said });
+    expect(open.kinds.map((kind) => kind.text)).toEqual([said, said, said]);
+    expect(wand(hero).grade).toBe('full');
+  });
+
   it('is the same list for all it opens the same to', () => {
     expect(forHero(list, of('elf'))).toBe(list);
     expect(forHero(list, of('dwarf'))).toBe(forHero(list, { ...of('dwarf'), id: 2 }));
@@ -132,6 +161,9 @@ describe('the magic items a fight gets', () => {
       items: [{ ...thrower, needs: 'Dwarven Thrower: a species cannot be named yet' }],
     })!;
     expect(unusedBecause(named, { item: 'dwarven-thrower' })).toBe('a species cannot be named yet');
+    // A name further on in the reason stays.
+    const pearls = readItemList({ items: [pearl] })!;
+    expect(unusedBecause(pearls, { item: 'pearl-of-power' })).toBe(pearl.needs);
     // What the list does not know is the simulator's to judge.
     expect(unusedBecause(list, { item: 'nothing' })).toBe('');
     // A hand they do not have is a fault that holds the fight: see item-faults.

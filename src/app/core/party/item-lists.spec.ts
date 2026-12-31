@@ -22,17 +22,18 @@ describe('ItemLists', () => {
 
   afterEach(() => http.verify());
 
-  it('has the list as it stands for the species of the character', () => {
+  it('has the list as it stands for the species and the items of the character', () => {
     lists.want('fighter', 5);
     const list = itemList('fighter', 5);
-    const alsoFor = { species: ['dwarf'], items: [] };
+    const belt = 'belt-of-dwarvenkind';
+    const alsoFor = { species: ['dwarf'], items: [belt] };
     const thrown = { slug: 'dwarven-thrower', fits: false, needs: 'a dwarf', alsoFor };
-    asked()[0].flush({ ...list, items: [thrown] });
-    const fits = (species?: string) => {
-      const hero: Hero = { id: 1, name: 'A', classSlug: 'fighter', role: 'tank', level: 5 };
-      return lists.listOf({ ...hero, ...(species && { species: { species } }) })!.items[0].fits;
-    };
-    expect([fits(), fits('elf'), fits('dwarf')]).toEqual([false, false, true]);
+    asked()[0].flush({ ...list, items: [thrown, { slug: belt, fits: true }] });
+    const hero: Hero = { id: 1, name: 'A', classSlug: 'fighter', role: 'tank', level: 5 };
+    const fits = (more: Partial<Hero>) => lists.listOf({ ...hero, ...more })!.items[0].fits;
+    const species = (slug: string) => fits({ species: { species: slug } });
+    expect([fits({}), species('elf'), species('dwarf')]).toEqual([false, false, true]);
+    expect(fits({ items: [{ item: belt }] })).toBe(true);
   });
 
   it('asks once for each class and level and keeps each answer under what was asked', () => {

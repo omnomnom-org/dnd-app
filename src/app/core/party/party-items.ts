@@ -140,8 +140,10 @@ export function unusedBecause(list: ItemList, pick: ItemPick): string {
   if (!found) return '';
   const { item } = found;
   if (item.fits) return '';
+  const why = item.needs ?? 'another class or level';
   // Some reasons begin with the name, which the sentence has already.
-  return (item.needs ?? 'another class or level').replace(`${item.name}: `, '');
+  const named = `${item.name}: `;
+  return why.startsWith(named) ? why.slice(named.length) : why;
 }
 
 /**
@@ -170,8 +172,11 @@ const CASTS_FROM: Record<string, number> = {
   'fiendish-legacy-infernal': 3,
   'fiendish-legacy-chthonic': 3,
 };
-/** The one item for a Spellcaster that the simulator plays. */
-const FOR_SPELLCASTERS = 'wand-of-the-war-mage';
+/** The one item for a Spellcaster that the simulator plays: a bonus to hit with spells. */
+const WAND = 'wand-of-the-war-mage';
+
+/** Whether the list asks for a Spellcaster, in the simulator's words. */
+const asksSpellcaster = ({ needs }: Item) => !!needs?.startsWith('only a Spellcaster ');
 
 const castsBySpecies = (hero: Hero) =>
   hero.level >= (CASTS_FROM[hero.species?.option ?? ''] ?? Infinity);
@@ -179,11 +184,24 @@ const castsBySpecies = (hero: Hero) =>
 /** Whether this character can attune to an item that the list of their class bars. */
 function opens(list: ItemList, item: Item, hero: Hero): boolean {
   if (item.fits) return false;
-  if (item.slug === FOR_SPELLCASTERS) return castsBySpecies(hero);
+  if (asksSpellcaster(item)) return castsBySpecies(hero);
   if (!item.alsoFor) return false;
   const { species, items } = item.alsoFor;
   const holds = (pick: ItemPick) => items.includes(findItem(list, pick.item)?.item.slug ?? '');
   return species.includes(hero.species?.species ?? '') || !!hero.items?.some(holds);
+}
+
+/**
+ * An item as it stands once it is open. Only a class without spells is opened the wand, so it does
+ * nothing for them; said as the list says it for a class whose spells have no attack roll.
+ */
+function opened(item: Item): Item {
+  const open = { ...item, fits: true, needs: undefined };
+  if (item.slug !== WAND) return open;
+  const [name] = item.name.split(', +1');
+  const text = `${name} changes nothing for them: they cast no spell with an attack roll.`;
+  const kinds = item.kinds.map((kind) => ({ ...kind, text }));
+  return { ...open, grade: 'no-effect', text, kinds };
 }
 
 const openedOf = new WeakMap<ItemList, Map<string, ItemList>>();
@@ -194,11 +212,12 @@ export function forHero(list: ItemList, hero: Hero): ItemList {
   if (!slugs.length) return list;
   const known = openedOf.get(list) ?? new Map<string, ItemList>();
   openedOf.set(list, known);
-  const items = list.items.map((item) =>
-    slugs.includes(item.slug) ? { ...item, fits: true, needs: undefined } : item,
-  );
-  const made = known.get(slugs.join()) ?? { ...list, items };
-  known.set(slugs.join(), made);
+  const key = slugs.join();
+  const made = known.get(key) ?? {
+    ...list,
+    items: list.items.map((item) => (slugs.includes(item.slug) ? opened(item) : item)),
+  };
+  known.set(key, made);
   return made;
 }
 
