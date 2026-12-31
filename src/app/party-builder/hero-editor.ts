@@ -37,6 +37,8 @@ import { WeaponChoice } from './weapon-choice';
   imports: [Icon, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
+  // For the tap beside the sheet. The keyboard's way out is Escape, the dialog's (cancel).
+  host: { '(pointerdown)': 'pressed($event)', '(click)': 'outside($event)' },
 })
 export class HeroEditor {
   private readonly parts = inject(HERO_PARTS);
