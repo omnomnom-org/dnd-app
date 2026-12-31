@@ -1,0 +1,99 @@
+<header class="party-head">
+  <h1>Party Builder</h1>
+  <p class="party-head__sub flavor">
+    Gather up to six, pick a fight, and see how often they walk away.
+  </p>
+</header>
+
+<div class="party-grid">
+  <section class="panel party" aria-labelledby="party-title">
+    <div class="party__head">
+      <h2 class="party-title" id="party-title">Your party</h2>
+      <span class="hint" aria-live="polite">{{ heroes().length }} of {{ maxParty }}</span>
+    </div>
+
+    @if (partyErrors().length) {
+      <ul class="errors" role="alert" tabindex="-1">
+        @for (error of partyErrors(); track $index) {
+          <li>{{ error }}</li>
+        }
+      </ul>
+    }
+
+    @if (heroes().length) {
+      <label class="party__level">
+        Level of the whole party
+        <input
+          #levelField
+          class="field"
+          type="number"
+          inputmode="numeric"
+          [min]="minLevel"
+          [max]="maxLevel"
+          [value]="level()"
+          (input)="typeLevel(levelField.value)"
+          (change)="leaveLevel(levelField)"
+        />
+      </label>
+    } @else {
+      <app-empty-state
+        icon="shield"
+        heading="No characters yet"
+        message="Add one, then fill the party with copies."
+      />
+    }
+
+    @for (hero of heroes(); track hero.id) {
+      <app-hero-card
+        [attr.data-hero]="hero.id"
+        [hero]="hero"
+        [open]="openId() === hero.id"
+        [full]="full()"
+        (openChange)="toggled(hero, $event)"
+        (changed)="change(hero, $event)"
+        (classChanged)="changeClass(hero, $event)"
+        (copied)="copy(hero)"
+        (filled)="fill(hero)"
+        (removed)="remove(hero)"
+      />
+    }
+
+    @if (full()) {
+      <p class="hint">The party is full.</p>
+    } @else {
+      <button
+        type="button"
+        class="btn add-hero"
+        [attr.aria-expanded]="choosing()"
+        (click)="startChoosing()"
+      >
+        <app-icon name="plus" [size]="18" /> Add a character
+      </button>
+      @if (choosing()) {
+        <div class="class-choice" role="group" aria-label="Class of the new character">
+          @for (c of classes; track c.slug) {
+            <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
+          }
+        </div>
+      }
+    }
+  </section>
+
+  <div class="party-side">
+    <section class="panel fight" aria-labelledby="fight-title">
+      <app-fight-picker [(settings)]="fight" [errors]="fightErrors()" />
+      <button type="button" class="btn btn--primary play" (click)="play()">
+        <app-icon name="d20" [size]="18" /> Play the fight
+      </button>
+    </section>
+
+    <section class="panel" aria-label="How it went">
+      <app-fight-result
+        [state]="shown()"
+        [played]="played()"
+        (cancelled)="cancel()"
+        (retry)="retry()"
+      />
+    </section>
+  </div>
+</div>

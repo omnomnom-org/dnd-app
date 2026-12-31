@@ -1,0 +1,185 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MemberResult,
+  chanceOf,
+  filledLine,
+  memberLine,
+  percentOf,
+  reachedPercent,
+  readAnswer,
+  wilson,
+} from './party-result';
+
+const member: MemberResult = {
+  damage: 40.6,
+  healing: 0,
+  prevented: 0,
+  alive: 0.81,
+  maxHp: null,
+  ac: null,
+  filled: [],
+  notes: [],
+  notPlayed: [],
+};
+
+describe('chanceOf', () => {
+  it('gives the share with its 95 % range', () => {
+    const chance = chanceOf(390, 500);
+    expect(chance.headline).toBe('78%');
+    expect(chance.sentence).toBe(
+      'of 500 fights won. With this many fights the true number lies most likely between 74% and 81%.',
+    );
+    expect([chance.lo, chance.point, chance.hi]).toEqual([74, 78, 81]);
+  });
+
+  it('never says a bare 100 % when every fight was won', () => {
+    const chance = chanceOf(500, 500);
+    expect(chance.headline).toBe('at least 99%');
+    expect(chance.sentence).toBe('The party won all 500 fights.');
+    expect(chanceOf(50, 50).headline).toBe('at least 92%');
+  });
+
+  it('never says a bare 0 % when every fight was lost', () => {
+    expect(chanceOf(0, 500).headline).toBe('at most 1%');
+    expect(chanceOf(0, 50).headline).toBe('at most 8%');
+    expect(chanceOf(0, 50).sentence).toBe('The party won none of the 50 fights.');
+  });
+
+  it('does not round one lost or one won fight away', () => {
+    expect(chanceOf(1, 500).headline).toBe('1%');
+  });
+
+  it('says "more than 99%" where 99% would be less than what was counted', () => {
+    expect(chanceOf(499, 500).headline).toBe('more than 99%');
+    expect(chanceOf(498, 500).headline).toBe('more than 99%');
+    expect(chanceOf(497, 500).headline).toBe('99%');
+  });
+
+  it('keeps the range inside 0 and 1', () => {
+    expect(wilson(0, 10).lo).toBe(0);
+    expect(wilson(10, 10).hi).toBe(1);
+    expect(percentOf(1.2)).toBe(100);
+  });
+});
+
+describe('memberLine', () => {
+  it('names damage and how often the character is alive', () => {
+    expect(memberLine(member)).toBe('41 damage. Alive at the end in 81% of fights.');
+  });
+
+  it('names healing and prevented turns only above zero', () => {
+    expect(memberLine({ ...member, healing: 19.2, prevented: 1.44 })).toBe(
+      '41 damage, 19 healed, 1.4 enemy turns prevented. Alive at the end in 81% of fights.',
+    );
+    expect(memberLine({ ...member, healing: 0.2, prevented: 0.04 })).not.toMatch(/healed|turns/);
+  });
+});
+
+describe('readAnswer', () => {
+  const answer = {
+    runs: 50,
+    winRate: { point: 0.78, lo: 0.6, hi: 0.9 },
+    somethingNew: { nested: true },
+    members: [
+      {
+        side: 'party',
+        avgDamageDealt: 41,
+        survivalRate: 0.8,
+        hero: {
+          maxHp: 52,
+          ac: 18,
+          weaponName: 'Longsword',
+          armorName: null,
+          shield: true,
+          twoHanded: false,
+          fightingStyle: 'great-weapon',
+          abilityScores: { str: 16, dex: 12 },
+          from: {
+            weaponName: 'role',
+            armorName: 'standard',
+            shield: 'user',
+            twoHanded: 'standard',
+            fightingStyle: 'role',
+            abilityScores: 'something-later',
+          },
+          notes: [{ code: 'a-code-of-tomorrow', text: 'Said by the simulator.' }, { code: 'x' }],
+          fidelity: {
+            entries: [
+              { name: 'Spellcasting', grade: 'not-played', text: 'No slots.' },
+              { name: 'Rage', grade: 'full', text: '' },
+            ],
+          },
+        },
+      },
+      { side: 'enemy', avgDamageDealt: 99 },
+    ],
+  };
+
+  it('counts wins and leaves the monsters out of the members', () => {
+    const result = readAnswer(answer)!;
+    expect(result.wins).toBe(39);
+    expect(result.members).toHaveLength(1);
+    expect(result.members[0].damage).toBe(41);
+  });
+
+  it('keeps what the simulator filled in apart by source, without the own values', () => {
+    const [hero] = readAnswer(answer)!.members;
+    expect(hero.filled.map(filledLine)).toEqual([
+      'Filled in: STR 16, DEX 12.',
+      'By role: Longsword, great weapon fighting style.',
+      'Class standard: no armor.',
+    ]);
+  });
+
+  it('keeps unknown note codes and what is not played', () => {
+    const [hero] = readAnswer(answer)!.members;
+    expect(hero.notes).toEqual([{ code: 'a-code-of-tomorrow', text: 'Said by the simulator.' }]);
+    expect(hero.notPlayed).toEqual(['Spellcasting: No slots.']);
+  });
+
+  it('reads the size of the fight', () => {
+    const result = readAnswer({
+      ...answer,
+      difficulty: {
+        xp: 3600,
+        budget: { low: 2000, moderate: 3000, high: 4400 },
+        warnings: [{ code: 'new', text: 'Careful.' }],
+      },
+      challenge: {
+        reachedPercent: -4,
+        sameAsUnchanged: true,
+        enemies: [{ monsterSlug: 'troll', name: 'Troll', cr: 5, count: 2 }],
+      },
+    })!;
+    expect(result.fight).toEqual({
+      xp: 3600,
+      budget: { low: 2000, moderate: 3000, high: 4400 },
+      enemies: [{ slug: 'troll', name: 'Troll', cr: 5, count: 2 }],
+      reachedPercent: -4,
+      sameAsUnchanged: true,
+      warnings: ['Careful.'],
+    });
+  });
+
+  it('works out how far the monsters are from the budget, rounding half away from zero', () => {
+    expect(reachedPercent(3600, 3000)).toBe(20);
+    expect(reachedPercent(2870, 3000)).toBe(-4);
+    expect(reachedPercent(1125, 1000)).toBe(13);
+    expect(reachedPercent(875, 1000)).toBe(-13);
+    expect(reachedPercent(2999, 3000)).toBe(0);
+  });
+
+  it('counts a share of the fights as a whole number of wins', () => {
+    // 0.58 * 50 is 28.999999999999996.
+    expect(readAnswer({ ...answer, winRate: { point: 0.58 } })!.wins).toBe(29);
+  });
+
+  it.each([
+    ['nothing', null],
+    ['a page', '<html></html>'],
+    ['no win rate', { runs: 50, members: [{}] }],
+    ['no members', { runs: 50, winRate: { point: 1 }, members: [] }],
+  ])('refuses %s', (_, body) => {
+    expect(readAnswer(body)).toBeNull();
+  });
+});

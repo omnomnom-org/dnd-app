@@ -1,0 +1,26 @@
+import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
+import { delay, from, map } from 'rxjs';
+import { environment, partyPage } from '../../../environments/environment';
+import { SimulateRequest } from './party.model';
+
+// Dev-only: made-up answers for /api/party/* so the Party Builder works without
+// the simulator. The fixture comes through the `partyPage` switch, so a build
+// with the page off does not carry it.
+const ROUTE = /^\/api\/party\/(simulate|monsters|weapons|armors)$/;
+
+export const mockPartyInterceptor: HttpInterceptorFn = (req, next) => {
+  const fixture = environment.useMockApi ? partyPage?.fixture : null;
+  const match = fixture ? ROUTE.exec(req.url) : null;
+  if (!fixture || !match || req.method !== (match[1] === 'simulate' ? 'POST' : 'GET')) {
+    return next(req);
+  }
+  return from(fixture()).pipe(
+    map((mod) => {
+      let body: unknown = { items: [], nextCursor: null };
+      if (match[1] === 'simulate') body = mod.simulate(req.body as SimulateRequest);
+      if (match[1] === 'monsters') body = mod.searchMonsters(req.params.get('q') ?? '');
+      return new HttpResponse({ status: 200, body });
+    }),
+    delay(400),
+  );
+};

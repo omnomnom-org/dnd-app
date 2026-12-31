@@ -1,0 +1,73 @@
+@use 'party-parts';
+
+:host {
+  display: block;
+}
+
+.party-head {
+  margin-bottom: var(--space-5);
+}
+.party-head__sub {
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+.party-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.party-side {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.panel {
+  padding: var(--space-4);
+}
+.party,
+.fight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.party__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.party__head h2 {
+  margin: 0;
+}
+.party__level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.party__level .field {
+  width: 6rem;
+}
+.class-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: var(--space-2);
+}
+.play {
+  width: 100%;
+}
+
+@media (min-width: 600px) {
+  .panel {
+    padding: var(--space-5);
+  }
+}
+@media (min-width: 900px) {
+  .party-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}

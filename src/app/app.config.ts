@@ -14,6 +14,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { routes } from './app.routes';
 import { mockGameDataInterceptor } from './core/game-data/mock-game-data.interceptor';
 import { mockItemsInterceptor } from './core/items/mock-items.interceptor';
+import { mockPartyInterceptor } from './core/party/mock-party.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -27,7 +28,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(
       withFetch(),
-      withInterceptors([mockItemsInterceptor, mockGameDataInterceptor]),
+      withInterceptors([mockItemsInterceptor, mockGameDataInterceptor, mockPartyInterceptor]),
     ),
   ],
 };
