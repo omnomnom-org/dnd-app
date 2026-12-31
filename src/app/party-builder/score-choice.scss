@@ -1,0 +1,97 @@
+@use './party-parts';
+
+// The host is not a box of its own: in the card's grid only what it shows takes room.
+:host {
+  display: contents;
+}
+.scores {
+  container-type: inline-size;
+  grid-column: 1 / -1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+p {
+  margin: 0;
+}
+.scores__line {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.scores__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+// Room below the buttons, only when there is something to say.
+.scores__actions + .hint:not(:empty) {
+  margin-top: var(--space-2);
+}
+.scores__notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.scores__ways {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.scores__way {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.scores__way input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--primary);
+}
+.six {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+// Three names no longer fit beside each other on the narrowest phones.
+@container (max-width: 17rem) {
+  .six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.score {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.score .field {
+  min-height: 2.75rem;
+  font-size: var(--text-base);
+}
+.score__modifier {
+  min-height: 1.55em;
+}
+.field[aria-invalid] {
+  border-color: var(--danger);
+}
+.scores__again {
+  align-self: flex-start;
+  margin-top: var(--space-2);
+}

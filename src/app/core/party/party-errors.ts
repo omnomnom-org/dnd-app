@@ -26,17 +26,15 @@ export function spellAt(field: string, picks: SpellPicks | undefined): string | 
 }
 
 // The simulator's own message for a name is a pattern, which helps nobody.
-// `spell` is the name of the spell the field points at, added where the message
-// does not say it.
+// `part` is the name of the spell or ability the field points at, added where the
+// message does not say it.
 export function memberErrorText(
   { field, message }: FieldError,
   name: string,
-  spell: string | null = null,
+  part: string | null = null,
 ): string {
   if (/^party\[\d+\]\.name$/.test(field)) {
     return `“${name}” cannot be used as a name. Start it with a letter or number, and use only letters, numbers, spaces, full stops, commas, apostrophes and hyphens.`;
   }
-  return spell && !message.includes(spell)
-    ? `${name}, ${spell}: ${message}`
-    : `${name}: ${message}`;
+  return part && !message.includes(part) ? `${name}, ${part}: ${message}` : `${name}: ${message}`;
 }

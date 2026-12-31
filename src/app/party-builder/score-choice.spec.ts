@@ -1,0 +1,494 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { simulate } from '../../dev/party.fixture';
+import { SimulateRequest } from '../core/party/party.model';
+import { SIMULATE_URL } from '../core/party/party.service';
+import { PartyBuilder } from './party-builder';
+
+describe('ability scores and weapon on the Party Builder', () => {
+  let fixture: ComponentFixture<PartyBuilder>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const card = (index = 0) => page.querySelectorAll<HTMLElement>('app-hero-card')[index];
+  const button = (name: string, within: Element = page) => {
+    const found = [...within.querySelectorAll('button')].find((b) => clean(b) === name);
+    expect(found, `button "${name}"`).toBeTruthy();
+    return found!;
+  };
+  const tap = (name: string, within?: Element) => {
+    button(name, within).click();
+    fixture.detectChanges();
+  };
+  const type = (field: HTMLInputElement | HTMLSelectElement, value: string, event = 'input') => {
+    field.value = value;
+    field.dispatchEvent(new Event(event));
+    fixture.detectChanges();
+  };
+  const add = (className: string) => {
+    tap('Add a character');
+    http.match((r) => r.url === '/api/party/monsters');
+    tap(className);
+    http.match((r) => r.url.startsWith('/api/party/content'));
+  };
+
+  const scores = (index = 0) => card(index).querySelector<HTMLElement>('app-score-choice')!;
+  const line = (index = 0) => clean(scores(index).querySelector('.scores__line')!);
+  const open = (name = 'Fighter 1', index = 0) =>
+    tap(`Choose ability scores of ${name}`, card(index));
+  const way = (label: string, index = 0) => {
+    const option = [...scores(index).querySelectorAll('.scores__way')].find(
+      (o) => clean(o) === label,
+    );
+    option!.querySelector('input')!.click();
+    fixture.detectChanges();
+  };
+  const sheetFields = (index = 0) => [
+    ...scores(index).querySelectorAll<HTMLInputElement>('input[type="number"]'),
+  ];
+  const fill = (values: string[], index = 0) => {
+    values.forEach((value, i) => {
+      type(sheetFields(index)[i], value);
+      sheetFields(index)[i].dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    });
+  };
+  const numbers = (index = 0) => [...scores(index).querySelectorAll('select')];
+  const shown = (index = 0) => numbers(index).map((s) => clean(s.selectedOptions[0]));
+  const arrange = (ability: number, value: string, index = 0) => {
+    const select = numbers(index)[ability];
+    const place = [...select.options].find((o) => clean(o) === value)!.value;
+    type(select, place, 'change');
+  };
+  const kept = (index = 0) => clean(scores(index).querySelector('.hint[role="status"]')!);
+  const faults = (index = 0) => clean(scores(index).querySelector('.scores__notices')!);
+  const weapon = (index = 0) =>
+    card(index).querySelector<HTMLSelectElement>('app-weapon-choice select');
+  const dropped = (index = 0) => clean(card(index).querySelector('app-weapon-choice .dropped')!);
+  const weaponHint = (index = 0) => card(index).querySelector('app-weapon-choice .weapon .hint');
+  const select = (label: string, index = 0) =>
+    [...card(index).querySelectorAll('.hero__field')]
+      .find((f) => clean(f).startsWith(label))!
+      .querySelector('select')!;
+  const changeClass = (slug: string, index = 0) => type(select('Class', index), slug, 'change');
+  const changeRole = (role: string, index = 0) => type(select('Role', index), role, 'change');
+  const setLevel = (level: string, index = 0) =>
+    type(card(index).querySelector<HTMLInputElement>('.hero__field input[type="number"]')!, level);
+  const partyErrors = () =>
+    [...page.querySelectorAll('.party > .errors li')].map((li) => clean(li));
+  const play = () => tap('Play the fight');
+  const answer = () => {
+    const request = http.expectOne(SIMULATE_URL);
+    const body = request.request.body as SimulateRequest;
+    request.flush(simulate(body));
+    fixture.detectChanges();
+    return body;
+  };
+  const refuse = (field: string, message: string) => {
+    http
+      .expectOne(SIMULATE_URL)
+      .flush({ errors: [{ field, message }] }, { status: 422, statusText: 'Unprocessable' });
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [PartyBuilder],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(PartyBuilder);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    page = fixture.nativeElement;
+    document.body.append(page);
+    add('Fighter');
+    // The picked monsters need no search.
+    fixture.componentInstance['fight'].update((settings) => ({
+      ...settings,
+      kind: 'monsters',
+      picks: [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 1 }],
+    }));
+    fixture.detectChanges();
+  });
+
+  afterEach(() => page.remove());
+
+  it('starts with the role and offers three ways, named as one group', () => {
+    expect(line()).toBe('Ability scores: chosen by the role');
+    expect(scores().querySelector('input')).toBeNull();
+    open();
+    const group = scores().querySelector('fieldset')!;
+    expect(clean(group.querySelector('legend')!)).toBe(
+      'How the ability scores of Fighter 1 are chosen',
+    );
+    expect([...group.querySelectorAll('label')].map(clean)).toEqual([
+      'By the role',
+      'Standard array',
+      'From my sheet',
+    ]);
+    expect(group.querySelector<HTMLInputElement>('input:checked')!.value).toBe('role');
+    expect(button('Close ability scores of Fighter 1').getAttribute('aria-expanded')).toBe('true');
+    play();
+    expect(answer().party[0]).not.toHaveProperty('abilityScores');
+  });
+
+  it('takes the six scores of a sheet, with their modifiers, and sends them', () => {
+    open();
+    way('From my sheet');
+    expect(sheetFields().map((f) => f.value)).toEqual(['', '', '', '', '', '']);
+    expect([...scores().querySelectorAll('.score label')].map(clean)).toEqual([
+      'Strength',
+      'Dexterity',
+      'Constitution',
+      'Intelligence',
+      'Wisdom',
+      'Charisma',
+    ]);
+    expect(clean(scores())).toContain(
+      'as they stand on the sheet at level 5, without magic items.',
+    );
+    fill(['8', '18', '14', '10', '12', '10']);
+    const [, dexterity] = sheetFields();
+    expect(clean(document.getElementById(dexterity.getAttribute('aria-describedby')!)!)).toBe(
+      'Modifier +4',
+    );
+    expect(line()).toBe(
+      'Ability scores: from the sheet, STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10',
+    );
+    play();
+    const member = answer().party[0];
+    expect(member.abilityScores).toEqual({ str: 8, dex: 18, con: 14, int: 10, wis: 12, cha: 10 });
+    expect(member.genome).toEqual({ classSlug: 'fighter' });
+    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+      'As you gave them: STR 8, DEX 18, CON 14, INT 10, WIS 12, CHA 10.',
+    );
+  });
+
+  it('says a wrong number once the field is left, and a missing one when asked to play', () => {
+    open();
+    way('From my sheet');
+    const [strength] = sheetFields();
+    type(strength, '31');
+    expect(faults()).toBe('');
+    strength.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(faults()).toBe('Strength must be a whole number from 1 to 30.');
+    expect(strength.getAttribute('aria-invalid')).toBe('true');
+
+    type(strength, '8');
+    strength.dispatchEvent(new Event('blur'));
+    fill(['8', '18', '14', '10', '12']);
+    expect(faults()).toBe('');
+    play();
+    http.expectNone(SIMULATE_URL);
+    expect(partyErrors()).toEqual(['Fighter 1: Charisma is missing.']);
+    type(sheetFields()[5], '10');
+    expect(partyErrors()).toEqual([]);
+  });
+
+  it('keeps what was typed while other ways are tried, and goes back to the role', async () => {
+    open();
+    way('From my sheet');
+    fill(['8', '18', '14', '10', '12', '10']);
+    way('Standard array');
+    arrange(0, '8');
+    way('From my sheet');
+    expect(sheetFields().map((f) => f.value)).toEqual(['8', '18', '14', '10', '12', '10']);
+    way('Standard array');
+    expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
+
+    tap('Back to the role’s scores for Fighter 1', card());
+    await fixture.whenStable();
+    expect(line()).toBe('Ability scores: chosen by the role');
+    expect(document.activeElement).toBe(scores().querySelector('.scores__toggle'));
+    play();
+    expect(answer().party[0].genome).toEqual({ classSlug: 'fighter' });
+  });
+
+  it('starts the standard array as the role would, and exchanges two numbers', () => {
+    open();
+    way('Standard array');
+    expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
+    expect(clean(scores())).toContain(
+      'The +2 and +1 of a background and the increases of the levels are added by the rules.',
+    );
+    arrange(0, '14');
+    expect(shown()).toEqual(['14', '13', '15', '8', '12', '10']);
+    expect(clean(scores().querySelector('.scores__swap')!)).toBe('Constitution now has 15.');
+    expect(line()).toBe(
+      'Ability scores: standard array, STR 14, DEX 13, CON 15, INT 8, WIS 12, CHA 10',
+    );
+    play();
+    expect(answer().party[0].genome.abilityAssignment).toEqual([1, 2, 0, 5, 3, 4]);
+    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+      'Your order of the standard array, with what the rules add: STR 14, DEX 13, CON 15',
+    );
+  });
+
+  it('calls the array the role’s where nobody touched it', () => {
+    open();
+    way('Standard array');
+    play();
+    answer();
+    expect(clean(page.querySelector('app-fight-result')!)).toContain(
+      'The standard array in the role’s order, with what the rules add: STR 15, DEX 13, CON 14',
+    );
+  });
+
+  const KEPT = 'The numbers stay in the order you set; they were not arranged again.';
+  // The fighter's order, with Strength and Wisdom exchanged.
+  const setByHand = () => {
+    open();
+    way('Standard array');
+    arrange(0, '12');
+    expect(shown()).toEqual(['12', '13', '14', '8', '15', '10']);
+  };
+
+  it.each([
+    [
+      'back to the role’s scores, then another class',
+      () => {
+        tap('Back to the role’s scores for Fighter 1', card());
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another class under "By the role"',
+      () => {
+        way('By the role');
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another class under "From my sheet"',
+      () => {
+        way('From my sheet');
+        changeClass('barbarian');
+      },
+    ],
+    [
+      'another role under "By the role"',
+      () => {
+        way('By the role');
+        changeRole('sustained-dps');
+      },
+    ],
+  ])('forgets an order that was not on screen: %s', (_, leave) => {
+    setByHand();
+    leave();
+    way('Standard array');
+    expect(shown()[0]).toBe('15');
+    expect(kept()).toBe('');
+    play();
+    expect(answer().party[0].genome.abilityAssignment![0]).toBe(0);
+  });
+
+  it('forgets the order with "Back to the role’s scores", for the same class too', () => {
+    setByHand();
+    tap('Back to the role’s scores for Fighter 1', card());
+    way('Standard array');
+    expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
+  });
+
+  it('keeps an order that was on screen, and says so for every other class', () => {
+    setByHand();
+    changeClass('barbarian');
+    expect(kept()).toBe(KEPT);
+    way('From my sheet');
+    expect(kept()).toBe('');
+    way('Standard array');
+    expect(kept()).toBe(KEPT);
+    expect(shown()[0]).toBe('12');
+    // Back to the class it was set for, it is simply theirs.
+    changeClass('fighter');
+    expect(kept()).toBe('');
+    expect(shown()[0]).toBe('12');
+  });
+
+  it('keeps an order that goes back to its own class unseen, and no other', () => {
+    setByHand();
+    changeClass('barbarian');
+    way('By the role');
+    changeClass('wizard');
+    way('Standard array');
+    expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
+  });
+
+  it('has nothing to say where the new role arranges the same', () => {
+    open();
+    way('Standard array');
+    arrange(0, '14');
+    arrange(0, '15');
+    changeRole('sustained-dps');
+    expect(kept()).toBe('');
+  });
+
+  it('has nothing more to say once the order is set for the new class', () => {
+    setByHand();
+    changeClass('barbarian');
+    expect(kept()).toBe(KEPT);
+    arrange(0, '10');
+    expect(kept()).toBe('');
+  });
+
+  it('reads out again that it arranged as the role would', () => {
+    open();
+    way('Standard array');
+    const words = () => scores().querySelector('.scores__swap span')!;
+    tap('Arrange as the role would', card());
+    const first = words();
+    expect(clean(first)).toBe('Arranged as the role would.');
+    tap('Arrange as the role would', card());
+    // A new element in the live region, with the same words.
+    expect(words()).not.toBe(first);
+    expect(clean(words())).toBe('Arranged as the role would.');
+  });
+
+  it('marks the field of a missing number and of a refused one, with the words for it', () => {
+    const tied = (field: HTMLInputElement) =>
+      field
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => clean(document.getElementById(id)!));
+    open();
+    way('From my sheet');
+    fill(['8', '18', '14', '10', '12']);
+    play();
+    const charisma = sheetFields()[5];
+    expect(charisma.getAttribute('aria-invalid')).toBe('true');
+    expect(tied(charisma)).toEqual(['', 'Charisma is missing.']);
+    expect(sheetFields()[0].getAttribute('aria-invalid')).toBeNull();
+    type(charisma, '10');
+    expect(charisma.getAttribute('aria-invalid')).toBeNull();
+
+    play();
+    refuse('party[0].abilityScores.str', 'must be between 1 and 30');
+    const [strength] = sheetFields();
+    expect(strength.getAttribute('aria-invalid')).toBe('true');
+    expect(tied(strength)).toEqual(['Modifier −1', 'Strength: must be between 1 and 30']);
+    type(strength, '9');
+    expect(strength.getAttribute('aria-invalid')).toBeNull();
+    expect(faults()).toBe('');
+  });
+
+  it('arranges again for another class until somebody set the order by hand', () => {
+    open();
+    way('Standard array');
+    changeClass('wizard');
+    expect(shown()).toEqual(['8', '13', '14', '15', '12', '10']);
+    expect(kept()).toBe('');
+
+    arrange(0, '15');
+    changeClass('monk');
+    expect(shown()).toEqual(['15', '13', '14', '8', '12', '10']);
+    expect(kept()).toBe('The numbers stay in the order you set; they were not arranged again.');
+    changeRole('controller');
+    setLevel('9');
+    expect(kept()).toBe('The numbers stay in the order you set; they were not arranged again.');
+
+    tap('Arrange as the role would', card());
+    expect(shown()).toEqual(['12', '15', '13', '10', '14', '8']);
+    expect(kept()).toBe('');
+  });
+
+  it('keeps everything through another level and role, and takes it into copies', () => {
+    open();
+    way('From my sheet');
+    fill(['8', '18', '14', '10', '12', '10']);
+    type(weapon()!, 'Rapier', 'change');
+    setLevel('9');
+    changeRole('sustained-dps');
+    expect(clean(scores())).toContain('on the sheet at level 9');
+    expect(weapon()!.value).toBe('Rapier');
+    tap('Copy Fighter 1', card());
+    expect(line(1)).toBe(line(0));
+    expect(weapon(1)!.value).toBe('Rapier');
+    play();
+    const [first, second] = answer().party;
+    expect({ ...second, name: first.name }).toEqual(first);
+    expect(first.genome).toEqual({ classSlug: 'fighter', weaponName: 'Rapier' });
+    expect(first.level).toBe(9);
+  });
+
+  it('offers the weapon of those classes that take one', () => {
+    expect([...weapon()!.options].map((o) => o.text)).toEqual([
+      'By the role',
+      'Greataxe',
+      'Greatsword',
+      'Longsword',
+      'Rapier',
+      'Shortsword',
+      'Handaxe',
+      'Longbow',
+      'Shortbow',
+    ]);
+    expect(card().querySelector(`label[for="${weapon()!.id}"]`)!.textContent).toBe('Weapon');
+    changeClass('rogue');
+    expect([...weapon()!.options].map((o) => o.text)).toEqual([
+      'By the role',
+      'Rapier',
+      'Shortsword',
+      'Handaxe',
+      'Shortbow',
+    ]);
+    changeClass('monk');
+    expect(weapon()).toBeNull();
+  });
+
+  it('hints at the weapon only while scores are chosen and the role picks it', () => {
+    expect(weaponHint()).toBeNull();
+    open();
+    way('Standard array');
+    expect(clean(weaponHint()!)).toBe(
+      'The role picks this without looking at the scores. If another weapon suits them better, choose it.',
+    );
+    expect(weapon()!.getAttribute('aria-describedby')).toBe(weaponHint()!.id);
+    type(weapon()!, 'Longbow', 'change');
+    expect(weaponHint()).toBeNull();
+    expect(weapon()!.getAttribute('aria-describedby')).toBeNull();
+    type(weapon()!, '', 'change');
+    play();
+    expect(answer().party[0].genome).not.toHaveProperty('weaponName');
+  });
+
+  it('says it when another class cannot use the weapon', () => {
+    type(weapon()!, 'Longsword', 'change');
+    changeClass('paladin');
+    expect(weapon()!.value).toBe('Longsword');
+    expect(dropped()).toBe('');
+    changeClass('rogue');
+    expect(weapon()!.value).toBe('');
+    expect(dropped()).toBe(
+      'A rogue cannot use the Longsword, so the weapon is chosen by the role again.',
+    );
+    setLevel('7');
+    expect(dropped()).toContain('A rogue cannot use');
+    changeClass('wizard');
+    expect(dropped()).toBe('');
+
+    changeClass('fighter');
+    type(weapon()!, 'Greataxe', 'change');
+    changeClass('wizard');
+    expect(dropped()).toBe(
+      'The weapon of a wizard is chosen by the role, so the Greataxe is no longer picked.',
+    );
+  });
+
+  it('shows a refusal of a score or weapon at that character, until it changes', () => {
+    tap('Copy Fighter 1', card());
+    open('Fighter 2', 1);
+    way('From my sheet', 1);
+    fill(['8', '18', '14', '10', '12', '10'], 1);
+    play();
+    refuse('party[1].abilityScores.str', 'must be between 1 and 30');
+    expect(partyErrors()).toEqual(['Fighter 2, Strength: must be between 1 and 30']);
+    type(sheetFields(1)[0], '9');
+    expect(partyErrors()).toEqual([]);
+    play();
+    refuse('party[1].genome.weaponName', 'a fighter cannot use that');
+    expect(partyErrors()).toEqual(['Fighter 2: a fighter cannot use that']);
+  });
+});

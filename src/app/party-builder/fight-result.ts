@@ -5,10 +5,12 @@ import {
   SpellReport,
   chanceOf,
   filledLine,
+  givenLines,
   memberLine,
   reachedPercent,
   sentence,
 } from '../core/party/party-result';
+import { NO_CHOICE, choiceOf } from '../core/party/party-scores';
 import { nameOfSlug } from '../core/party/party-spells';
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
@@ -109,7 +111,7 @@ export class FightResult {
       name: heroes[i]?.name.trim() ?? '',
       line: memberLine(member),
       sheet: sheetLine(member),
-      gear: member.filled.map(filledLine).join(' '),
+      gear: gearLine(heroes[i], member),
       member,
       notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
       spells: member.spells && this.named(member.spells),
@@ -170,6 +172,12 @@ export class FightResult {
     if (said) return state.playing ? `${said} Still playing.` : said;
     return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
   });
+}
+
+// What the person chose stands before what was filled in for them.
+function gearLine(hero: Hero | undefined, member: MemberResult): string {
+  const choice = hero ? choiceOf(hero) : NO_CHOICE;
+  return [...givenLines(member.given, choice), ...member.filled.map(filledLine)].join(' ');
 }
 
 function sheetLine({ maxHp, ac }: MemberResult): string {
