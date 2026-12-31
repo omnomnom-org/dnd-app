@@ -54,7 +54,7 @@ export class SimPlaces {
       fight: this.editing.fight(),
       toSettle: this.plays.toSettle(),
       encounterToSettle: this.plays.fightErrors().length,
-      play: this.plays.shown(),
+      play: this.plays.stands(),
       unseen: this.plays.unseen(),
       old: !!this.plays.old(),
     }),

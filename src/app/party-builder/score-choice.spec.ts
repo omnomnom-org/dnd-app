@@ -109,6 +109,9 @@ describe('ability scores and weapon in the Encounter Simulator', () => {
   const partyErrors = () => [...page.querySelectorAll('.blocks li')].map((li) => clean(li));
   // What became of a fight is shown on the results' own sub-page.
   const results = async () => {
+    // Who did what is shown once the whole fight is played: the two steps that are left.
+    answer();
+    answer();
     await fixture.go('results');
     return page.querySelector('app-fight-result')!;
   };

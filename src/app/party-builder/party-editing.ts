@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Signal, computed, inject, signal } from '@angular/core';
 import {
   PartyDraft,
   ReadDraft,
@@ -19,6 +19,8 @@ export interface Change {
   text: string;
   heroId?: number;
   part?: string;
+  /** Their name as it was then, where the sentence leaves it out. */
+  whose?: string;
 }
 
 /** Whose change it is, and which changes belong to it. */
@@ -34,6 +36,12 @@ interface Step extends Change {
 }
 
 const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The name to say before a sentence about them that does not itself name them. */
+function unnamedIn(text: string, hero: Hero | undefined): string | undefined {
+  const name = hero?.name.trim();
+  return name && !text.includes(name) ? name : undefined;
+}
 
 /** Alike in all that is read of them, the name too; the id says nothing. */
 const sameAsRead = (a: Hero, b: Hero) => same({ ...a, id: 0 }, { ...b, id: 0 });
@@ -96,7 +104,11 @@ export class PartyEditing {
 
   private readonly steps = signal<Step[]>([]);
   readonly last = computed<Change | null>(() => this.steps().at(-1) ?? null);
+  /** The steps of "Undo", the newest last: the very objects `last` has been. */
+  readonly changes: Signal<readonly Change[]> = this.steps.asReadonly();
   readonly canUndo = computed(() => this.steps().length > 0);
+  /** How often another tab's party was read in; the steps start anew each time. */
+  readonly rereads = signal(0);
 
   /** False once the browser refused to read or write the party. */
   readonly kept = signal(true);
@@ -131,7 +143,11 @@ export class PartyEditing {
     } else {
       this.put(after);
       const { heroId, part, key } = at;
-      const step: Step = { text, heroId, part, key, before: typing?.before ?? before };
+      const whose = unnamedIn(
+        text,
+        after.heroes.find((hero) => hero.id === heroId),
+      );
+      const step: Step = { text, whose, heroId, part, key, before: typing?.before ?? before };
       this.steps.update((steps) =>
         [...(typing ? steps.slice(0, -1) : steps), step].slice(-MAX_STEPS),
       );
@@ -201,6 +217,7 @@ export class PartyEditing {
     const heroes = numbered(theirs.draft.heroes, this.heroes(), ours.draft.heroes, takenId);
     this.put({ ...theirs.draft, heroes });
     this.steps.set([]);
+    this.rereads.update((count) => count + 1);
     // It is another party: it starts with no card open.
     this.openId.set(null);
     this.notice.set(theirs.lost ? lostText(theirs) : '');

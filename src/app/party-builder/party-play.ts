@@ -4,21 +4,15 @@ import { FieldError, aboutFight } from '../core/party/party-errors';
 import { sameHero } from '../core/party/party-draft';
 import { withUsedItems } from '../core/party/party-items';
 import { fightProblem, findProblem } from '../core/party/party-request';
-import {
-  ItemReport,
-  MemberResult,
-  Opponent,
-  PartyResult,
-  chanceOf,
-} from '../core/party/party-result';
+import { ItemReport, MemberResult, Opponent, chanceOf } from '../core/party/party-result';
 import { scoreProblem } from '../core/party/party-scores';
 import { sentHeroes } from '../core/party/party-spells';
 import { Hero, fightOf } from '../core/party/party.model';
 import { PartyService, PlayState } from '../core/party/party.service';
-import { Played } from './fight-result';
+import { Played, Standing } from './fight-result';
 import { CardNumbers } from './hero-card';
 import { HERO_PARTS, PartId, PartReason, injectKnow } from './hero-parts';
-import { Asked, oldSentence } from './old-result';
+import { Asked, AskedAt, oldSentence } from './old-result';
 import { Change, PartyEditing } from './party-editing';
 import {
   Held,
@@ -32,6 +26,13 @@ import {
 } from './party-reasons';
 
 const NOT_SAID: ItemReport[] = [];
+const QUIET: PlayState = {
+  playing: false,
+  waking: false,
+  wait: null,
+  result: null,
+  failure: null,
+};
 const NO_REASONS: PartReason[] = [];
 
 /** What a fight said of one character, and who they were when it was asked for. */
@@ -46,6 +47,17 @@ interface Fought {
 export interface LastFight {
   asked: Asked;
   enemies: readonly Opponent[];
+}
+
+/** A fight that came back with a result, with all that is told of it. */
+export interface KeptFight extends LastFight, Standing {
+  asked: AskedAt;
+}
+
+/** The newest fight that brought a result, and the one that it replaced. */
+interface Kept {
+  last: KeptFight | null;
+  before: KeptFight | null;
 }
 
 /** One word of the simulator on the fight that is under way. */
@@ -76,22 +88,39 @@ export class PartyPlay {
   private readonly sent = signal<Played | null>(null);
   private readonly held = signal<Held | null>(null);
   private readonly asked = signal<Asked | null>(null);
-  // What the result on the page was asked for; "Try again" asks for the same.
-  private readonly resultOf = signal<Asked | null>(null);
+  // What the newest fight was asked for; "Try again" asks for the same.
+  private readonly sentFor = signal<AskedAt | null>(null);
   // By id, from the last fight that came back: it stays while the next one is played.
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
-  private readonly percentageBefore = signal<number | null>(null);
   private readonly waiting = signal(false);
-  private readonly ended = signal<LastFight | null>(null);
-  /** The last fight that ended with a result. */
-  readonly lastFight = this.ended.asReadonly();
+  // Only the first answer of a fight moves these on: a cancel, a refusal or a server that
+  // does not answer loses nothing of what stood there.
+  private readonly kept = signal<Kept>({ last: null, before: null });
+  /** The fight whose result stands: the newest that brought one. */
+  readonly standing = computed(() => this.kept().last);
+  /** The last fight that ended with a result: one that is still played is not it yet. */
+  readonly lastFight = computed<LastFight | null>(() => {
+    const { last, before } = this.kept();
+    return this.playing() && this.state()?.result ? before : last;
+  });
   // The last change as it was when the fight ended; undefined while none has.
   private readonly changeAtEnd = signal<Change | null | undefined>(undefined);
 
-  /** The party and the fight as they were sent. */
-  readonly played = this.sent.asReadonly();
-  /** The percentage of the result that the newest one replaces. */
-  readonly before = this.percentageBefore.asReadonly();
+  /** The party and the fight as they were sent, of the result that stands. */
+  readonly played = computed(() => this.standing()?.played ?? null);
+  /**
+   * The fight before the one that stands. While a new one is played that has not answered,
+   * it is the one that stands.
+   */
+  readonly previous = computed(() => {
+    const { last, before } = this.kept();
+    return this.playing() && !this.state()?.result ? last : before;
+  });
+  /** Its percentage. */
+  readonly before = computed(() => {
+    const result = this.previous()?.result;
+    return result ? chanceOf(result.wins, result.runs).point : null;
+  });
   /** A fight has ended, with a result or without an answer, and that has not been looked at. */
   readonly unseen = this.waiting.asReadonly();
 
@@ -107,7 +136,7 @@ export class PartyPlay {
     };
     const held = this.held();
     if (held) return heldReasons(held, now, this.rules);
-    const sent = this.played()?.heroes;
+    const sent = this.sent()?.heroes;
     return refusedReasons(this.state()?.failure, asked, now, sent, this.rules);
   });
   // What is said of each character, for the card and for the editor.
@@ -141,10 +170,20 @@ export class PartyPlay {
     return gone ? null : state;
   });
   readonly playing = computed(() => !!this.state()?.playing);
+  /**
+   * `shown`, and where no fight is under way and none has failed, with the result that
+   * stands: after a cancel, the places still speak of it.
+   */
+  readonly stands = computed<PlayState | null>(() => {
+    const state = this.shown();
+    const result = this.standing()?.result;
+    if (!result || state?.playing || state?.failure) return state;
+    return { ...(state ?? QUIET), result };
+  });
   /** The sentence that says the result is from before a change; '' while it is not. */
   readonly old = computed(() => {
-    const of = this.resultOf();
-    if (!of || !this.state()?.result) return '';
+    const of = this.standing()?.asked;
+    if (!of) return '';
     return oldSentence(of, { heroes: this.editing.heroes(), fight: this.editing.fight() });
   });
   /** How the last fight ended, while nothing has been changed after it. */
@@ -158,9 +197,7 @@ export class PartyPlay {
     const all = [...own, ...this.partyReasons()];
     return new Set(all.map(({ at, message }) => `${at?.id} ${message}`)).size;
   });
-  readonly playLabel = computed(() =>
-    this.state()?.result || this.before() !== null ? 'Play again' : 'Play',
-  );
+  readonly playLabel = computed(() => (this.standing() ? 'Play again' : 'Play'));
   /** No card has numbers yet. */
   readonly unfought = computed(() => {
     const heroes = this.editing.heroes();
@@ -207,7 +244,8 @@ export class PartyPlay {
 
   /** The result on the page says what this character did. */
   toldOf(hero: Hero): boolean {
-    return !!this.shown()?.result && this.fought().has(hero.id);
+    // While a fight is under way, Results shows its progress and nothing of a character.
+    return !this.playing() && !!this.standing() && this.fought().has(hero.id);
   }
 
   /** What the last fight said of a character's items, while they are as they were. */
@@ -216,9 +254,10 @@ export class PartyPlay {
     return this.fought().get(hero.id)?.items ?? NOT_SAID;
   }
 
-  /** The numbers and the result know characters by id, so such an id is not given again. */
+  /** The numbers and the results know characters by id, so such an id is not given again. */
   takenId(): number {
-    const asked = this.resultOf()?.heroes ?? [];
+    const { last, before } = this.kept();
+    const asked = [this.sentFor(), last?.asked, before?.asked].flatMap((of) => of?.heroes ?? []);
     return Math.max(0, ...this.fought().keys(), ...asked.map((hero) => hero.id));
   }
 
@@ -236,9 +275,9 @@ export class PartyPlay {
       this.asked.set({ heroes, fight: settings });
       return false;
     }
-    this.keepPercentage();
-    const asked = { heroes, fight: settings };
-    this.resultOf.set(asked);
+    const { changes, rereads } = this.editing;
+    const asked = { heroes, fight: settings, changes: changes(), rereads: rereads() };
+    this.sentFor.set(asked);
     const { know } = this.rules;
     const sent = withUsedItems(
       sentHeroes(
@@ -253,10 +292,10 @@ export class PartyPlay {
 
   /** The same fight again, as it was asked. False where there was none. */
   retry(): boolean {
-    const played = this.played();
+    const played = this.sent();
     if (!played) return false;
     // A refusal is about the characters as they were then, not as they may be now.
-    this.start(played, this.resultOf()!);
+    this.start(played, this.sentFor()!);
     return true;
   }
 
@@ -267,11 +306,7 @@ export class PartyPlay {
     );
     this.changeAtEnd.set(this.editing.last());
     // The fights it had played are its result: they are there to be seen.
-    const result = this.state()?.result;
-    if (result) {
-      this.waiting.set(true);
-      this.keepLast(this.resultOf()!, result);
-    }
+    if (this.state()?.result) this.waiting.set(true);
   }
 
   /**
@@ -289,12 +324,7 @@ export class PartyPlay {
     this.waiting.set(false);
   }
 
-  private keepPercentage(): void {
-    const result = this.state()?.result;
-    if (result) this.percentageBefore.set(chanceOf(result.wins, result.runs).point);
-  }
-
-  private start(played: Played, asked: Asked): void {
+  private start(played: Played, asked: AskedAt): void {
     this.run?.unsubscribe();
     this.held.set(null);
     this.asked.set(asked);
@@ -306,24 +336,27 @@ export class PartyPlay {
       const arrived = !answered && !!state.result;
       answered ||= arrived;
       this.state.set(state);
-      if (state.result) this.keepFought(state.result.members);
+      if (state.result) {
+        this.keepFought(state.result.members);
+        this.keep({ asked, played, result: state.result }, arrived);
+      }
       if (!state.playing) {
         this.changeAtEnd.set(this.editing.last());
         // A refusal has no more to show than its reasons, which stand on every sub-page.
         if (state.result || state.failure?.kind !== 'refused') this.waiting.set(true);
-        if (state.result) this.keepLast(asked, state.result);
       }
       this.told.next({ state, arrived });
     });
   }
 
-  private keepLast(asked: Asked, { fight }: PartyResult): void {
-    this.ended.set({ asked, enemies: fight.enemies });
+  private keep(fight: Omit<KeptFight, 'enemies'>, first: boolean): void {
+    const last = { ...fight, enemies: fight.result.fight.enemies };
+    this.kept.update((kept) => ({ last, before: first ? kept.last : kept.before }));
   }
 
   // The simulator counts the party by place, as it was when the fight was asked for.
   private keepFought(members: readonly MemberResult[]): void {
-    const heroes = this.resultOf()!.heroes;
+    const heroes = this.sentFor()!.heroes;
     this.fought.set(
       new Map(
         members.slice(0, heroes.length).map((member, i) => {
