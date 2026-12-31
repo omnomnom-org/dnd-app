@@ -162,7 +162,7 @@ describe('picking spells on the Party Builder', () => {
     expect(show.getAttribute('aria-expanded')).toBe('true');
     expect(clean(show)).toBe(`Hide ${name}`);
     const added = box(unplayed[0].slug);
-    expect(clean(added.closest('label')!)).toBe(`${unplayed[0].name}, not played yet`);
+    expect(clean(added.closest('label')!)).toBe(`${unplayed[0].name}, Not played yet.`);
     tick(unplayed[0].slug);
     show.click();
     fixture.detectChanges();
@@ -412,7 +412,7 @@ describe('picking spells on the Party Builder', () => {
       clean(d.querySelector('summary')!).includes('not played'),
     )!;
     expect(details.open).toBe(false);
-    expect(clean(details)).toContain(`${unplayed.name}: not played yet`);
+    expect(clean(details)).toContain(`${unplayed.name}: Not played yet.`);
     expect(clean(row)).not.toContain('The standard list has no spell');
   });
 

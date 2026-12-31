@@ -161,7 +161,7 @@ describe('readAnswer', () => {
       whole: '2 of these 3 are played.',
       inPart: [{ slug: 'shield', note: 'Only from a level 1 slot.', always: false }],
       notPlayed: [
-        { slug: 'light', note: 'not played yet', always: false },
+        { slug: 'light', note: 'Not played yet.', always: false },
         { slug: 'aid', note: 'It changes nothing in a fight.', always: true },
         { slug: 'wish', note: 'Who knows.', always: false },
       ],

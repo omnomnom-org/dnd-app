@@ -1,6 +1,7 @@
 // A character's spells: the simulator's list for one class and level, and what
 // the page computes from it. The limits are always those of the list.
 
+import { titleCase } from '../game-data/game-format';
 import { FieldError } from './party-errors';
 import { Hero, SpellListKey, SpellPicks, classOf } from './party.model';
 
@@ -230,8 +231,18 @@ const played = (grade: string) => grade === 'full' || grade === 'partial';
 /** What stands beside a spell: nothing for one that is played in full. */
 export function gradeNote(grade: string, text: string): string {
   if (grade === 'full') return '';
-  if (grade === 'not-played' && (!text || text === USUAL_NOT_PLAYED)) return 'not played yet';
+  if (grade === 'not-played' && (!text || text === USUAL_NOT_PLAYED)) return 'Not played yet.';
   return text;
+}
+
+const SMALL_WORDS = new Set(['and', 'from', 'in', 'of', 'or', 'the', 'to', 'with']);
+
+/** A readable name when no list is loaded that knows the spell: `cure-wounds` is "Cure Wounds". */
+export function nameOfSlug(slug: string): string {
+  return slug
+    .split('-')
+    .map((word, i) => (i && SMALL_WORDS.has(word) ? word : titleCase(word)))
+    .join(' ');
 }
 
 export type SectionId = 'cantrips' | 'prepared' | 'other' | 'discoveries';
@@ -316,11 +327,11 @@ export function sectionsOf(list: SpellList, picked: SpellPicks, view: SpellView)
       checked: fixed(spell) || chosen(key, spell.slug),
       fixed: fixed(spell),
       note: [
-        fixed(spell) ? 'always prepared, takes no place' : '',
+        fixed(spell) ? 'Always prepared, takes no place.' : '',
         gradeNote(spell.grade, spell.text),
       ]
         .filter(Boolean)
-        .join('. '),
+        .join(' '),
     });
     const open = view.open.has(id);
     const pinned = view.open.get(id) ?? view.pinned;

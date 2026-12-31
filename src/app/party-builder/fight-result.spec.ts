@@ -210,13 +210,13 @@ describe('FightResult', () => {
         open: false,
         title: '1 spell played only in part',
         shared: undefined,
-        rows: ['shield: Only the bonus to Armor Class.'],
+        rows: ['Shield: Only the bonus to Armor Class.'],
       },
       {
         open: false,
         title: '2 spells not played',
         shared: undefined,
-        rows: ['sleep: not played yet', 'aid (always prepared): It changes nothing in a fight.'],
+        rows: ['Sleep: Not played yet.', 'Aid (always prepared): It changes nothing in a fight.'],
       },
     ]);
     expect(groups(1)).toEqual([]);
@@ -232,7 +232,7 @@ describe('FightResult', () => {
         open: false,
         title: '2 spells played only in part',
         shared: 'The ranger’s slots are not played.',
-        rows: ['hunters-mark', 'goodberry'],
+        rows: ['Hunters Mark', 'Goodberry'],
       },
     ]);
   });

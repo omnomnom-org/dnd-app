@@ -9,6 +9,7 @@ import {
   reachedPercent,
   sentence,
 } from '../core/party/party-result';
+import { nameOfSlug } from '../core/party/party-spells';
 import { STEPS } from '../core/party/party-steps';
 import { DIFFICULTIES, Fight, Hero, crText } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
@@ -129,7 +130,7 @@ export class FightResult {
         title: `${spells.length} ${spells.length === 1 ? 'spell' : 'spells'} ${what}`,
         shared: sentence(shared),
         rows: spells.map((spell) => {
-          const name = this.lists.spell(spell.slug)?.name ?? spell.slug;
+          const name = this.lists.spell(spell.slug)?.name ?? nameOfSlug(spell.slug);
           const mark = spell.always ? ' (always prepared)' : '';
           const note = shared || !spell.note ? '' : `: ${spell.note}`;
           return { slug: spell.slug, text: `${name}${mark}${note}` };

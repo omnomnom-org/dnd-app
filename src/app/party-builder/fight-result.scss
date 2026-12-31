@@ -75,6 +75,9 @@ details summary {
   align-content: center;
   cursor: pointer;
 }
+details[open] {
+  padding-bottom: var(--space-2);
+}
 details ul {
   margin: 0;
   padding-left: var(--space-4);

@@ -9,6 +9,7 @@ import {
   countText,
   effectivePicks,
   gradeNote,
+  nameOfSlug,
   overLimits,
   readSpellList,
   sectionsOf,
@@ -236,11 +237,17 @@ describe('the limits', () => {
 });
 
 describe('what stands beside a spell', () => {
+  it('reads a spell by its slug when no list knows it', () => {
+    expect(nameOfSlug('cure-wounds')).toBe('Cure Wounds');
+    expect(nameOfSlug('protection-from-evil-and-good')).toBe('Protection from Evil and Good');
+    expect(nameOfSlug('fly')).toBe('Fly');
+  });
+
   it('is nothing for one played in full, else why not', () => {
     const usual = 'The simulator does not play this spell yet.';
     expect(gradeNote('full', 'Played by its rules.')).toBe('');
-    expect(gradeNote('not-played', usual)).toBe('not played yet');
-    expect(gradeNote('not-played', '')).toBe('not played yet');
+    expect(gradeNote('not-played', usual)).toBe('Not played yet.');
+    expect(gradeNote('not-played', '')).toBe('Not played yet.');
     expect(gradeNote('not-played', 'Rangers do not cast yet.')).toBe('Rangers do not cast yet.');
     expect(gradeNote('partial', 'Only from a level 1 slot.')).toBe('Only from a level 1 slot.');
   });
@@ -338,7 +345,7 @@ describe('the lists of the choice', () => {
     expect(row).toMatchObject({
       checked: true,
       fixed: true,
-      note: 'always prepared, takes no place. not played yet',
+      note: 'Always prepared, takes no place. Not played yet.',
     });
   });
 });
