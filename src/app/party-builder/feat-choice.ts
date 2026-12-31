@@ -196,7 +196,7 @@ export class FeatChoice {
           before: raisedBefore(this.hero(), list, { level, own: pick }),
           // A level without a feat keeps its row only so that the pick can be taken back.
           groups: list.slots.includes(level)
-            ? groupsOf(list, level, barred(this.hero(), list, pick))
+            ? groupsOf(list, level, barred(this.hero(), list, { level, own: pick }))
             : [],
         };
       });

@@ -140,7 +140,7 @@ describe('the picks that the simulator would refuse', () => {
 
 describe('the feats a list does not let anybody choose', () => {
   const not = (hero: Partial<Hero>, own?: FeatPick) =>
-    Object.fromEntries(barred({ ...fighter, ...hero }, list, own));
+    Object.fromEntries(barred({ ...fighter, ...hero }, list, { own }));
 
   it('is what comes once only and is had already, from the background or another row', () => {
     const mine = other('defense');
@@ -162,5 +162,36 @@ describe('the feats a list does not let anybody choose', () => {
     expect(not({ scores: sheet('12', '12') })).toEqual({
       grappler: 'their sheet has less in both',
     });
+  });
+
+  it('knows six numbers of the page’s own, where nothing is left to the rules before', () => {
+    // Strength and Dexterity get the two lowest numbers: 8 and 10.
+    const scores: Hero['scores'] = {
+      way: 'array',
+      sheet: ['', '', '', '', '', ''],
+      order: { places: [5, 4, 0, 1, 2, 3], classSlug: 'fighter', role: 'tank' },
+    };
+    const background = { slug: 'acolyte', raise: ['int', 'int', 'wis'] } as typeof criminal;
+    const hero: Hero = { ...fighter, scores, background };
+    const why = (part: Partial<Hero>, level?: number) =>
+      barred({ ...hero, ...part }, list, { level }).get('grappler');
+
+    expect(why({}, 4)).toBe('they have less in both');
+    expect(featFaults({ ...hero, feats: [at(4, 'grappler')] }, list)).toEqual([
+      {
+        field: 'level-1-4',
+        text: 'Grappler needs Strength or Dexterity 13, and they have less in both.',
+      },
+    ]);
+    // Without a background, and behind a level left to the rules, the simulator judges.
+    expect(why({ background: undefined }, 4)).toBeUndefined();
+    expect(why({}, 6)).toBeUndefined();
+    expect(why({})).toBeUndefined();
+    // What earlier rows raised counts.
+    const raised = [4, 6].map((level) =>
+      at(level, 'ability-score-improvement', { raise: ['dex', 'dex'] }),
+    );
+    expect(why({ feats: [raised[0]] }, 6)).toBe('they have less in both');
+    expect(why({ feats: raised }, 8)).toBeUndefined();
   });
 });

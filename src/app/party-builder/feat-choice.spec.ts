@@ -500,6 +500,27 @@ describe('choosing a background and feats', () => {
     expect(option('archery').getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('judges a score it knows at the place of the row, not at the end', () => {
+    // Strength and Dexterity get the two lowest of the six numbers; one level is left to the rules.
+    show({
+      ...fighter,
+      level: 6,
+      scores: {
+        way: 'array',
+        sheet: ['', '', '', '', '', ''],
+        order: { places: [5, 4, 0, 1, 2, 3], classSlug: 'fighter', role: 'tank' },
+      },
+      background: { slug: 'acolyte', raise: ['int', 'int', 'wis'] },
+    });
+    serve();
+    touch(row(4));
+    expect(clean(option('grappler'))).toContain(', they have less in both');
+    expect(option('grappler').getAttribute('aria-disabled')).toBe('true');
+    // Behind the level left to the rules the page does not know them.
+    touch(row(6));
+    expect(option('grappler').getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('says what the simulator would refuse at the row where it can be put right', () => {
     show({
       ...fighter,

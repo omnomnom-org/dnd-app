@@ -1,7 +1,14 @@
 // What the simulator would refuse of the picked feats, said before Play, and what
 // the lists of the editor do not offer for the same reason.
 
-import { Feat, FeatList, MAX_FEATS, sentFeats } from '../core/party/party-feats';
+import {
+  Feat,
+  FeatList,
+  MAX_FEATS,
+  RaiseAt,
+  raisedBefore,
+  sentFeats,
+} from '../core/party/party-feats';
 import { choiceOf } from '../core/party/party-scores';
 import { nameOfSlug } from '../core/party/party-spells';
 import {
@@ -51,15 +58,28 @@ function askedScore(needs: string | undefined): { of: number[]; least: number } 
   return of.includes(-1) ? null : { of, least: Number(least) };
 }
 
-/** Only scores from a sheet are known for sure to stay under what a feat asks for. */
-function scoreShort(hero: Hero, feat: Feat): boolean {
+/** Whose scores are short of what a feat asks for. */
+const SHEET_SHORT = 'their sheet has less in both';
+const SHORT = 'they have less in both';
+
+/**
+ * Why the scores a feat asks for are not there at its place, or ''. A sheet says
+ * them, and so do six numbers of the page's own, once a background is picked and
+ * no level before the place is left to the rules. All else the simulator judges.
+ */
+function scoreShort(hero: Hero, list: FeatList, feat: Feat, place: RaiseAt): string {
   const { way, sheet } = choiceOf(hero);
   const asked = feat.fits ? askedScore(feat.needs) : null;
-  if (way !== 'sheet' || !asked) return false;
-  return asked.of.every((ability) => {
-    const score = wholeIn(sheet[ability], MIN_SHEET_SCORE, MAX_SHEET_SCORE);
-    return score !== null && score < asked.least;
-  });
+  if (!asked) return '';
+  if (way === 'sheet') {
+    const short = asked.of.every((ability) => {
+      const score = wholeIn(sheet[ability], MIN_SHEET_SCORE, MAX_SHEET_SCORE);
+      return score !== null && score < asked.least;
+    });
+    return short ? SHEET_SHORT : '';
+  }
+  const { scores, exact } = raisedBefore(hero, list, place);
+  return exact && asked.of.every((ability) => scores[ability] < asked.least) ? SHORT : '';
 }
 
 const featOf = (list: FeatList, slug: string) => list.feats.find((f) => f.slug === slug);
@@ -68,10 +88,15 @@ const backgroundOf = (hero: Hero, list: FeatList) =>
   list.backgrounds.find((b) => b.slug === hero.background?.slug);
 
 /**
- * Why a feat of the list cannot be chosen at a place, by slug. `own` is the pick
- * that stands there now: it is not held against itself.
+ * Why a feat of the list cannot be chosen at a place, by slug: the level of the
+ * class that gives it, or none from elsewhere. `own` is the pick that stands
+ * there now: it is not held against itself.
  */
-export function barred(hero: Hero, list: FeatList, own?: FeatPick): ReadonlyMap<string, string> {
+export function barred(
+  hero: Hero,
+  list: FeatList,
+  { level, own }: RaiseAt = {},
+): ReadonlyMap<string, string> {
   const had = sent(hero)
     .filter((pick) => pick !== own)
     .map((pick) => pick.feat);
@@ -81,7 +106,8 @@ export function barred(hero: Hero, list: FeatList, own?: FeatPick): ReadonlyMap<
     list.feats.flatMap((feat): [string, string][] => {
       if (feat.slug === own?.feat) return [];
       if (!feat.repeatable && had.includes(feat.slug)) return [[feat.slug, TAKEN]];
-      return scoreShort(hero, feat) ? [[feat.slug, 'their sheet has less in both']] : [];
+      const short = scoreShort(hero, list, feat, { level, own });
+      return short ? [[feat.slug, short]] : [];
     }),
   );
 }
@@ -137,8 +163,9 @@ export function featFaults(hero: Hero, list: FeatList): FeatFault[] {
     if (!text && earlier.length && !feat.repeatable) {
       text = `${feat.name} is taken twice: ${earlier[0].where}.`;
     }
-    if (!text && scoreShort(hero, feat)) {
-      text = `${feat.name} needs ${feat.needs}, and their sheet has less in both.`;
+    if (!text) {
+      const short = scoreShort(hero, list, feat, { level: pick.level, own: pick });
+      if (short) text = `${feat.name} needs ${feat.needs}, and ${short}.`;
     }
     if (!text && feat.slug === MAGIC_INITIATE && twoInitiates) {
       const clash = own && earlier.find((other) => other.list === own);
