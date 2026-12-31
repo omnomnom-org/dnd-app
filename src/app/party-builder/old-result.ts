@@ -34,8 +34,8 @@ function against(settings: FightSettings): string {
   if (fight.kind === 'cr') return `Challenge Rating ${crText(fight.cr)}`;
   const { percent } = fight;
   const difficulty = DIFFICULTIES.find((d) => d.value === fight.difficulty)!.label.toLowerCase();
-  const harder = percent ? `, ${Math.abs(percent)}% ${percent > 0 ? 'harder' : 'easier'}` : '';
-  return `a ${difficulty} fight${harder}`;
+  if (!percent) return `a ${difficulty} fight`;
+  return `a ${difficulty} fight, ${Math.abs(percent)}% ${percent > 0 ? 'harder' : 'easier'}`;
 }
 
 /** "6 characters against a moderate fight." */

@@ -14,14 +14,30 @@
 @for (section of sections(); track section.id) {
   <fieldset [attr.data-section]="section.id">
     <legend>{{ section.title }}</legend>
-    <p
-      class="count"
-      [class.count--over]="section.chosen > section.allowed"
-      aria-live="polite"
-      aria-atomic="true"
-    >
-      <span class="visually-hidden">{{ section.title }}: </span>{{ countText(section) }}
-    </p>
+    @if (section.byLevel) {
+      <p class="hint">One spell of each level, cast once without a slot.</p>
+      <p class="hint">By the class: none.</p>
+      @for (line of section.byLevel; track line.level) {
+        <p
+          class="count"
+          [class.count--over]="line.names.length > 1"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          <span class="visually-hidden">{{ section.title }}, </span>Level {{ line.level }}:
+          {{ line.names.join(', ') || 'none yet' }}
+        </p>
+      }
+    } @else {
+      <p
+        class="count"
+        [class.count--over]="section.chosen > section.allowed"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        <span class="visually-hidden">{{ section.title }}: </span>{{ countText(section) }}
+      </p>
+    }
     @if (section.id === 'other') {
       <p class="hint">These count among the prepared spells too.</p>
     }

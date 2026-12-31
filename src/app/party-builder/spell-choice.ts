@@ -13,6 +13,7 @@ import {
   Unfit,
   changePick,
   effectivePicks,
+  offeredCount,
   unfitting,
   withoutPick,
   overLimits,
@@ -80,7 +81,7 @@ export class SpellChoice {
   protected readonly news = computed(() => {
     if (this.state()?.status === 'failed') return '';
     const list = this.list();
-    return list ? `${list.spells.length} spells to choose from.` : 'Looking for spells.';
+    return list ? `${offeredCount(list)} spells to choose from.` : 'Looking for spells.';
   });
 
   constructor() {

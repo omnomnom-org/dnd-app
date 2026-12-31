@@ -643,4 +643,181 @@ describe('picking spells on the Party Builder', () => {
       'The party builder is switched off for now. Nothing is lost.',
     );
   });
+
+  const addWarlock = (level: number) => {
+    add('Warlock');
+    // The level stands before the first tick, or the list of level 5 is asked for too.
+    vi.useFakeTimers();
+    setLevel(level);
+    wait();
+    vi.useRealTimers();
+    open();
+  };
+  const arcanum = () => editor().querySelector<HTMLElement>('[data-section="arcanum"]');
+  const byLevel = () => [...arcanum()!.querySelectorAll('.count')].map(clean);
+  const showAll = () => {
+    const folded = editor().querySelectorAll<HTMLButtonElement>('.behind[aria-expanded="false"]');
+    for (const more of folded) more.click();
+    fixture.detectChanges();
+  };
+  const said = () => clean(page.querySelector('.bar__text')!);
+  const faults = () => clean(editor().querySelector('.spells__faults')!);
+  /** To another level and its list, which is read once the level stands. */
+  const toLevel = (level: number) => {
+    vi.useFakeTimers();
+    setLevel(level);
+    wait();
+    serve();
+    vi.useRealTimers();
+    edit('spells');
+    serve();
+  };
+  const refuse = (code: string, field: string, message: string) => {
+    play();
+    http
+      .expectOne(SIMULATE_URL)
+      .flush({ code, errors: [{ field, message, code }] }, { status: 422, statusText: 'No' });
+    fixture.detectChanges();
+  };
+
+  it('has a section for the Mystic Arcanum only where the list names one', () => {
+    addWarlock(10);
+    expect(arcanum()).toBeNull();
+    toLevel(11);
+    expect(clean(arcanum()!.querySelector('legend')!)).toBe('Mystic Arcanum');
+    expect([...arcanum()!.querySelectorAll('.hint')].map(clean)).toEqual([
+      'One spell of each level, cast once without a slot.',
+      'By the class: none.',
+    ]);
+    expect(byLevel()).toEqual(['Mystic Arcanum, Level 6: none yet']);
+    expect([...arcanum()!.querySelectorAll('h3')].map(clean)).toEqual(['Level 6']);
+  });
+
+  it('takes one Mystic Arcanum of each level, a second in the place of the first', () => {
+    addWarlock(17);
+    showAll();
+    tick('circle-of-death');
+    expect(said()).toBe('Warlock 1: Circle of Death is chosen.');
+    tick('finger-of-death');
+    tick('eyebite');
+
+    expect(said()).toBe('Warlock 1: Eyebite takes the place of Circle of Death.');
+    expect(box('circle-of-death').checked).toBe(false);
+    expect(box('eyebite').checked).toBe(true);
+    expect(byLevel()).toEqual([
+      'Mystic Arcanum, Level 6: Eyebite',
+      'Mystic Arcanum, Level 7: Finger of Death',
+      'Mystic Arcanum, Level 8: none yet',
+      'Mystic Arcanum, Level 9: none yet',
+    ]);
+    expect(clean(row('spells')!)).toContain(
+      'Your own list: 1 cantrip, 4 prepared spells, 2 Mystic Arcanum spells',
+    );
+
+    play();
+    expect(answerAll().party[0].spells![0].mysticArcanum).toEqual(['finger-of-death', 'eyebite']);
+    tap('Undo', page.querySelector('app-party-bar')!);
+    edit('spells');
+    expect(box('circle-of-death').checked).toBe(true);
+    expect(box('eyebite').checked).toBe(false);
+  });
+
+  it('sends no Mystic Arcanum once the last one is taken out again', () => {
+    addWarlock(11);
+    tick('circle-of-death');
+    tick('circle-of-death');
+    expect(said()).toBe('Warlock 1: Circle of Death is removed.');
+    play();
+    expect(answerAll().party[0].spells![0]).not.toHaveProperty('mysticArcanum');
+  });
+
+  it('says of both when two of one level were kept, and plays no fight with them', () => {
+    add('Warlock');
+    setLevel(11);
+    fixture.componentInstance['heroes'].update((heroes) =>
+      heroes.map((h) => ({
+        ...h,
+        spells: { prepared: [], mysticArcanum: ['circle-of-death', 'eyebite'] },
+      })),
+    );
+    fixture.detectChanges();
+    open();
+
+    expect(byLevel()).toEqual(['Mystic Arcanum, Level 6: Circle of Death, Eyebite']);
+    expect(arcanum()!.querySelector('.count--over')).not.toBeNull();
+    expect(faults()).toBe('2 level 6 spells for Mystic Arcanum chosen, there is 1 place.');
+    play();
+    http.expectNone(SIMULATE_URL);
+  });
+
+  it('keeps the Mystic Arcanum of a level that is gone, and sends it nowhere', () => {
+    addWarlock(17);
+    tick('circle-of-death');
+    tick('weird');
+    toLevel(12);
+
+    const reason =
+      'Weird is a level 9 spell; a warlock of level 12 has Mystic Arcanum up to level 6';
+    expect(notices()).toBe(`${reason} Remove Weird`);
+    expect(byLevel()).toEqual(['Mystic Arcanum, Level 6: Circle of Death']);
+    play();
+    expect(alert()).toContain(reason);
+    http.expectNone(SIMULATE_URL);
+
+    toLevel(10);
+    expect(arcanum()).toBeNull();
+    expect(notices()).toContain('Circle of Death: there is no Mystic Arcanum at level 10');
+    toLevel(17);
+    expect(notices()).toBe('');
+    expect(box('circle-of-death').checked).toBe(true);
+    expect(box('weird').checked).toBe(true);
+  });
+
+  it('names the refused Mystic Arcanum, and says what is wrong with the list of them', () => {
+    addWarlock(17);
+    tick('circle-of-death');
+    refuse('spell-not-on-list', 'party[0].spells[0].mysticArcanum[0]', 'is not for this warlock');
+    expect(alert()).toContain('Warlock 1, spells, Circle of Death: is not for this warlock');
+    expect(faults()).toBe('Circle of Death: is not for this warlock');
+
+    tick('weird');
+    const reason = 'only a warlock of level 11 or higher has Mystic Arcanum';
+    refuse('arcanum-not-available', 'party[0].spells[0].mysticArcanum', reason);
+    expect(alert()).toContain(`Warlock 1, spells: ${reason}`);
+    expect(faults()).toBe(reason);
+  });
+
+  it('tells a screen reader of as many spells as the sections offer', () => {
+    const offered = () => {
+      showAll();
+      const boxes = editor().querySelectorAll<HTMLInputElement>('app-spell-picker input[value]');
+      return new Set([...boxes].map((input) => input.value)).size;
+    };
+    const check = () => expect(status()).toBe(`${offered()} spells to choose from.`);
+    addWarlock(10);
+    check();
+    const without = offered();
+    toLevel(11);
+    check();
+    expect(offered()).toBe(without + 2);
+    toLevel(17);
+    check();
+    expect(offered()).toBe(without + 8);
+    done();
+    add('Bard');
+    setLevel(10, 1);
+    open(1);
+    check();
+  });
+
+  it('does not count a spell of a list it has no section for', () => {
+    add('Warlock');
+    edit('spells');
+    const [{ request }] = asked();
+    const full = spellList('warlock', 5)!;
+    const stray = { ...full.spells[0], slug: 'stray', for: ['a-list-to-come'] };
+    request.flush({ ...full, spells: [...full.spells, stray] });
+    fixture.detectChanges();
+    expect(status()).toBe(`${full.spells.length} spells to choose from.`);
+  });
 });

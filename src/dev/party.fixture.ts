@@ -252,12 +252,12 @@ export function simulate(request: SimulateRequest) {
 // standard lists and a few spells beside them. Asked for another level, the same
 // rows come back.
 
-/** slug, name, level, lists, for (c, p, m), grade (f, p, n, e), text unless usual. */
+/** slug, name, level, lists, for (c, p, m, a), grade (f, p, n, e), text unless usual. */
 type Row = [string, string, number, string, string, string, string?];
 
 interface Sample {
   highestSlot: number;
-  allowed: Record<string, number>;
+  allowed: Record<string, number | number[]>;
   standard: Record<string, string[]>;
   alwaysPrepared: string[];
   rows: Row[];
@@ -618,6 +618,7 @@ const FOR: Record<string, string> = {
   c: 'cantrips',
   p: 'prepared',
   m: 'magicalDiscoveries',
+  a: 'mysticArcanum',
 };
 const GRADES: Record<string, string> = {
   f: 'full',
@@ -630,10 +631,49 @@ const USUAL: Record<string, string> = {
   n: 'The simulator does not play this spell yet.',
 };
 
+// What a warlock's list adds from level 11, one spell level more every second level.
+const ARCANUM: Row[] = [
+  ['circle-of-death', 'Circle of Death', 6, 'sorcerer warlock wizard', 'a', 'f'],
+  ['eyebite', 'Eyebite', 6, 'bard sorcerer warlock wizard', 'a', 'n'],
+  [
+    'finger-of-death',
+    'Finger of Death',
+    7,
+    'sorcerer warlock wizard',
+    'a',
+    'p',
+    'Deals its damage, but no zombie rises.',
+  ],
+  ['forcecage', 'Forcecage', 7, 'bard warlock wizard', 'a', 'n'],
+  [
+    'befuddlement',
+    'Befuddlement',
+    8,
+    'bard druid warlock wizard',
+    'a',
+    'p',
+    'Deals its damage and stops spells, but not the other uses of the Magic action.',
+  ],
+  ['glibness', 'Glibness', 8, 'bard warlock', 'a', 'n'],
+  ['foresight', 'Foresight', 9, 'bard druid warlock wizard', 'a', 'n'],
+  ['weird', 'Weird', 9, 'warlock wizard', 'a', 'f'],
+];
+
+function withArcanum(sample: Sample, level: number): Sample {
+  const levels = [6, 7, 8, 9].filter((_, i) => level >= 11 + 2 * i);
+  if (!levels.length) return sample;
+  return {
+    ...sample,
+    allowed: { ...sample.allowed, mysticArcanum: levels },
+    standard: { ...sample.standard, mysticArcanum: [] },
+    rows: [...sample.rows, ...ARCANUM.filter(([, , spellLevel]) => levels.includes(spellLevel))],
+  };
+}
+
 export function spellList(classSlug: string, level: number) {
   const sample = SPELL_LISTS[classSlug];
   if (!sample) return null;
-  const { rows, ...list } = sample;
+  const { rows, ...list } = classSlug === 'warlock' ? withArcanum(sample, level) : sample;
   return {
     class: classSlug,
     level,

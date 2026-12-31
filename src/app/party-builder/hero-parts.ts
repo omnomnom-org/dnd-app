@@ -152,7 +152,7 @@ const scores: HeroPart = {
     const typed = now.sheet.findIndex((raw, i) => raw !== was.sheet[i]);
     if (typed >= 0) return `${ABILITIES[typed].name} is ${now.sheet[typed].trim() || 'empty'}.`;
     if (now.dice !== was.dice) return was.dice ? 'Rolled again.' : 'Rolled.';
-    if (!now.typed !== !was.typed) {
+    if (Boolean(now.typed) !== Boolean(was.typed)) {
       return now.typed ? 'Type in your own numbers.' : 'The rolled dice count again.';
     }
     if (now.own !== was.own) return 'The typed numbers are changed.';
@@ -201,7 +201,7 @@ export function droppedWeapon(before: Hero, after: Hero): string {
 
 const STANDARD_AGAIN = 'The spells are the standard list again.';
 const slugsOf = (picks: SpellPicks | undefined): string[] => Object.values(picks ?? {}).flat();
-const counted = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+const counted = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
 
 const spellControl = (hero: Hero) => `spells-${hero.id}`;
 
@@ -218,14 +218,16 @@ const spells: HeroPart = {
     const picks = effectivePicks(list, hero.spells);
     const cantrips = picks.cantrips?.length ?? 0;
     const others = picks.prepared.length + (picks.magicalDiscoveries?.length ?? 0);
+    const arcanum = picks.mysticArcanum?.length ?? 0;
     const parts = [
       ...(list.allowed.cantrips > 0 ? [counted(cantrips, 'cantrip')] : []),
       counted(others, 'prepared spell'),
+      ...(arcanum ? [counted(arcanum, 'Mystic Arcanum spell')] : []),
     ];
     return {
       text: `Your own list: ${parts.join(', ')}`,
       yours: true,
-      short: counted(cantrips + others, 'spell'),
+      short: counted(cantrips + others + arcanum, 'spell'),
     };
   },
   issues(hero, know) {
@@ -255,6 +257,12 @@ const spells: HeroPart = {
     const was = slugsOf(before.spells ?? (list ? effectivePicks(list) : undefined));
     const now = slugsOf(after.spells);
     const nameOf = (slug: string) => know.spell(slug)?.name ?? slug;
+    // Of each level there is one: the spell that was there makes way.
+    const arcanum = after.spells.mysticArcanum ?? [];
+    const held = before.spells?.mysticArcanum ?? [];
+    const taken = arcanum.find((slug) => !held.includes(slug));
+    const left = held.find((slug) => !arcanum.includes(slug));
+    if (taken && left) return `${nameOf(taken)} takes the place of ${nameOf(left)}.`;
     const added = now.find((slug) => !was.includes(slug));
     if (added) return `${nameOf(added)} is chosen.`;
     const gone = was.find((slug) => !now.includes(slug));

@@ -109,7 +109,9 @@ describe('the editor of one part of a character', () => {
     [
       'a tap beside it',
       () => {
-        editor().dispatchEvent(new MouseEvent('click', { detail: 1, clientX: 5, clientY: 5 }));
+        editor().dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 1, clientX: 5, clientY: 5 }),
+        );
         fixture.detectChanges();
         TestBed.tick();
       },
@@ -127,7 +129,7 @@ describe('the editor of one part of a character', () => {
 
   it('stays open for a tap inside it', async () => {
     await openOn('weapon');
-    editor().dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    editor().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     find('.editor__body').click();
     fixture.detectChanges();
     expect(editor().open).toBe(true);

@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { MemberResult, chanceOf } from '../core/party/party-result';
-import { sameHero } from '../core/party/party-draft';
 import { Subscription } from 'rxjs';
 import {
   FieldError,
@@ -37,7 +36,7 @@ import {
   fightOf,
   wholeIn,
 } from '../core/party/party.model';
-import { PartyDraft } from '../core/party/party-draft';
+import { PartyDraft, sameHero } from '../core/party/party-draft';
 import { PartyService, PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { EmptyState } from '../shared/empty-state/empty-state';
@@ -92,7 +91,7 @@ interface Held {
 
 /** What a fight said of one character, and who they were when it was asked for. */
 interface Fought {
-  then: Hero;
+  asked: Hero;
   numbers: CardNumbers;
   summary: string;
 }
@@ -123,8 +122,8 @@ export class PartyBuilder {
   protected readonly heroes = this.editing.heroes;
   protected readonly level = this.editing.level;
   protected readonly openId = signal<number | null>(null);
-  /** What the editor is open on; `then` is the character when it was opened at a problem. */
-  protected readonly editAt = signal<(EditAt & { id: number; then?: Hero }) | null>(null);
+  /** What the editor is open on; `stuck` is the character when it was opened at a problem. */
+  protected readonly editAt = signal<(EditAt & { id: number; stuck?: Hero }) | null>(null);
   protected readonly edited = computed(() => {
     const at = this.editAt();
     return (at && this.heroes().find((hero) => hero.id === at.id)) ?? null;
@@ -223,7 +222,7 @@ export class PartyBuilder {
     // The scores are judged without being asked where somebody is sent to set them right:
     // until the character changes, as a refused Play leaves them.
     const held = !!this.held()?.theirs.has(hero.id) && !!this.asked()?.heroes.includes(hero);
-    const sent = at.part === 'scores' && (held || at.then === hero);
+    const sent = at.part === 'scores' && (held || at.stuck === hero);
     const problem = sent ? scoreProblem([hero]) : null;
     return problem ? [...reported, problem] : reported;
   });
@@ -334,8 +333,8 @@ export class PartyBuilder {
   }
 
   protected isOld(hero: Hero): boolean {
-    const then = this.fought().get(hero.id)?.then;
-    return !!then && !sameHero(hero, then);
+    const asked = this.fought().get(hero.id)?.asked;
+    return !!asked && !sameHero(hero, asked);
   }
 
   protected summaryOf(hero: Hero): string {
@@ -354,7 +353,7 @@ export class PartyBuilder {
   protected edit(hero: Hero, { part, field }: EditAt): void {
     // The dialog has its own live region, which starts out silent.
     this.said.set('');
-    this.editAt.set({ id: hero.id, part, field, then: field ? hero : undefined });
+    this.editAt.set({ id: hero.id, part, field, stuck: field ? hero : undefined });
   }
 
   /** From the list of reasons to the field that one of them is about. */
@@ -573,7 +572,7 @@ export class PartyBuilder {
       new Map(
         members.slice(0, heroes.length).map((member, i) => {
           const { maxHp: hp, ac, scores, summary } = member;
-          return [heroes[i].id, { then: heroes[i], numbers: { hp, ac, scores }, summary }];
+          return [heroes[i].id, { asked: heroes[i], numbers: { hp, ac, scores }, summary }];
         }),
       ),
     );

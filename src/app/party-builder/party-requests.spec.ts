@@ -140,4 +140,17 @@ describe('the request the Party Builder sends', () => {
       '{"party":[{"type":"build","level":5,"name":"Hero 1","role":"tank","genome":{"classSlug":"fighter"},"background":{"slug":"criminal","raise":["dex","dex","con"]},"feats":[{"feat":"alert","from":"background","choices":{"swap":"never"}},{"feat":"ability-score-improvement","from":"class","level":4,"choices":{"raise":["str","con"]}},{"feat":"magic-initiate","from":"other","choices":{"list":"cleric"}}]}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}',
     );
   });
+
+  it('has no word of a Mystic Arcanum for a warlock who names none', () => {
+    const prepared = ['hex', 'mind-spike'];
+    const heroes = [
+      hero(1, 'warlock', { level: 17, spells: { prepared } }),
+      hero(2, 'warlock', { level: 17, spells: { prepared, mysticArcanum: [] } }),
+    ];
+    const member = (id: number) =>
+      `{"type":"build","level":17,"name":"Hero ${id}","role":"${classOf('warlock').roles[0]}","genome":{"classSlug":"warlock"},"spells":[{"prepared":["hex","mind-spike"],"cantrips":["eldritch-blast"]}]}`;
+    expect(send(heroes)).toBe(
+      `{"party":[${member(1)},${member(2)}],"runs":50,"seed":1,"challenge":{"difficulty":"moderate","percent":0,"shape":"mixed"}}`,
+    );
+  });
 });

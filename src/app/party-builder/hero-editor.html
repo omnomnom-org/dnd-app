@@ -1,13 +1,9 @@
-<!-- The click is the tap beside the panel. The keyboard's way out is Escape, which is (cancel). -->
-<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
 <dialog
   #dialog
   class="editor"
   aria-labelledby="ed-title"
   (cancel)="escape($event)"
   (close)="closedByItself()"
-  (pointerdown)="pressed($event)"
-  (click)="outside($event)"
 >
   @if (hero(); as who) {
     @if (current(); as shownPart) {
