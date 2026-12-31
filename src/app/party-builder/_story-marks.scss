@@ -36,6 +36,16 @@
     box-sizing: border-box;
     border: 1px solid var(--mark);
     border-radius: 2px;
+    // The patterns are backgrounds: forced colours and print would leave an empty box.
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+  }
+  // Every mark in the text's colour, told apart by its pattern. Named twice to
+  // outweigh the colour each kind sets for itself below.
+  @media (forced-colors: active) {
+    .mark.mark {
+      --mark: CanvasText;
+    }
   }
 }
 
