@@ -210,6 +210,7 @@ describe('the Encounter Simulator as one moves through it', () => {
     it('does not scroll on the first load, nor for the address one is on', async () => {
       await open();
       const scroll = scrolled();
+      expect(document.activeElement).toBe(document.body);
       await elsewhere(simLink('party'));
       expect(scroll).not.toHaveBeenCalled();
     });
@@ -347,6 +348,17 @@ describe('the Encounter Simulator as one moves through it', () => {
       await add('Rogue');
       await visit();
       expect(names()).toEqual(['Rogue 1']);
+      expect(find('.bar__undo')).not.toBeNull();
+    });
+
+    it('leaves "Undo" as it was when another tab only numbered the characters anew', async () => {
+      await open();
+      await add('Rogue');
+      await elsewhere('/monsters');
+      const theirs = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+      theirs.heroes[0].id = 7;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(theirs));
+      await comeBack('party');
       expect(find('.bar__undo')).not.toBeNull();
     });
 

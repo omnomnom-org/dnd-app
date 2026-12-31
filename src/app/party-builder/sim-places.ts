@@ -4,7 +4,6 @@ import { Icon } from '../shared/icon/icon';
 import { PartyEditing } from './party-editing';
 import { PartyPlay } from './party-play';
 import { placeTexts, playedShare } from './place-texts';
-import { SimDesk } from './sim-desk';
 import { SIM_PAGES, simLink } from './sim-pages';
 
 /**
@@ -47,7 +46,6 @@ import { SIM_PAGES, simLink } from './sim-pages';
 export class SimPlaces {
   private readonly editing = inject(PartyEditing);
   private readonly plays = inject(PartyPlay);
-  private readonly desk = inject(SimDesk);
 
   protected readonly pages = SIM_PAGES.map((page) => ({ ...page, link: simLink(page.id) }));
   protected readonly texts = computed(() =>
@@ -56,7 +54,7 @@ export class SimPlaces {
       fight: this.editing.fight(),
       toSettle: this.plays.toSettle(),
       play: this.plays.shown(),
-      unseen: this.plays.unseen() && this.desk.page() !== 'results',
+      unseen: this.plays.unseen(),
       old: !!this.plays.old(),
     }),
   );
