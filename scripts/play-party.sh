@@ -26,13 +26,20 @@ for attempt in 1 2 3 4 5; do
 done
 echo "Monster list: $(jq -r '[.items[].name] | join(", ")' "$body")"
 
-# Two heroes share a class, one has a role, and the fight is asked for by its difficulty.
+status="$(call "$site/api/party/spells?class=wizard&level=5")"
+[ "$status" = 200 ] || fail "The spell list answered $status."
+jq -e '.class == "wizard" and .allowed.prepared > 0 and (.standard.prepared | length > 0) and (.spells | length > 0)' \
+  "$body" >/dev/null || fail "The spell list has an answer the page cannot show."
+echo "Spell list: $(jq -r '"\(.spells | length) spells for a level \(.level) \(.class)"' "$body")"
+
+# One hero has chosen spells, two share a class, one has a role, and the fight is asked for by its difficulty.
 fight='{
   "party": [
     {"type": "build", "level": 5, "name": "Ada", "role": "tank", "genome": {"classSlug": "fighter"}},
     {"type": "build", "level": 5, "name": "Bo", "genome": {"classSlug": "rogue"}},
     {"type": "build", "level": 4, "name": "Cy", "genome": {"classSlug": "rogue"}},
-    {"type": "build", "level": 5, "name": "Di", "genome": {"classSlug": "cleric"}}
+    {"type": "build", "level": 5, "name": "Di", "genome": {"classSlug": "wizard"},
+      "spells": [{"cantrips": ["fire-bolt"], "prepared": ["fireball", "shield"]}]}
   ],
   "challenge": {"difficulty": "moderate", "percent": 0, "shape": "mixed"},
   "runs": 50,
@@ -50,6 +57,7 @@ jq -e '
   .runs == 50
   and (.winRate.point | type == "number")
   and ([.members[] | select(.hero != null)] | length == 4)
+  and ([.members[] | select(.hero != null) | (.standingRate <= .survivalRate) and (.hero.fidelity.text | length > 0)] | all)
   and (.challenge.enemies | length > 0)
   and (.difficulty.xp > 0)
 ' "$body" >/dev/null || fail "The fight has an answer the page cannot show."
