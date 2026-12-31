@@ -736,7 +736,6 @@ describe('a background in the Encounter Simulator', () => {
     http = TestBed.inject(HttpTestingController);
     page = fixture.nativeElement;
     fixture.detectChanges();
-    tap('Add a character');
     tap('Fighter');
     http.match((r) => r.url === '/api/party/monsters');
     card().querySelector<HTMLButtonElement>('.card__toggle')!.click();

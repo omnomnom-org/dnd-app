@@ -351,8 +351,8 @@ describe('what stands in the way of a fight in the Encounter Simulator', () => {
   });
 
   it('keeps the classes open while characters are added, until the party is full', async () => {
-    expect(button('Add a character').getAttribute('aria-expanded')).toBe('true');
     await add('Fighter');
+    expect(button('Add a character').getAttribute('aria-expanded')).toBe('true');
     for (let n = 2; n <= 5; n++) {
       const fighter = button('Fighter');
       fighter.focus();

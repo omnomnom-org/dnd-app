@@ -131,7 +131,7 @@ async function forward(
 ): Promise<Response> {
   if (!env.SIM_PARTY) {
     console.error(`${label}: no binding, status 503`);
-    return problem(503, 'closed', 'The party builder is closed.');
+    return problem(503, 'closed', 'The Encounter Simulator is closed.');
   }
   try {
     const upstream = await env.SIM_PARTY.fetch(`${UPSTREAM}${path}`, init);

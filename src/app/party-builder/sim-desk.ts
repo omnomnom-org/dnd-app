@@ -1,9 +1,11 @@
+import { ViewportScroller } from '@angular/common';
 import { ElementRef, Injectable, Injector, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, Scroll } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router, Scroll } from '@angular/router';
 import { PartyDraft } from '../core/party/party-draft';
 import { Hero } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { keepBelowPlaces } from './below-places';
 import { announced } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { EditAt } from './hero-parts';
@@ -26,6 +28,7 @@ export class SimDesk {
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly viewport = inject(ViewportScroller);
 
   /** The sub-page that is shown. */
   readonly page = signal<SimPage | null>(pageOf(this.router.url));
@@ -36,15 +39,22 @@ export class SimDesk {
   // The sub-page the focus was on last; null until one is reached.
   private before: SimPage | null = null;
   // What is to be done on a sub-page once it is reached.
-  private wish: { page: SimPage; then: () => void } | null = null;
+  private wish: { page: SimPage; act: () => void } | null = null;
   private toldOfPlay = '';
+  // How far the window was scrolled when a move began; null for "Back" and "Forward".
+  private leftAt: number | null = null;
 
   constructor() {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationEnd) this.page.set(pageOf(event.urlAfterRedirects));
-      // Waited for: the router scrolls first, and the editor adds a history entry of its own.
+      else if (event instanceof NavigationStart) {
+        const asked = event.navigationTrigger === 'imperative';
+        this.leftAt = asked ? this.viewport.getScrollPosition()[1] : null;
+      }
+      // After the router's own scrolling, which hears the same event later than this page.
+      // The editor, too, adds a history entry of its own only then.
       else if (event instanceof Scroll && event.routerEvent instanceof NavigationEnd) {
-        this.arrived();
+        queueMicrotask(() => this.arrived());
       }
     });
   }
@@ -90,15 +100,15 @@ export class SimDesk {
     });
   }
 
-  /** The first of these that is on the page gets the focus. */
-  focus(selector: string | readonly string[]): void {
-    focusAfterRender(this.host, selector, this.injector);
+  /** The first of these that is on the page gets the focus; with `middle` it comes to the middle. */
+  focus(selector: string | readonly string[], middle = false): void {
+    focusAfterRender(this.host, selector, this.injector, middle);
   }
 
-  /** Does `then` on a sub-page, going there first if another one is shown. */
-  open(page: SimPage, then: () => void): void {
-    if (this.page() === page) return then();
-    const wish = { page, then };
+  /** Does `act` on a sub-page, going there first if another one is shown. */
+  open(page: SimPage, act: () => void): void {
+    if (this.page() === page) return act();
+    const wish = { page, act };
     this.wish = wish;
     const drop = () => {
       if (this.wish === wish) this.wish = null;
@@ -113,9 +123,14 @@ export class SimDesk {
     this.before = page;
     const wish = this.wish;
     this.wish = null;
-    if (wish && wish.page === page) wish.then();
-    // Without scrolling: the router has put the page where it belongs, and "Back" puts it back.
-    else if (moved) {
+    // For "Back" and "Forward" the router has put the page where it was.
+    if (moved && this.leftAt !== null) {
+      keepBelowPlaces(this.host.nativeElement, this.viewport, this.leftAt);
+    }
+    if (wish && wish.page === page) wish.act();
+    // Without scrolling: the page is where it belongs. A refusal that was answered on the way
+    // keeps the focus it was given.
+    else if (moved && !document.activeElement?.matches('.blocks')) {
       this.host.nativeElement
         .querySelector<HTMLElement>('.page-title')
         ?.focus({ preventScroll: true });

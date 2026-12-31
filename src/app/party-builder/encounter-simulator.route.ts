@@ -8,7 +8,7 @@ export const encounterSimulatorRoutes: Routes = [
     path: 'encounter-simulator',
     loadChildren: () => import('./encounter-simulator.routes').then((m) => m.simRoutes),
     title: 'Encounter Simulator · Adventurer’s Ledger',
-    data: { name: 'Encounter Simulator', icon: 'shield' } satisfies NavData,
+    data: { name: 'Encounter Simulator', icon: 'shield', oneView: true } satisfies NavData,
   },
   // The address the page had before it got its sub-pages.
   { path: 'party', redirectTo: 'encounter-simulator/party', pathMatch: 'full' },

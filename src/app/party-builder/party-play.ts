@@ -19,7 +19,7 @@ import { Played } from './fight-result';
 import { CardNumbers } from './hero-card';
 import { HERO_PARTS, PartId, PartReason, injectKnow } from './hero-parts';
 import { Asked, oldSentence } from './old-result';
-import { PartyEditing } from './party-editing';
+import { Change, PartyEditing } from './party-editing';
 import {
   Held,
   Reason,
@@ -85,6 +85,8 @@ export class PartyPlay {
   private readonly ended = signal<LastFight | null>(null);
   /** The last fight that ended with a result. */
   readonly lastFight = this.ended.asReadonly();
+  // The last change as it was when the fight ended; undefined while none has.
+  private readonly changeAtEnd = signal<Change | null | undefined>(undefined);
 
   /** The party and the fight as they were sent. */
   readonly played = this.sent.asReadonly();
@@ -144,6 +146,15 @@ export class PartyPlay {
     const of = this.resultOf();
     if (!of || !this.state()?.result) return '';
     return oldSentence(of, { heroes: this.editing.heroes(), fight: this.editing.fight() });
+  });
+  /** How the last fight ended, while nothing has been changed after it. */
+  readonly justEnded = computed(() =>
+    this.changeAtEnd() === this.editing.last() ? this.shown() : null,
+  );
+  /** How many things of the party stand in the way of a fight, as far as the page knows. */
+  readonly toSettle = computed(() => {
+    const own = this.editing.heroes().flatMap((hero) => blockingReasons(hero, this.rules));
+    return new Set([...own, ...this.partyReasons()].map((reason) => reason.message)).size;
   });
   readonly playLabel = computed(() =>
     this.state()?.result || this.before() !== null ? 'Play again' : 'Play',
@@ -252,9 +263,13 @@ export class PartyPlay {
     this.state.update(
       (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
-    // The fights it had played are its result.
+    this.changeAtEnd.set(this.editing.last());
+    // The fights it had played are its result: they are there to be seen.
     const result = this.state()?.result;
-    if (result) this.keepLast(this.resultOf()!, result);
+    if (result) {
+      this.waiting.set(true);
+      this.keepLast(this.resultOf()!, result);
+    }
   }
 
   /**
@@ -283,16 +298,19 @@ export class PartyPlay {
     this.asked.set(asked);
     this.sent.set(played);
     this.waiting.set(false);
+    this.changeAtEnd.set(undefined);
     let answered = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
       const arrived = !answered && !!state.result;
       answered ||= arrived;
       this.state.set(state);
       if (state.result) this.keepFought(state.result.members);
-      if (state.result && !state.playing) this.keepLast(asked, state.result);
-      // A refusal has no more to show than its reasons, which stand on every sub-page.
-      const toSee = !!state.result || state.failure?.kind !== 'refused';
-      if (toSee && !state.playing) this.waiting.set(true);
+      if (!state.playing) {
+        this.changeAtEnd.set(this.editing.last());
+        // A refusal has no more to show than its reasons, which stand on every sub-page.
+        if (state.result || state.failure?.kind !== 'refused') this.waiting.set(true);
+        if (state.result) this.keepLast(asked, state.result);
+      }
       this.told.next({ state, arrived });
     });
   }

@@ -2,6 +2,7 @@
 
 import {
   DIFFICULTIES,
+  Fight,
   FightSettings,
   Hero,
   Shape,
@@ -29,15 +30,18 @@ export function levelText(heroes: readonly Pick<Hero, 'level'>[]): string {
   return low === high ? `level ${low}` : `levels ${low} to ${high}`;
 }
 
+/** "CR 5" or "Moderate +25%": how big a fight is that nobody is named for. */
+export function sizeText(fight: Exclude<Fight, { kind: 'monsters' }>): string {
+  if (fight.kind === 'cr') return `CR ${crText(fight.cr)}`;
+  const { label } = DIFFICULTIES.find((d) => d.value === fight.difficulty)!;
+  const sign = fight.percent > 0 ? '+' : '−';
+  return fight.percent ? `${label} ${sign}${Math.abs(fight.percent)}%` : label;
+}
+
 /** "Moderate +25%, a swarm" or "CR 5, one big monster": what was chosen, where nothing is picked. */
 export function choiceText(settings: FightSettings): string {
   const fight = fightOf(settings);
-  if (fight.kind === 'monsters') return '';
-  if (fight.kind === 'cr') return `CR ${crText(fight.cr)}, ${SHAPE_WORDS[fight.shape]}`;
-  const { label } = DIFFICULTIES.find((d) => d.value === fight.difficulty)!;
-  const sign = fight.percent > 0 ? '+' : '−';
-  const percent = fight.percent ? ` ${sign}${Math.abs(fight.percent)}%` : '';
-  return `${label}${percent}, ${SHAPE_WORDS[fight.shape]}`;
+  return fight.kind === 'monsters' ? '' : `${sizeText(fight)}, ${SHAPE_WORDS[fight.shape]}`;
 }
 
 // What the last fight was sized by: how many the party was, at which levels, and the encounter.

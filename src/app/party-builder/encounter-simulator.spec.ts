@@ -121,8 +121,8 @@ describe('the Encounter Simulator', () => {
     http.expectNone(() => true);
   });
 
-  it('wakes the simulator on the first "Add a character"', async () => {
-    tap('Add a character');
+  it('wakes the simulator on the first class that is picked', async () => {
+    tap('Rogue');
     expect(http.match((r) => r.method === 'GET').map((r) => r.request.urlWithParams)).toEqual([
       '/api/party/monsters?limit=1',
     ]);
@@ -146,11 +146,9 @@ describe('the Encounter Simulator', () => {
     expect(said()).toBe('The name is changed.');
   });
 
-  it('takes "Add a character" with nobody to the first class', async () => {
-    tap('Add a character');
-    http.match((r) => r.method === 'GET');
-    await fixture.whenStable();
-    expect(document.activeElement).toBe(select('.class-choice button'));
+  it('asks for the class at once with nobody, without "Add a character"', () => {
+    expect(page.querySelectorAll('.class-choice button')).toHaveLength(12);
+    expect(page.querySelector('.add-hero')).toBeNull();
   });
 
   it('gives six rogues in three taps', async () => {
@@ -471,7 +469,7 @@ describe('the Encounter Simulator', () => {
     expect(document.activeElement!.textContent).toContain('Rogue 1');
     openCard(0);
     tap('Remove Rogue 1');
-    expect(document.activeElement).toBe(select('.add-hero'));
+    expect(document.activeElement).toBe(select('.class-choice button'));
   });
 
   it('moves the focus to the result when "Cancel" goes away', async () => {
@@ -598,9 +596,8 @@ describe('the Encounter Simulator', () => {
     ['Wizard', 'The standard list has no spell above level 3', true],
   ])('says what is missing for a %s', async (className, sentence, onlyHigh) => {
     const level = () => page.querySelector<HTMLInputElement>('.party__level input')!;
-    tap('Add a character');
-    http.match((r) => r.method === 'GET');
     tap(className);
+    http.match((r) => r.method === 'GET');
     type(level(), onlyHigh ? '7' : '3');
     await play();
     // Without the simulator's own word on it.
@@ -693,7 +690,6 @@ describe('the Encounter Simulator with magic items', () => {
         .click();
       fixture.detectChanges();
     };
-    tap('Add a character');
     tap('Fighter');
     http.match((r) => r.method === 'GET');
   });

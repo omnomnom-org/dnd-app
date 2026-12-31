@@ -59,7 +59,6 @@ describe('the editor of one part of a character', () => {
     }).compileComponents();
     fixture = await mountSimulator();
     page = fixture.nativeElement;
-    click('.add-hero');
     TestBed.inject(HttpTestingController).match(() => true);
     [...page.querySelectorAll('button')].find((b) => clean(b) === 'Fighter')!.click();
     fixture.detectChanges();
@@ -286,7 +285,7 @@ describe('the editor of one part of a character', () => {
     click('.editor__undo');
     await settle();
     expect(find<HTMLSelectElement>('.editor app-weapon-choice select').value).toBe('Rapier');
-    expect(clean(find('.editor__said'))).toBe('Undone: Fighter 1: The weapon is the role’s again.');
+    expect(clean(find('.editor__said'))).toBe('Undone. Fighter 1: The weapon is the role’s again.');
     expect(document.activeElement).toBe(find('#ed-title'));
   });
 

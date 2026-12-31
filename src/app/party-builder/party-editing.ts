@@ -147,6 +147,33 @@ export class PartyEditing {
     }
   }
 
+  /**
+   * Reads the kept party again: another tab may have changed it. Not while this page has
+   * something the browser does not have yet. There is no way from another party back to
+   * this one, so "Undo" then starts anew.
+   */
+  reread(): void {
+    if (this.writing !== null || !this.kept()) return;
+    let stored: string | null;
+    try {
+      stored = localStorage.getItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+    const mine = writeDraft(this.draft());
+    if (stored === mine) return;
+    const theirs = readDraft(stored);
+    if (!theirs || theirs === 'unreadable') return;
+    // Both as they would be read, so that only what they hold can differ.
+    const ours = readDraft(mine) as ReadDraft;
+    if (same(theirs.draft, ours.draft)) return;
+    this.put(theirs.draft);
+    this.steps.set([]);
+    // The ids are given anew.
+    this.openId.set(null);
+    this.notice.set(theirs.lost ? lostText(theirs) : '');
+  }
+
   private restore(): void {
     let stored: string | null;
     try {

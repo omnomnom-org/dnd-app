@@ -9,11 +9,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { FieldError } from '../core/party/party-errors';
-import { ItemReport, chanceOf } from '../core/party/party-result';
+import { ItemReport } from '../core/party/party-result';
 import { withClass } from '../core/party/party-roster';
 import { withChange } from '../core/party/party-scores';
 import { classOf, Hero } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { endText, undoneText } from './bar-text';
 import { ALL_RUNS } from './fight-result';
 import { HeroEditor } from './hero-editor';
 import {
@@ -57,13 +58,6 @@ function progressText({ wait, waking, result }: PlayState): string {
   if (waking) return 'The simulator is waking up. Up to two minutes.';
   if (result) return `${result.runs} of ${ALL_RUNS} fights played.`;
   return 'Playing the fight.';
-}
-
-/** How a fight ended that the visitor has not looked at yet, for the bar. */
-function endText({ result, failure }: PlayState): string {
-  const won =
-    result && `${chanceOf(result.wins, result.runs).headline} of ${result.runs} fights won.`;
-  return [failure?.message, won].filter(Boolean).join(' ');
 }
 
 /**
@@ -132,10 +126,11 @@ export class EncounterSimulator {
     return last && at && last.heroId === at.id && last.part === at.part ? this.lastChange() : '';
   });
 
-  // How a fight ended while another sub-page was shown, until it is looked at.
+  // How a fight ended while another sub-page was shown, until it is looked at or something
+  // is changed: "Undo" never takes back a change that the bar does not name.
   private readonly unseen = computed(() => {
-    const ended = this.plays.unseen() && this.desk.page() !== 'results';
-    return ended ? this.plays.shown() : null;
+    const waits = this.plays.unseen() && this.desk.page() !== 'results';
+    return waits ? this.plays.justEnded() : null;
   });
   protected readonly resultsLink = computed(() =>
     this.unseen() && !this.plays.playing() ? simLink('results') : null,
@@ -145,13 +140,18 @@ export class EncounterSimulator {
     if (state?.playing) return progressText(state);
     const unseen = this.unseen();
     if (unseen) return endText(unseen);
-    const last = this.lastChange();
+    // After a fight the bar speaks of it, not of what was changed before it.
+    const ended = this.plays.justEnded();
+    const fought = ended?.result ? ended : null;
+    const last = fought ? '' : this.lastChange();
     if (last) return last;
     if (this.plays.old()) return 'The result is from before your changes.';
-    return readyText(this.editing.heroes(), this.editing.fight());
+    return fought ? endText(fought) : readyText(this.editing.heroes(), this.editing.fight());
   });
 
   constructor() {
+    // Another tab may have changed the party since this page was last here.
+    this.editing.reread();
     // The party and its fights stay as the page is left. What was typed last is written down,
     // and the reasons against a fight are dropped.
     inject(DestroyRef).onDestroy(() => {
@@ -229,7 +229,7 @@ export class EncounterSimulator {
     // The change may be on another sub-page, so it is said what was undone.
     const undone = this.lastChange();
     this.editing.undo();
-    this.desk.say(undone ? `Undone: ${undone}` : 'Undone.');
+    this.desk.say(undone ? undoneText(undone) : 'Undone.');
     const at = this.desk.editAt();
     if (at) {
       const hero = this.edited();

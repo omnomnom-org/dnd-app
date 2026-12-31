@@ -101,7 +101,7 @@ describe('undo and memory of the Party Builder', async () => {
     expect(names()).toEqual(['Rogue 1']);
     expect(subs()[0]).toContain('Rogue 11,');
     expect(levelOfAll().value).toBe('11');
-    expect(clean(page)).toContain('This browser keeps the party.');
+    expect(clean(page)).toContain('This browser keeps the party and the encounter.');
     expect(undoButton()).toBeNull();
   });
 
@@ -189,7 +189,7 @@ describe('undo and memory of the Party Builder', async () => {
       vi.advanceTimersByTime(WRITE_DELAY_MS);
       fixture!.detectChanges();
       expect(names()).toEqual(['Rogue 1']);
-      expect(clean(page)).toContain('This browser does not keep the party.');
+      expect(clean(page)).toContain('This browser does not keep the party or the encounter.');
     },
   );
 

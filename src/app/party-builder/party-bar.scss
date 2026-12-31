@@ -42,13 +42,23 @@
   cursor: default;
   opacity: 0.7;
 }
-// Very large text: the sentence stands above its buttons.
-@container (max-width: 17rem) {
-  .bar {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
+// The sentence stands above its buttons with very large text, and on a narrow phone once
+// "Undo" is there too: beside both it would be a few letters wide.
+@mixin stacked {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+
   .bar__text {
     flex-basis: 100%;
+  }
+}
+@container (max-width: 22rem) {
+  .bar:has(.bar__undo) {
+    @include stacked;
+  }
+}
+@container (max-width: 17rem) {
+  .bar {
+    @include stacked;
   }
 }
