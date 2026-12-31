@@ -1,0 +1,53 @@
+@use 'party-parts';
+
+:host {
+  display: block;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+// Narrower than this, what can be done moves under the name, whether the XP is there or not.
+.line__name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.line__name > .hint {
+  display: block;
+}
+.line__acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.details {
+  @include party-parts.as-link;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.details--none {
+  visibility: hidden;
+}
+.info {
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+// The six scores stand on two lines where there is no room for one.
+app-monster-details ::ng-deep .abilities {
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+}

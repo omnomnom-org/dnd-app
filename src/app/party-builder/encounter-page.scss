@@ -1,2 +1,30 @@
 @use 'party-parts';
 @include party-parts.sub-page;
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.browse {
+  margin: 0;
+}
+.browse a {
+  @include party-parts.as-link;
+}
+@media (min-width: 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+// "This encounter" stays in sight below the three places and above the bar; longer than
+// that, it scrolls by itself.
+@media (min-width: 900px) and (min-height: 501px) {
+  .summary {
+    position: sticky;
+    top: calc(var(--header-h) + 5.5rem);
+    max-height: calc(100dvh - var(--header-h) - 11rem);
+    overflow-y: auto;
+  }
+}

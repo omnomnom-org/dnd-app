@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MonsterListRow } from '../core/game-data/game-data.service';
 import { DEFAULT_FIGHT } from '../core/party/party.model';
 import { FightPicker, SEARCH_DELAY_MS } from './fight-picker';
 
@@ -74,16 +75,15 @@ describe('FightPicker', () => {
     fixture.detectChanges();
     expect(settings().picks).toEqual([{ slug: 'wolf', name: 'Wolf', cr: 0.25, count: 2 }]);
 
-    const count = page.querySelector<HTMLInputElement>('input[aria-label="How many: Wolf"]')!;
-    count.value = '99';
-    count.dispatchEvent(new Event('change'));
+    // The counts are changed in "This encounter"; here they arrive as settings.
+    fixture.componentRef.setInput('settings', {
+      ...settings(),
+      picks: [{ slug: 'wolf', name: 'Wolf', cr: 0.25, count: 30 }],
+    });
     fixture.detectChanges();
-    expect(settings().picks[0].count).toBe(30);
-    expect(page.textContent).toContain('In this fight: 30 of 30');
     expect(wolf.disabled).toBe(true);
-
-    page.querySelector<HTMLButtonElement>('.btn--icon')!.click();
-    expect(settings().picks).toEqual([]);
+    wolf.click();
+    expect(settings().picks[0].count).toBe(30);
   });
 
   it('says so when the list does not load, and offers to try again', async () => {
@@ -122,25 +122,19 @@ describe('FightPicker', () => {
     expect(page.textContent).toContain('The simulator sent an answer this page cannot read.');
   });
 
-  it('keeps the focus in the list when a picked monster is removed', async () => {
-    const pick = (slug: string, name: string) => ({ slug, name, cr: 1, count: 1 });
-    fixture.componentRef.setInput('settings', {
-      ...DEFAULT_FIGHT,
-      mode: 'monsters',
-      picks: [pick('wolf', 'Wolf'), pick('ogre', 'Ogre'), pick('troll', 'Troll')],
-    });
-    fixture.detectChanges();
-    const remove = async (name: string) => {
-      page.querySelector(`[aria-label="Remove ${name}"]`)!.closest('button')!.click();
-      await settle();
-    };
+  const row = (slug: string, xp: number) => ({ monsterSlug: slug, xp }) as MonsterListRow;
 
-    await remove('Ogre');
-    expect(document.activeElement!.getAttribute('aria-label')).toBe('How many: Troll');
-    await remove('Troll');
-    expect(document.activeElement!.getAttribute('aria-label')).toBe('How many: Wolf');
-    await remove('Wolf');
-    expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
+  it('gives a found monster "Details" and its XP only where the site\u2019s list knows it', async () => {
+    fixture.componentRef.setInput('monsters', new Map([['wolf', row('wolf', 50)]]));
+    await search('wo');
+    await list(monsters);
+    const [wolf, shrieker] = page.querySelectorAll('app-monster-line');
+    expect(wolf.textContent!.replace(/\s+/g, ' ')).toContain('CR 1/4, 50 XP');
+    expect(wolf.querySelector('button.details')!.getAttribute('aria-expanded')).toBe('false');
+    expect(shrieker.textContent).not.toContain('XP');
+    expect(shrieker.querySelector('button.details')).toBeNull();
+    // The room of the button is kept, and nobody is told of it.
+    expect(shrieker.querySelector('.details--none')!.getAttribute('aria-hidden')).toBe('true');
   });
 
   const choose = (name: string, value: string) => {
@@ -164,11 +158,34 @@ describe('FightPicker', () => {
   it('offers the three ways, the Challenge Rating between the two others', () => {
     show();
     const ways = [...page.querySelectorAll('input[name="fight-mode"]')];
-    expect(ways.map((input) => input.closest('label')!.textContent!.trim())).toEqual([
+    const said = (input: Element, attribute: string) =>
+      page.querySelector(`#${input.getAttribute(attribute)}`)!.textContent!.trim();
+    expect(ways.map((input) => said(input, 'aria-labelledby'))).toEqual([
       'By difficulty',
       'By Challenge Rating',
       'Pick monsters',
     ]);
+    expect(ways.map((input) => said(input, 'aria-describedby'))).toEqual([
+      'A size from the book, for your party.',
+      'As big as one monster of that rating.',
+      'Name each one, up to 30.',
+    ]);
+  });
+
+  it('keeps the three ways one group of radio buttons', () => {
+    show();
+    const ways = [...page.querySelectorAll<HTMLInputElement>('input[name="fight-mode"]')];
+    // Native radios of one name: one choice, and the arrow keys move it.
+    expect(ways.map((input) => input.type)).toEqual(['radio', 'radio', 'radio']);
+    expect(new Set(ways.map((input) => input.closest('fieldset'))).size).toBe(1);
+    expect(ways[0].closest('fieldset')!.querySelector('legend')!.textContent).toBe(
+      'How to choose the fight',
+    );
+    expect(ways.some((input) => input.hasAttribute('tabindex'))).toBe(false);
+    ways[2].click();
+    fixture.detectChanges();
+    expect(ways.map((input) => input.checked)).toEqual([false, false, true]);
+    expect(settings().mode).toBe('monsters');
   });
 
   it('offers every rating the simulator has a monster of, and starts at 5 and one monster', () => {

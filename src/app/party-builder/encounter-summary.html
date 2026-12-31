@@ -1,0 +1,58 @@
+<h3 class="party-title" id="summary-title">This encounter</h3>
+
+@if (!heroes().length) {
+  <p>
+    No party yet.
+    @if (settings().mode === 'difficulty') {
+      An encounter by difficulty is as big as the party can bear.
+    }
+    <a class="go" [routerLink]="partyLink">Go to the Party Builder</a>
+  </p>
+}
+
+@if (settings().mode !== 'monsters') {
+  <p class="choice">{{ choice() }}</p>
+  <p class="hint">The simulator chooses the monsters when you play.</p>
+  @if (lastTime()) {
+    <div class="last">
+      <h4>Last time it was</h4>
+      <p>{{ lastTime() }}</p>
+    </div>
+  }
+} @else if (settings().picks.length) {
+  <h4>{{ totalText() }} of at most {{ maxMonsters }}</h4>
+  <ul class="picks">
+    @for (pick of settings().picks; track pick.slug) {
+      <li [attr.data-pick]="pick.slug">
+        <app-monster-line
+          [name]="pick.name"
+          [cr]="pick.cr"
+          [monster]="monsters().get(pick.slug)"
+          [each]="pick.count > 1"
+          [key]="'picked:' + pick.slug"
+          [(open)]="details"
+        >
+          <input
+            acts
+            #count
+            class="field count"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            [max]="maxMonsters"
+            [attr.aria-label]="'How many: ' + pick.name"
+            [value]="pick.count"
+            (input)="typeCount(pick, count.value)"
+            (change)="leaveCount(pick, count)"
+          />
+          <button acts type="button" class="btn btn--ghost btn--icon" (click)="remove(pick.slug)">
+            <app-icon name="x" [size]="18" [label]="'Remove ' + pick.name" />
+          </button>
+        </app-monster-line>
+      </li>
+    }
+  </ul>
+  <p class="sum">{{ sum() }}</p>
+} @else {
+  <p>No monsters picked yet. Find one by name and add it.</p>
+}

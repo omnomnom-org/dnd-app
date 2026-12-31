@@ -1,0 +1,29 @@
+<div class="line">
+  <span class="line__name">
+    {{ name() }}
+    <span class="hint">{{ numbers() }}</span>
+    <ng-content />
+  </span>
+  <span class="line__acts">
+    @if (monster()) {
+      <button
+        type="button"
+        class="details"
+        [attr.aria-expanded]="expanded()"
+        [attr.aria-controls]="expanded() ? panel() : null"
+        (click)="toggle()"
+      >
+        Details <span class="visually-hidden">of {{ name() }}</span>
+      </button>
+    } @else {
+      <!-- Keeps the room, so nothing moves when the list comes. -->
+      <span class="details details--none" aria-hidden="true">Details</span>
+    }
+    <ng-content select="[acts]" />
+  </span>
+</div>
+@if (expanded()) {
+  <div class="info" [id]="panel()">
+    <app-monster-details [monster]="monster()!" />
+  </div>
+}
