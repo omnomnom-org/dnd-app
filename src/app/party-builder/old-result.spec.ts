@@ -113,6 +113,12 @@ describe('what was changed between two fights', () => {
     expect(changedSince([], steps, [], 5)).toEqual(['three', 'four', 'five', 'six', 'seven']);
   });
 
+  it('leaves out the count of the party, which may not be so any more', () => {
+    expect(changedSince([], [{ text: 'Wren is added. 3 of 6.' }], [], 5)).toEqual([
+      'Wren is added.',
+    ]);
+  });
+
   it('says none of them once a step from then has been undone', () => {
     expect(changedSince(steps.slice(0, 3), [...steps.slice(0, 2), steps[4]], [], 5)).toEqual([]);
   });

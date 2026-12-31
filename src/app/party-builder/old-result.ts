@@ -1,5 +1,6 @@
 import { sameHero } from '../core/party/party-draft';
 import { FightSettings, Hero, crText, fightOf, DIFFICULTIES } from '../core/party/party.model';
+import { uncounted } from './bar-text';
 import { Change } from './party-editing';
 
 /** The form as it was when a result was asked for. */
@@ -44,10 +45,21 @@ export function changedSince(
   const mark = then.at(-1);
   const from = mark ? now.indexOf(mark) + 1 : 0;
   if (mark && !from) return [];
-  return now
-    .slice(from)
-    .slice(-most)
-    .map((change) => namedChange(change, heroes));
+  return (
+    now
+      .slice(from)
+      .slice(-most)
+      // A count of the party that was so then would read as the count now.
+      .map((change) => uncounted(namedChange(change, heroes)))
+  );
+}
+
+/** What to say was changed since a fight, where its result is called old. */
+export function changesNote(then: AskedAt, now: AskedAt): string {
+  return (
+    changedSince(then.changes, now.changes, now.heroes, 3).join(' ') ||
+    `You changed ${changedWhat(then, now)}.`
+  );
 }
 
 export function betweenFights(then: AskedAt, now: AskedAt, heroes: readonly Hero[]): Between {
