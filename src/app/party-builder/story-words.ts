@@ -247,7 +247,7 @@ export function monsterSaid({ count, node }: Monster, runs: number): string {
 }
 
 // One monster is brought down in a number of fights; of several, a number are.
-function broughtDown(count: number, node: StoryNode, runs: number): string {
+export function broughtDown(count: number, node: StoryNode, runs: number): string {
   if (count === 1) {
     return node.wentDownFights
       ? `It was brought down in ${node.wentDownFights} of ${runs} fights.`
