@@ -40,6 +40,8 @@ export interface FightFacts {
   xp: number | null;
   budget: Budget | null;
   enemies: Opponent[];
+  /** The XP spent against the plain budget, as a difference in percent. */
+  reachedPercent: number | null;
   sameAsUnchanged: boolean;
   warnings: string[];
 }
@@ -151,6 +153,7 @@ function fightOf(answer: Json): FightFacts {
         count: num(enemy['count']) ?? 1,
       }))
       .filter((enemy) => enemy.slug),
+    reachedPercent: num(challenge['reachedPercent']),
     sameAsUnchanged: challenge['sameAsUnchanged'] === true,
     warnings: arr(difficulty['warnings'])
       .map((warning) => str(obj(warning)['text']))
@@ -228,7 +231,8 @@ export function chanceOf(wins: number, runs: number): Chance {
   const low = Math.round(lo * 100);
   const high = Math.round(hi * 100);
   return {
-    headline: `${point}%`,
+    // 99.8% is not 99%, and not yet 100%.
+    headline: Math.round((wins / runs) * 100) === 100 ? 'more than 99%' : `${point}%`,
     sentence: `of ${runs} fights won. With this many fights the true number lies most likely between ${low}% and ${high}%.`,
     point,
     lo: low,
@@ -245,15 +249,17 @@ export function memberLine(member: MemberResult): string {
 }
 
 const SOURCES: Record<string, string> = {
-  role: 'Chosen by role',
-  standard: 'Standard for the class',
+  role: 'By role',
+  standard: 'Class standard',
 };
 
 export function filledLine(group: MemberResult['filled'][number]): string {
   return `${SOURCES[group.from] ?? 'Filled in'}: ${group.items.join(', ')}.`;
 }
 
-/** How far the found monsters are from the book's budget, in percent. */
+// For an answer without `challenge.reachedPercent`; rounds as the contract does,
+// half away from zero.
 export function reachedPercent(xp: number, budget: number): number {
-  return Math.round((xp / budget - 1) * 100);
+  const percent = ((xp - budget) * 100) / budget;
+  return Math.sign(percent) * Math.round(Math.abs(percent)) || 0;
 }

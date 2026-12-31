@@ -29,6 +29,7 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('Loot Generator');
     expect(fixture.nativeElement.textContent).toContain('Loot Splitter');
     expect(fixture.nativeElement.textContent).toContain('Party Builder');
+    expect(fixture.nativeElement.querySelector('.nav-desktop a[href="/party"]')).toBeTruthy();
   });
 
   it('renders the site footer after the main content', () => {

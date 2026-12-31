@@ -142,22 +142,76 @@ describe('PartyService', () => {
     expect(last().waking).toBe(false);
     vi.advanceTimersByTime(1000);
     expect(last().wait?.seconds).toBe(59);
-    vi.advanceTimersByTime(59_000);
+    // Longer than the simulator would take to wake: waiting is not waking.
+    vi.advanceTimersByTime(3000);
+    expect(last().waking).toBe(false);
+    vi.advanceTimersByTime(56_000);
     answerStep(50);
     run.unsubscribe();
     request();
   });
 
   it.each([
-    ['busy', 429, 'The simulator is busy with other people’s fights. Try again in a moment.'],
-    ['restarting', 503, 'The simulator is restarting. Try again in a minute.'],
-  ])('has its own sentence for %s', (code, status, message) => {
+    [
+      'busy',
+      429,
+      'The simulator is busy with other people’s fights.',
+      'The simulator is busy with other people’s fights. Try again in a moment.',
+    ],
+    [
+      'restarting',
+      503,
+      'The simulator is restarting.',
+      'The simulator is restarting. Try again in a minute.',
+    ],
+    ['', 429, 'Too many fights at once.', 'Too many fights at once. Try again in a moment.'],
+  ])('has its own sentence for "%s"', (code, status, waiting, message) => {
     play();
     fail(status, { code }, { 'Retry-After': '1' });
-    expect(last().wait?.message).toBe(message);
+    // The countdown says when, so the wait does not say "try again" too.
+    expect(last().wait?.message).toBe(waiting);
     vi.advanceTimersByTime(1000);
     fail(status, { code }, { 'Retry-After': '1' });
     expect(last().failure?.message).toBe(message);
+  });
+
+  it('waits a minute after a 429 without Retry-After', () => {
+    play();
+    fail(429);
+    expect(last().wait?.seconds).toBe(60);
+    vi.advanceTimersByTime(60_000);
+    answerStep(50);
+    run.unsubscribe();
+    request();
+  });
+
+  it('never waits longer than a minute', () => {
+    play();
+    fail(429, {}, { 'Retry-After': '3600' });
+    expect(last().wait?.seconds).toBe(60);
+    vi.advanceTimersByTime(60_000);
+    answerStep(50);
+    run.unsubscribe();
+    request();
+  });
+
+  it('counts a wait against the 45 seconds', () => {
+    play();
+    answerStep(50);
+    fail(429, {}, { 'Retry-After': '60' });
+    vi.advanceTimersByTime(60_000);
+    answerStep(150);
+    expect(last()).toMatchObject({ playing: false, result: { runs: 200 } });
+    http.expectNone(SIMULATE_URL);
+  });
+
+  it.each([400, 413, 422])('takes a %i as a refusal of the fight', (status) => {
+    play();
+    fail(status);
+    expect(last()).toMatchObject({
+      playing: false,
+      failure: { kind: 'refused', message: 'The simulator cannot play this fight.' },
+    });
   });
 
   it('does not ask a closed page again', () => {

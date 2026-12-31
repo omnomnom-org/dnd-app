@@ -54,6 +54,58 @@ describe('mockPartyInterceptor', () => {
   });
 });
 
+describe('the made-up answers', () => {
+  const party = (...levels: number[]) =>
+    levels.map((level, i): Hero => ({
+      id: i,
+      name: `H ${i}`,
+      classSlug: 'rogue',
+      role: 'burst',
+      level,
+    }));
+  const challenged = (heroes: Hero[], percent: number) =>
+    simulate(
+      buildRequest(
+        heroes,
+        { kind: 'difficulty', difficulty: 'moderate', percent, shape: 'mixed' },
+        { runs: 50, seed: 1 },
+      ),
+    );
+
+  it('say what a challenge reached, against the plain budget', () => {
+    const { challenge } = challenged(party(5, 5, 5, 5, 5, 5), 100);
+    // 6 x 750 = 4500 plain; twice that buys 20 ogres of 450 XP.
+    expect(challenge).toMatchObject({
+      budget: 4500,
+      xp: 9000,
+      shape: 'mixed',
+      percent: 100,
+      reachedPercent: 100,
+      sameAsUnchanged: false,
+    });
+  });
+
+  it('say when the percentage changed no monster', () => {
+    // 900 XP buys two ogres, and so does 1125.
+    expect(challenged(party(1, 1, 1, 1, 1, 1), 25).challenge!.sameAsUnchanged).toBe(true);
+  });
+
+  it('warn about a monster above the lowest level and about too many', () => {
+    const codes = (heroes: Hero[], slug: string, count: number) =>
+      simulate(
+        buildRequest(
+          heroes,
+          { kind: 'monsters', picks: [{ slug, name: slug, cr: 0, count }] },
+          { runs: 50, seed: 1 },
+        ),
+      ).difficulty.warnings.map((warning) => warning.code);
+    expect(codes(party(9, 4), 'troll', 1)).toEqual(['creature-above-party-level']);
+    expect(codes(party(9, 5), 'troll', 1)).toEqual([]);
+    expect(codes(party(9, 9), 'wolf', 4)).toEqual([]);
+    expect(codes(party(9, 9), 'wolf', 5)).toEqual(['many-creatures']);
+  });
+});
+
 describe('the partyPage switch', () => {
   it('is off in production', () => {
     expect(production).toBeNull();

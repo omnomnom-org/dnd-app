@@ -24,7 +24,9 @@ describe('FightPicker', () => {
     fixture.detectChanges();
   };
   const list = async (items: object[], nextCursor: string | null = null) => {
-    http.expectOne((r) => r.url === '/api/party/monsters').flush({ items, nextCursor });
+    const request = http.expectOne((r) => r.url === '/api/party/monsters');
+    expect(request.request.params.get('limit')).toBe('20');
+    request.flush({ items, nextCursor });
     await settle();
   };
   const monsters = [
@@ -91,6 +93,33 @@ describe('FightPicker', () => {
       .flush({}, { status: 502, statusText: 'No' });
     await settle();
     expect(page.textContent).toContain('The monster list did not load');
+
+    page.querySelector<HTMLButtonElement>('app-load-error button')!.click();
+    await settle();
+    await list(monsters);
+    expect(page.textContent).toContain('Wolf');
+    expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
+  });
+
+  it('keeps the focus in the list when a picked monster is removed', async () => {
+    const pick = (slug: string, name: string) => ({ slug, name, cr: 1, count: 1 });
+    fixture.componentRef.setInput('settings', {
+      ...DEFAULT_FIGHT,
+      mode: 'monsters',
+      picks: [pick('wolf', 'Wolf'), pick('ogre', 'Ogre'), pick('troll', 'Troll')],
+    });
+    fixture.detectChanges();
+    const remove = async (name: string) => {
+      page.querySelector(`[aria-label="Remove ${name}"]`)!.closest('button')!.click();
+      await settle();
+    };
+
+    await remove('Ogre');
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('How many: Troll');
+    await remove('Troll');
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('How many: Wolf');
+    await remove('Wolf');
+    expect(document.activeElement).toBe(page.querySelector('input[type="search"]'));
   });
 
   it('writes the difficulty, percentage and kind of group into the settings', () => {
@@ -98,7 +127,9 @@ describe('FightPicker', () => {
     fixture.detectChanges();
     page.querySelector<HTMLInputElement>('input[name="difficulty"][value="high"]')!.click();
     page.querySelector<HTMLInputElement>('input[name="shape"][value="swarm"]')!.click();
+    expect(page.textContent).toContain('Harder or easier than that');
     const percent = page.querySelector('select')!;
+    expect(percent.selectedOptions[0].text).toBe('As the book says');
     percent.value = '-25';
     percent.dispatchEvent(new Event('change'));
     expect(settings()).toMatchObject({ difficulty: 'high', shape: 'swarm', percent: -25 });

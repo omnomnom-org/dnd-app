@@ -54,6 +54,12 @@ summary::after {
   font-weight: 600;
   color: var(--text-muted);
 }
+// On a phone half the card is too narrow for "Steady damage".
+@media (max-width: 599px) {
+  .hero__field--wide {
+    grid-column: 1 / -1;
+  }
+}
 .hero__actions {
   grid-column: 1 / -1;
   display: flex;

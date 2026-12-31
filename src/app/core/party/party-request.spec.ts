@@ -66,12 +66,19 @@ describe('findProblem', () => {
     expect(findProblem([hero], byName)).toBeNull();
   });
 
-  it('names what is missing', () => {
-    expect(findProblem([], byDifficulty)).toBe('Add a character first.');
-    expect(findProblem([{ ...hero, name: '  ' }], byDifficulty)).toBe(
-      'Every character needs a name.',
-    );
-    expect(findProblem([hero], { kind: 'monsters', picks: [] })).toBe('Pick at least one monster.');
+  it('names what is missing, and where', () => {
+    expect(findProblem([], byDifficulty)).toEqual({
+      field: 'party',
+      message: 'Add a character first.',
+    });
+    expect(findProblem([{ ...hero, name: '  ' }], byDifficulty)).toEqual({
+      field: 'party',
+      message: 'Every character needs a name.',
+    });
+    expect(findProblem([hero], { kind: 'monsters', picks: [] })).toEqual({
+      field: 'enemies',
+      message: 'Pick at least one monster.',
+    });
   });
 
   it('allows 30 monsters and not 31', () => {
@@ -80,6 +87,6 @@ describe('findProblem', () => {
       picks: [{ slug: 'wolf', name: 'Wolf', cr: 0.25, count }],
     });
     expect(findProblem([hero], of(30))).toBeNull();
-    expect(findProblem([hero], of(31))).toBe('Pick 30 monsters or fewer.');
+    expect(findProblem([hero], of(31))?.message).toBe('Pick 30 monsters or fewer.');
   });
 });

@@ -37,7 +37,6 @@ export class FightResult {
   readonly retry = output();
 
   protected readonly allRuns = ALL_RUNS;
-  protected readonly filledLine = filledLine;
 
   protected readonly result = computed(() => this.state()?.result ?? null);
 
@@ -66,15 +65,21 @@ export class FightResult {
         `By the book a Low fight for this party is worth ${count(budget.low)} XP, a Moderate one ${count(budget.moderate)} and a High one ${count(budget.high)}.`,
       );
     }
-    if (xp !== null && budget && fight?.kind === 'difficulty') {
+    if (fight?.kind === 'difficulty') {
       const difficulty = DIFFICULTIES.find((d) => d.value === fight.difficulty)!.label;
       const asked = fight.percent;
-      const reached = reachedPercent(xp, budget[fight.difficulty]);
-      const askedText = asked ? `, ${Math.abs(asked)}% ${asked > 0 ? 'more' : 'less'}` : '';
-      const reachedText = reached
-        ? `come to ${Math.abs(reached)}% ${reached > 0 ? 'more' : 'less'}`
-        : 'come to exactly that';
-      lines.push(`You asked for ${difficulty}${askedText}; these monsters ${reachedText}.`);
+      const reached =
+        facts.reachedPercent ??
+        (xp !== null && budget ? reachedPercent(xp, budget[fight.difficulty]) : null);
+      if (reached !== null) {
+        const askedText = asked ? `, ${Math.abs(asked)}% ${asked > 0 ? 'more' : 'less'}` : '';
+        const reachedText = reached
+          ? `${Math.abs(reached)}% ${reached > 0 ? 'more' : 'less'} than a plain ${difficulty} fight`
+          : `the plain ${difficulty} budget`;
+        lines.push(
+          `You asked for ${difficulty}${askedText}; these monsters come to ${reachedText}.`,
+        );
+      }
     }
     if (facts.sameAsUnchanged && fight?.kind === 'difficulty' && fight.percent !== 0) {
       lines.push('No group fits the change. This is the same fight.');
@@ -90,11 +95,14 @@ export class FightResult {
       name: heroes[i]?.name.trim() ?? '',
       line: memberLine(member),
       sheet: sheetLine(member),
+      gear: member.filled.map(filledLine).join(' '),
       member,
       notes: member.notes.filter((note) => note.code !== 'role-incomplete'),
       limits: limitsOf(heroes[i], member),
     }));
   });
+
+  protected readonly hasSheet = computed(() => this.members().some((row) => row.sheet));
 
   /** Said once for the party, not on every character. */
   protected readonly roleNote = computed(
@@ -111,10 +119,12 @@ export class FightResult {
     if (state.wait) return `${state.wait.message} Trying again shortly.`;
     if (state.waking) return 'The simulator is waking up. This can take up to two minutes.';
     const chance = this.chance();
-    if (chance) {
-      const more = state.playing ? ' Still playing.' : '';
-      return `${chance.headline}. ${chance.sentence}${more}`;
-    }
+    // "80% of 50 fights won.", but "at least 93%. The party won all 50 fights."
+    const stop = chance?.sentence.startsWith('of ') ? '' : '.';
+    const said = chance ? `${chance.headline}${stop} ${chance.sentence}` : '';
+    if (state.cancelled) return `Cancelled. ${said}`.trim();
+    if (state.failure && said) return `Stopped early. ${state.failure.message} ${said}`;
+    if (said) return state.playing ? `${said} Still playing.` : said;
     return state.playing ? 'Playing the fight.' : (state.failure?.message ?? '');
   });
 }
@@ -124,9 +134,7 @@ function sheetLine({ maxHp, ac }: MemberResult): string {
     maxHp === null ? '' : `${maxHp} Hit Points`,
     ac === null ? '' : `Armor Class ${ac}`,
   ].filter(Boolean);
-  return parts.length
-    ? `${parts.join(', ')}. Compare with your sheet; they cannot be typed in yet.`
-    : '';
+  return parts.length ? `${parts.join(', ')}.` : '';
 }
 
 // What the page knows is missing. The simulator's own word on the ranger wins.

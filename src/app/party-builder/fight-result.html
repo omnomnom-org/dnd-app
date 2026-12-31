@@ -1,4 +1,4 @@
-<h2 class="party-title">How it went</h2>
+<h2 class="party-title result-title" tabindex="-1">How it went</h2>
 <p class="visually-hidden" role="status">{{ announcement() }}</p>
 
 @if (state(); as s) {
@@ -17,11 +17,17 @@
           Playing the fight…
         }
       </p>
-      <button type="button" class="btn btn--ghost" (click)="cancelled.emit()">Cancel</button>
+      <button type="button" class="btn btn--ghost progress__cancel" (click)="cancelled.emit()">
+        Cancel
+      </button>
     </div>
     @if (!result()) {
       <app-skeleton height="5rem" />
     }
+  }
+
+  @if (s.cancelled && !result()) {
+    <p class="hint">Play a fight to see how it goes.</p>
   }
 
   @if (s.failure; as failure) {
@@ -65,6 +71,11 @@
     }
 
     <h3>What each one did, per fight</h3>
+    @if (hasSheet()) {
+      <p class="hint">
+        Compare Hit Points and Armor Class with your sheet; they cannot be typed in yet.
+      </p>
+    }
     <ul class="members">
       @for (row of members(); track row.id) {
         <li>
@@ -73,8 +84,8 @@
           @if (row.sheet) {
             <p class="hint">{{ row.sheet }}</p>
           }
-          @for (group of row.member.filled; track group.from) {
-            <p class="hint">{{ filledLine(group) }}</p>
+          @if (row.gear) {
+            <p class="hint">{{ row.gear }}</p>
           }
           @for (note of row.notes; track $index) {
             <p class="hint">{{ note.text }}</p>

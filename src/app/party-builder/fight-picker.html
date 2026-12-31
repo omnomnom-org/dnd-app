@@ -1,7 +1,7 @@
 <h2 class="party-title" id="fight-title">The fight</h2>
 
 @if (errors().length) {
-  <ul class="errors" role="alert">
+  <ul class="errors" role="alert" tabindex="-1">
     @for (error of errors(); track $index) {
       <li>{{ error }}</li>
     }
@@ -48,7 +48,7 @@
   </fieldset>
 
   <label class="field-label">
-    More or less experience budget
+    Harder or easier than that
     <select #percent class="field" (change)="set({ percent: +percent.value })">
       @for (p of percents; track p.value) {
         <option [value]="p.value" [selected]="p.value === settings().percent">{{ p.label }}</option>
@@ -89,7 +89,7 @@
     <app-load-error
       heading="The monster list did not load"
       message="The simulator did not answer. Your party and your picks stay."
-      (retry)="search.reload()"
+      (retry)="reload()"
     />
   } @else {
     <p class="visually-hidden" role="status">{{ found().length }} monsters found.</p>
@@ -126,7 +126,7 @@
     <h3 class="picked-title">In this fight: {{ total() }} of {{ maxMonsters }}</h3>
     <ul class="rows">
       @for (pick of settings().picks; track pick.slug) {
-        <li class="row">
+        <li class="row" [attr.data-pick]="pick.slug">
           <span class="row__name">
             {{ pick.name }} <span class="hint">CR {{ crText(pick.cr) }}</span>
           </span>

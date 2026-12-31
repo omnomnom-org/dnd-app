@@ -70,7 +70,7 @@ export const SHAPES: readonly { value: Shape; label: string }[] = [
   { value: 'mixed', label: 'Mixed' },
 ];
 
-/** More or less experience budget than the book says. */
+/** Harder or easier than the book's fight: more or less experience budget. */
 export const PERCENTS: readonly { value: number; label: string }[] = [
   { value: -50, label: '50% less' },
   { value: -25, label: '25% less' },

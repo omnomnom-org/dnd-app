@@ -13,7 +13,7 @@
     </div>
 
     @if (partyErrors().length) {
-      <ul #errorBox class="errors" role="alert" tabindex="-1">
+      <ul class="errors" role="alert" tabindex="-1">
         @for (error of partyErrors(); track $index) {
           <li>{{ error }}</li>
         }
@@ -89,7 +89,7 @@
 
     <section class="panel" aria-label="How it went">
       <app-fight-result
-        [state]="state()"
+        [state]="shown()"
         [played]="played()"
         (cancelled)="cancel()"
         (retry)="retry()"

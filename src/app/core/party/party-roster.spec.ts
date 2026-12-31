@@ -35,6 +35,33 @@ describe('the party', () => {
     expect(nextName(party, 'Ash')).toBe('Ash 2');
   });
 
+  it('copies the level and the role too', () => {
+    const [hero] = addHero([], 'fighter', 5);
+    const source = { ...hero, level: 9, role: 'sustained-dps' } as const;
+    expect(copyHero([source], source)[1]).toMatchObject({
+      classSlug: 'fighter',
+      level: 9,
+      role: 'sustained-dps',
+    });
+  });
+
+  it('gives a copy the next free number after the one it copies', () => {
+    const [hero] = addHero([], 'rogue', 5);
+    const agent = { ...hero, name: 'Agent 47' };
+    expect(copyHero([agent], agent)[1].name).toBe('Agent 48');
+    const two = [agent, { ...hero, id: 2, name: 'Agent 48' }];
+    expect(copyHero(two, agent)[2].name).toBe('Agent 49');
+    expect(fillParty([agent], agent).map((h) => h.name)).toEqual(
+      [47, 48, 49, 50, 51, 52].map((n) => `Agent ${n}`),
+    );
+  });
+
+  it('keeps a number too long to count as part of the name', () => {
+    const [hero] = addHero([], 'rogue', 5);
+    const huge = { ...hero, name: 'Unit 9007199254740993' };
+    expect(copyHero([huge], huge)[1].name).toBe('Unit 9007199254740993 1');
+  });
+
   it('keeps a copied name short enough', () => {
     expect(nextName([], 'x'.repeat(40))).toHaveLength(40);
   });

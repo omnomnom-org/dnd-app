@@ -1,3 +1,4 @@
+import { FieldError } from './party-errors';
 import {
   Challenge,
   Enemy,
@@ -12,13 +13,17 @@ import {
  * The only thing the page checks itself before it asks: what is empty. All other
  * rules are the simulator's.
  */
-export function findProblem(heroes: readonly Hero[], fight: Fight): string | null {
-  if (heroes.length === 0) return 'Add a character first.';
-  if (heroes.some((hero) => hero.name.trim() === '')) return 'Every character needs a name.';
+export function findProblem(heroes: readonly Hero[], fight: Fight): FieldError | null {
+  const party = (message: string) => ({ field: 'party', message });
+  const enemies = (message: string) => ({ field: 'enemies', message });
+  if (heroes.length === 0) return party('Add a character first.');
+  if (heroes.some((hero) => hero.name.trim() === '')) {
+    return party('Every character needs a name.');
+  }
   if (fight.kind === 'monsters') {
-    if (fight.picks.length === 0) return 'Pick at least one monster.';
+    if (fight.picks.length === 0) return enemies('Pick at least one monster.');
     if (fight.picks.reduce((sum, pick) => sum + pick.count, 0) > MAX_MONSTERS) {
-      return `Pick ${MAX_MONSTERS} monsters or fewer.`;
+      return enemies(`Pick ${MAX_MONSTERS} monsters or fewer.`);
     }
   }
   return null;

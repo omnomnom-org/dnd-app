@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   computed,
   inject,
   input,
@@ -26,6 +28,7 @@ import { LoadError } from '../shared/browse/load-error';
 import { SearchBox } from '../shared/browse/search-box';
 import { Icon } from '../shared/icon/icon';
 import { Skeleton } from '../shared/skeleton/skeleton';
+import { focusAfterRender } from './focus-after-render';
 
 export const SEARCH_DELAY_MS = 300;
 
@@ -37,6 +40,9 @@ export const SEARCH_DELAY_MS = 300;
   styleUrl: './fight-picker.scss',
 })
 export class FightPicker {
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly settings = model.required<FightSettings>();
   readonly errors = input<readonly string[]>([]);
 
@@ -84,7 +90,20 @@ export class FightPicker {
   }
 
   protected remove(slug: string): void {
-    this.set({ picks: this.settings().picks.filter((pick) => pick.slug !== slug) });
+    const index = this.settings().picks.findIndex((pick) => pick.slug === slug);
+    const picks = this.settings().picks.filter((pick) => pick.slug !== slug);
+    this.set({ picks });
+    const next = picks[Math.min(index, picks.length - 1)];
+    this.focus(next ? `[data-pick="${next.slug}"] input` : 'input[type="search"]');
+  }
+
+  protected reload(): void {
+    this.search.reload();
+    this.focus('input[type="search"]');
+  }
+
+  private focus(selector: string): void {
+    focusAfterRender(this.host, selector, this.injector);
   }
 
   protected typeCount(pick: MonsterPick, raw: string): void {

@@ -12,6 +12,7 @@ import {
   takeWhile,
   timer,
 } from 'rxjs';
+import { FieldError } from './party-errors';
 import { buildRequest } from './party-request';
 import { PartyResult, readAnswer } from './party-result';
 import { STEPS, hasNextStep, laterEnemies, mergeResults } from './party-steps';
@@ -19,12 +20,14 @@ import { DEFAULT_LEVEL, Enemy, Fight, Hero, MonsterInfo, SimulateRequest } from 
 
 export const SIMULATE_URL = '/api/party/simulate';
 export const WAKING_AFTER_MS = 3000;
+/** However long the answer asks, the page waits no longer than this. */
+export const MAX_WAIT_SECONDS = 60;
 
 export interface Failure {
   message: string;
   /** `refused`: the simulator will not play this. `unreachable`: trying again may help. */
   kind: 'refused' | 'unreachable';
-  errors: { field: string; message: string }[];
+  errors: FieldError[];
 }
 
 export interface PlayState {
@@ -34,6 +37,8 @@ export interface PlayState {
   wait: { seconds: number; message: string } | null;
   result: PartyResult | null;
   failure: Failure | null;
+  /** Set by the page when the person stops the play. */
+  cancelled?: boolean;
 }
 
 interface Refusal extends Failure {
@@ -64,6 +69,8 @@ const SENTENCES: Record<string, string> = {
 };
 
 const NO_ANSWER = 'The simulator did not answer. Nothing is lost.';
+// Left out while the countdown says the same.
+const ADVICE = / Try again[^.]*\.$/;
 
 export function readProblem(error: unknown): Refusal {
   const response = error instanceof HttpErrorResponse ? error : null;
@@ -93,7 +100,7 @@ export function readProblem(error: unknown): Refusal {
   let retryAfter: number | null = null;
   if (code !== 'closed' && [429, 502, 503].includes(status)) {
     const header = Number.parseInt(response?.headers.get('Retry-After') ?? '', 10);
-    retryAfter = header > 0 ? header : status === 429 ? 60 : 5;
+    retryAfter = Math.min(MAX_WAIT_SECONDS, header > 0 ? header : status === 429 ? 60 : 5);
   }
   return {
     message: message ?? NO_ANSWER,
@@ -196,12 +203,13 @@ export class PartyService {
         if (again || retryAfter === null) {
           return of({ ...idle, playing: false, result: soFar, failure });
         }
+        const reason = failure.message.replace(ADVICE, '');
         const countdown = timer(0, 1000).pipe(
           takeWhile((tick) => tick < retryAfter),
           map((tick) => ({
             ...idle,
             result: soFar,
-            wait: { seconds: retryAfter - tick, message: failure.message },
+            wait: { seconds: retryAfter - tick, message: reason },
           })),
         );
         return concat(countdown, this.ask(body, soFar, true));

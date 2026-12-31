@@ -8,6 +8,7 @@ import {
   MonsterInfo,
   SimulateRequest,
 } from '../app/core/party/party.model';
+import { reachedPercent } from '../app/core/party/party-result';
 
 interface Monster extends MonsterInfo {
   cr: number;
@@ -82,6 +83,30 @@ function groupFor(budget: number, shape: string): Enemy[] {
   return [{ monsterSlug: found.slug, count }];
 }
 
+// Below the lowest budget that holds the XP; `easy`, at most half of Low, is the simulator's own.
+function ratingOf(xp: number, budget: Record<Difficulty, number>): string {
+  if (xp <= budget.low / 2) return 'easy';
+  return (['low', 'moderate', 'high'] as const).find((d) => xp <= budget[d]) ?? 'above-high';
+}
+
+function warningsFor(request: SimulateRequest, found: { cr: number; count: number }[]) {
+  const lowest = Math.min(...request.party.map((member) => member.level));
+  const warnings = [];
+  if (found.reduce((sum, e) => sum + e.count, 0) > 2 * request.party.length) {
+    warnings.push({
+      code: 'many-creatures',
+      text: 'There are more than two monsters for each character.',
+    });
+  }
+  if (found.some((e) => e.cr > lowest)) {
+    warnings.push({
+      code: 'creature-above-party-level',
+      text: 'A monster’s Challenge Rating is higher than a character’s level.',
+    });
+  }
+  return warnings;
+}
+
 export function simulate(request: SimulateRequest) {
   const levels = request.party.reduce((sum, member) => sum + member.level, 0);
   const budget = {
@@ -134,7 +159,7 @@ export function simulate(request: SimulateRequest) {
             {
               field: 'role',
               code: 'role-incomplete',
-              text: 'Feats, items and species of the role are not chosen yet.',
+              text: 'A role only sets the weapon and the way of fighting so far.',
             },
             ...(ranger
               ? [
@@ -152,19 +177,21 @@ export function simulate(request: SimulateRequest) {
     difficulty: {
       xp,
       budget,
-      warnings: found.some((e) => e.cr > request.party[0].level)
-        ? [
-            {
-              code: 'cr-above-level',
-              text: 'A monster’s Challenge Rating is higher than the party’s level.',
-            },
-          ]
-        : [],
+      rating: ratingOf(xp, budget),
+      crOfOneMonster: Math.max(0, ...MONSTERS.filter((m) => m.xp <= xp).map((m) => m.cr)),
+      warnings: warningsFor(request, found),
     },
     ...(challenge && {
       challenge: {
+        budget: budget[challenge.difficulty],
         xp,
-        sameAsUnchanged: false,
+        shape: challenge.shape,
+        percent: challenge.percent,
+        // A difference, as `percent` is: 20 means 120% of the plain budget.
+        reachedPercent: reachedPercent(xp, budget[challenge.difficulty]),
+        sameAsUnchanged:
+          JSON.stringify(groupFor(budget[challenge.difficulty], challenge.shape)) ===
+          JSON.stringify(enemies),
         enemies: found.map(({ slug, name, cr, count }) => ({ monsterSlug: slug, name, cr, count })),
       },
     }),

@@ -46,8 +46,13 @@ describe('chanceOf', () => {
   });
 
   it('does not round one lost or one won fight away', () => {
-    expect(chanceOf(499, 500).headline).toBe('99%');
     expect(chanceOf(1, 500).headline).toBe('1%');
+  });
+
+  it('says "more than 99%" where 99% would be less than what was counted', () => {
+    expect(chanceOf(499, 500).headline).toBe('more than 99%');
+    expect(chanceOf(498, 500).headline).toBe('more than 99%');
+    expect(chanceOf(497, 500).headline).toBe('99%');
   });
 
   it('keeps the range inside 0 and 1', () => {
@@ -121,8 +126,8 @@ describe('readAnswer', () => {
     const [hero] = readAnswer(answer)!.members;
     expect(hero.filled.map(filledLine)).toEqual([
       'Filled in: STR 16, DEX 12.',
-      'Chosen by role: Longsword, great weapon fighting style.',
-      'Standard for the class: no armor.',
+      'By role: Longsword, great weapon fighting style.',
+      'Class standard: no armor.',
     ]);
   });
 
@@ -141,6 +146,7 @@ describe('readAnswer', () => {
         warnings: [{ code: 'new', text: 'Careful.' }],
       },
       challenge: {
+        reachedPercent: -4,
         sameAsUnchanged: true,
         enemies: [{ monsterSlug: 'troll', name: 'Troll', cr: 5, count: 2 }],
       },
@@ -149,10 +155,23 @@ describe('readAnswer', () => {
       xp: 3600,
       budget: { low: 2000, moderate: 3000, high: 4400 },
       enemies: [{ slug: 'troll', name: 'Troll', cr: 5, count: 2 }],
+      reachedPercent: -4,
       sameAsUnchanged: true,
       warnings: ['Careful.'],
     });
+  });
+
+  it('works out how far the monsters are from the budget, rounding half away from zero', () => {
     expect(reachedPercent(3600, 3000)).toBe(20);
+    expect(reachedPercent(2870, 3000)).toBe(-4);
+    expect(reachedPercent(1125, 1000)).toBe(13);
+    expect(reachedPercent(875, 1000)).toBe(-13);
+    expect(reachedPercent(2999, 3000)).toBe(0);
+  });
+
+  it('counts a share of the fights as a whole number of wins', () => {
+    // 0.58 * 50 is 28.999999999999996.
+    expect(readAnswer({ ...answer, winRate: { point: 0.58 } })!.wins).toBe(29);
   });
 
   it.each([

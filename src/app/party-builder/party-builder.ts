@@ -4,13 +4,12 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  afterNextRender,
   computed,
   inject,
   signal,
-  viewChild,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
+import { FieldError, aboutFight, memberErrorText, memberIndex } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
 import {
@@ -31,7 +30,14 @@ import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
+import { focusAfterRender } from './focus-after-render';
 import { HeroCard } from './hero-card';
+
+/** The form as it was when Play was last tapped. */
+interface Asked {
+  heroes: readonly Hero[];
+  fight: FightSettings;
+}
 
 @Component({
   selector: 'app-party-builder',
@@ -58,30 +64,54 @@ export class PartyBuilder {
   protected readonly fight = signal<FightSettings>(DEFAULT_FIGHT);
   protected readonly state = signal<PlayState | null>(null);
   protected readonly played = signal<Played | null>(null);
-  private readonly problem = signal<string | null>(null);
+  private readonly problem = signal<FieldError | null>(null);
+  private readonly asked = signal<Asked | null>(null);
 
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
 
-  // Errors about the monsters stand at the fight, all others above the cards.
-  private readonly refused = computed(() => {
+  // Why the last Play was not played. An error goes away when what it is about changes.
+  private readonly errors = computed<FieldError[]>(() => {
+    const asked = this.asked();
+    if (!asked) return [];
+    const problem = this.problem();
     const failure = this.state()?.failure;
-    if (failure?.kind !== 'refused') return [];
-    return failure.errors.length ? failure.errors : [{ field: '', message: failure.message }];
+    let errors: FieldError[] = problem ? [problem] : [];
+    if (!problem && failure?.kind === 'refused') {
+      errors = failure.errors.length ? failure.errors : [{ field: '', message: failure.message }];
+    }
+    const heroes = this.heroes();
+    const sameParty = heroes === asked.heroes;
+    const sameFight = this.fight() === asked.fight;
+    return errors.flatMap((error) => {
+      const { field, message } = error;
+      if (aboutFight(field)) return sameFight ? [error] : [];
+      const index = memberIndex(field);
+      // The simulator numbers the party it was sent, which "Try again" keeps.
+      const sent = index === null ? undefined : this.played()?.heroes[index];
+      if (!sent) return sameParty && (field !== '' || sameFight) ? [error] : [];
+      const before = asked.heroes.find((hero) => hero.id === sent.id);
+      return before && heroes.includes(before)
+        ? [{ field, message: memberErrorText({ field, message }, sent.name.trim()) }]
+        : [];
+    });
   });
   protected readonly fightErrors = computed(() =>
-    this.refused()
-      .filter((error) => error.field.startsWith('enemies'))
+    this.errors()
+      .filter((error) => aboutFight(error.field))
       .map((error) => error.message),
   );
-  protected readonly partyErrors = computed(() => {
-    const own = this.problem();
-    const theirs = this.refused()
-      .filter((error) => !error.field.startsWith('enemies'))
-      .map((error) => error.message);
-    return own ? [own, ...theirs] : theirs;
-  });
+  protected readonly partyErrors = computed(() =>
+    this.errors()
+      .filter((error) => !aboutFight(error.field))
+      .map((error) => error.message),
+  );
 
-  private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
+  // A refusal whose reason is gone leaves nothing to say about that fight.
+  protected readonly shown = computed(() => {
+    const state = this.state();
+    const gone = state?.failure?.kind === 'refused' && !state.result && !this.errors().length;
+    return gone ? null : state;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.run?.unsubscribe());
@@ -146,8 +176,9 @@ export class PartyBuilder {
     const heroes = this.heroes();
     const fight = fightOf(this.fight());
     const problem = findProblem(heroes, fight);
-    this.problem.set(problem);
     if (problem) {
+      this.problem.set(problem);
+      this.asked.set({ heroes, fight: this.fight() });
       this.showErrors();
       return;
     }
@@ -157,23 +188,31 @@ export class PartyBuilder {
   /** The same fight again, as it was asked. */
   protected retry(): void {
     const played = this.played();
-    if (played) this.start(played);
+    if (!played) return;
+    this.start(played);
+    // "Try again" goes away with the failure it stood under.
+    this.focusResult();
   }
 
   protected cancel(): void {
     this.run?.unsubscribe();
-    this.state.update((state) =>
-      state?.result ? { ...state, playing: false, waking: false, wait: null } : null,
+    this.state.update(
+      (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
+    this.focusResult();
   }
 
   private start(played: Played): void {
     this.run?.unsubscribe();
     this.problem.set(null);
+    this.asked.set({ heroes: this.heroes(), fight: this.fight() });
     this.played.set(played);
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
+      // Asked before the page is redrawn: "Cancel" goes away with the end of the play.
+      const onCancel = !state.playing && !!document.activeElement?.matches('.progress__cancel');
       this.state.set(state);
       if (state.failure?.kind === 'refused' && !state.result) this.showErrors();
+      else if (onCancel) this.focusResult();
     });
   }
 
@@ -191,13 +230,16 @@ export class PartyBuilder {
     this.focus(`[data-hero="${id}"] summary`);
   }
 
-  private focus(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
-      injector: this.injector,
-    });
+  private focusResult(): void {
+    this.focus('.result-title');
   }
 
+  // The box above the party comes first in the page, then the one at the fight.
   private showErrors(): void {
-    afterNextRender(() => this.errorBox()?.nativeElement.focus(), { injector: this.injector });
+    this.focus('.errors');
+  }
+
+  private focus(selector: string): void {
+    focusAfterRender(this.host, selector, this.injector);
   }
 }

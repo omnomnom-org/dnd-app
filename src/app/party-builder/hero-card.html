@@ -7,7 +7,7 @@
   </summary>
 
   <div class="hero__body">
-    <label class="hero__field">
+    <label class="hero__field hero__field--wide">
       Name
       <input
         #nameField
@@ -41,7 +41,7 @@
         }
       </select>
     </label>
-    <label class="hero__field">
+    <label class="hero__field hero__field--wide">
       Role
       <select #roleField class="field" (change)="setRole(roleField.value)">
         @for (role of heroClass().roles; track role) {

@@ -21,6 +21,15 @@ describe('mergeResults', () => {
     expect(merged.members[0].alive).toBeCloseTo(whole.members[0].alive);
   });
 
+  it('weights healing and prevented turns by the number of fights', () => {
+    const [few, many] = [part(50, 25, 1), part(150, 75, 1)];
+    few.members[0] = { ...few.members[0], healing: 40, prevented: 2 };
+    many.members[0] = { ...many.members[0], healing: 20, prevented: 1 };
+    const [member] = mergeResults(few, many).members;
+    expect(member.healing).toBeCloseTo(25);
+    expect(member.prevented).toBeCloseTo(1.25);
+  });
+
   it('holds for all won and for none won', () => {
     expect(mergeResults(part(50, 50, 1), part(150, 150, 1)).wins).toBe(200);
     expect(mergeResults(part(50, 0, 1), part(150, 0, 1)).wins).toBe(0);

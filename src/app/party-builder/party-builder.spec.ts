@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { simulate } from '../../dev/party.fixture';
+import { MONSTERS, simulate } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { PartyBuilder } from './party-builder';
@@ -44,6 +44,18 @@ describe('PartyBuilder', () => {
   const answerAll = () => {
     for (let step = 0; step < 3; step++) answer();
   };
+  const fail = (status: number, body: object = {}) => {
+    http.expectOne(SIMULATE_URL).flush(body, { status, statusText: 'No' });
+    fixture.detectChanges();
+  };
+  const play = () => tap('Play the fight');
+  const select = (selector: string) => page.querySelector<HTMLElement>(selector);
+  const alert = (where: 'party' | 'fight') => select(`.${where} [role="alert"]`);
+  const choose = (selector: string) => {
+    select(selector)!.click();
+    fixture.detectChanges();
+  };
+  const pickMonsters = () => choose('input[name="fight-mode"]:not(:checked)');
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -180,22 +192,199 @@ describe('PartyBuilder', () => {
     expect(page.querySelector('.chance')).toBeTruthy();
   });
 
-  it('shows errors about monsters at the fight and all others above the cards', () => {
+  it('shows errors about the fight there and all others above the cards', () => {
     addRogue();
-    tap('Play the fight');
-    http.expectOne(SIMULATE_URL).flush(
-      {
-        errors: [
-          { field: 'party[0].name', message: 'Bad name.' },
-          { field: 'enemies[0]', message: 'Bad monster.' },
-        ],
-      },
-      { status: 422, statusText: 'No' },
-    );
+    play();
+    fail(422, {
+      errors: [
+        { field: 'party[0].level', message: 'Bad level.' },
+        { field: 'enemies[0]', message: 'Bad monster.' },
+        { field: 'challenge.shape', message: 'No such group.' },
+      ],
+    });
+    expect(alert('party')!.textContent!.trim()).toBe('Rogue 1: Bad level.');
+    expect(alert('fight')!.textContent).toContain('Bad monster.');
+    expect(alert('fight')!.textContent).toContain('No such group.');
+    expect(document.activeElement).toBe(alert('party'));
+    expect(text()).toContain('The fight was not played. The reason stands above.');
+  });
+
+  it('says whose name was refused, in words', () => {
+    addRogue();
+    tap('Copy Rogue 1');
+    type(page.querySelectorAll<HTMLInputElement>('.hero input[type="text"]')[1], 'Bo 🗡');
+    play();
+    fail(422, { errors: [{ field: 'party[1].name', message: 'must match "[\\p{L}]"' }] });
+    expect(alert('party')!.textContent).toContain('“Bo 🗡” cannot be used as a name.');
+    expect(alert('party')!.textContent).not.toContain('must match');
+  });
+
+  it('says at the fight that a monster is missing, and moves the focus there', () => {
+    addRogue();
+    pickMonsters();
+    play();
+    expect(alert('party')).toBeNull();
+    expect(alert('fight')!.textContent!.trim()).toBe('Pick at least one monster.');
+    expect(document.activeElement).toBe(alert('fight'));
+  });
+
+  it('takes an error away when what it is about changes', () => {
+    play();
+    expect(document.activeElement).toBe(alert('party'));
+    addRogue();
+    expect(alert('party')).toBeNull();
+
+    pickMonsters();
+    play();
+    type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
+    expect(alert('fight')).toBeTruthy();
+    pickMonsters();
+    expect(alert('fight')).toBeNull();
+  });
+
+  it('takes a refusal away with its reason, and keeps the other', () => {
+    addRogue();
+    play();
+    fail(422, {
+      errors: [
+        { field: 'party[0].level', message: 'Bad level.' },
+        { field: 'challenge', message: 'No such fight.' },
+      ],
+    });
+    choose('input[name="difficulty"][value="high"]');
+    expect(alert('fight')).toBeNull();
+    expect(alert('party')!.textContent).toContain('Bad level.');
+    type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
+    expect(alert('party')).toBeNull();
+    expect(text()).toContain('Play a fight to see how it goes.');
+    expect(text()).not.toContain('The reason stands above');
+  });
+
+  it.each([
+    ['the fight', () => choose('input[name="shape"][value="swarm"]')],
+    ['the party', () => addRogue()],
+  ])('takes a refusal without a field away when %s changes', (_, change) => {
+    addRogue();
+    play();
+    fail(422, { detail: 'Too large for one fight.' });
+    expect(alert('party')!.textContent).toContain('Too large for one fight.');
+    change();
+    expect(alert('party')).toBeNull();
+  });
+
+  it('sends the name, role and level typed in a card', () => {
+    addRogue();
+    const card = page.querySelector('.hero')!;
+    const [name, level] = card.querySelectorAll('input');
+    type(name, 'Vex');
+    type(level, '11');
+    type(card.querySelectorAll('select')[1], 'sustained-dps', 'change');
+    play();
+    expect(answer().party[0]).toMatchObject({ name: 'Vex', level: 11, role: 'sustained-dps' });
+    answer();
+    answer();
+  });
+
+  it('puts the level of the whole party into range', () => {
+    addRogue();
+    const level = page.querySelector<HTMLInputElement>('.party__level input')!;
+    type(level, '99');
+    type(level, '99', 'change');
+    expect(level.value).toBe('20');
+    expect(text()).toContain('Rogue 20, burst damage');
+    // The level does not change now, so only the page can put the field right.
+    type(level, '');
+    type(level, '', 'change');
+    expect(level.value).toBe('20');
+  });
+
+  it('keeps a card open when another one reports that it closed', () => {
+    addRogue();
+    tap('Copy Rogue 1');
+    const [first, second] = page.querySelectorAll('details');
+    first.dispatchEvent(new Event('toggle'));
     fixture.detectChanges();
-    expect(page.querySelector('.party [role="alert"]')!.textContent).toContain('Bad name.');
-    expect(page.querySelector('.party [role="alert"]')!.textContent).not.toContain('Bad monster.');
-    expect(page.querySelector('.fight [role="alert"]')!.textContent).toContain('Bad monster.');
+    expect([first.open, second.open]).toEqual([false, true]);
+  });
+
+  it('follows a new and a removed character with the focus', () => {
+    const summary = (i: number) => page.querySelectorAll('summary')[i];
+    addRogue();
+    expect(document.activeElement).toBe(summary(0));
+    tap('Copy Rogue 1');
+    tap('Copy Rogue 1');
+    expect(document.activeElement).toBe(summary(2));
+    tap('Remove Rogue 2');
+    expect(document.activeElement!.textContent).toContain('Rogue 3');
+    tap('Remove Rogue 3');
+    expect(document.activeElement!.textContent).toContain('Rogue 1');
+    tap('Remove Rogue 1');
+    expect(document.activeElement).toBe(select('.add-hero'));
+  });
+
+  it('moves the focus to the result when "Cancel" goes away', () => {
+    const heading = () => select('.result-title');
+    addRogue();
+    play();
+    button('Cancel').focus();
+    tap('Cancel');
+    http.expectOne(SIMULATE_URL);
+    expect(document.activeElement).toBe(heading());
+    expect(select('[role="status"]')!.textContent).toBe('Cancelled.');
+
+    play();
+    answer();
+    button('Cancel').focus();
+    answer();
+    expect(document.activeElement).toBe(button('Cancel'));
+    answer();
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('leaves the focus alone when the fight ends elsewhere', () => {
+    addRogue();
+    play();
+    button('Play the fight').focus();
+    answerAll();
+    expect(document.activeElement).toBe(button('Play the fight'));
+  });
+
+  it('stops asking when the page is left', () => {
+    addRogue();
+    play();
+    answer();
+    const second = http.expectOne(SIMULATE_URL);
+    fixture.destroy();
+    expect(second.cancelled).toBe(true);
+  });
+
+  it('tries again with the fight as it was asked, and moves the focus to the result', () => {
+    addRogue();
+    play();
+    fail(500);
+    addRogue();
+    choose('input[name="difficulty"][value="high"]');
+    tap('Try again');
+    expect(document.activeElement).toBe(select('.result-title'));
+    const body = answer();
+    expect(body.party).toHaveLength(1);
+    expect(body.challenge!.difficulty).toBe('moderate');
+    answer();
+    answer();
+  });
+
+  it('keeps the picked monsters for the later steps', () => {
+    addRogue();
+    pickMonsters();
+    fixture.componentInstance['fight'].update((fight) => ({
+      ...fight,
+      picks: [{ ...MONSTERS[0], count: 2 }],
+    }));
+    fixture.detectChanges();
+    play();
+    for (let step = 0; step < 3; step++) {
+      expect(answer().enemies).toEqual([{ monsterSlug: 'bandit', count: 2 }]);
+    }
   });
 
   it.each([
