@@ -68,7 +68,9 @@ b {
   }
 }
 @media (max-width: 599px) {
+  // Equal thirds, but the longest name is never broken in two.
   ul {
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
     gap: 0;
   }
   a {
