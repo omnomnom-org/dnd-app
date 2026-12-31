@@ -10,8 +10,10 @@
 .browse {
   margin: 0;
 }
+// Room for a finger above and below the words, without moving a line.
 .browse a {
   @include party-parts.as-link;
+  padding-block: 0.875rem;
 }
 @media (min-width: 900px) {
   .two {

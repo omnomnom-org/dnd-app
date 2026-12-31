@@ -124,6 +124,13 @@ legend {
 .search {
   display: flex;
 }
+// With large text the box gives way instead of leaving its panel.
+app-search-box {
+  min-width: 0;
+}
+select.field {
+  min-height: 2.75rem;
+}
 
 .rows {
   list-style: none;
