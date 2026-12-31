@@ -130,9 +130,10 @@ export class HeroEditor {
   }
 
   protected goBack(apply: (hero: Hero) => Partial<Hero>): void {
+    const near = this.current()?.near?.(this.hero()!) ?? [];
     this.changed.emit(apply(this.hero()!));
     // The button that was tapped goes away.
-    focusAfterRender(this.host, '#ed-title', this.injector);
+    focusAfterRender(this.host, [...near, '#ed-title'], this.injector);
   }
 
   protected close(): void {

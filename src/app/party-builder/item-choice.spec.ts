@@ -87,6 +87,21 @@ describe('choosing magic items', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
+  it('offers a dwarf the thrower that only a dwarf attunes to, and nobody else', () => {
+    const list = itemList('fighter', 5);
+    const items = [{ ...list.items[0], slug: 'dwarven-thrower', fits: false, needs: 'a dwarf' }];
+    for (const species of ['dwarf', 'elf']) {
+      show({ ...fighter, species: { species } });
+      for (const request of http.match((r) => r.url === ITEMS_URL)) {
+        request.flush({ ...list, items });
+      }
+      fixture.detectChanges();
+      click('.add');
+      const barred = find(option('dwarven-thrower')).getAttribute('aria-disabled');
+      expect(barred).toBe(species === 'dwarf' ? null : 'true');
+    }
+  });
+
   it('asks for the list, says how many are attuned, and keeps the choice closed', () => {
     show(fighter);
     expect(page.querySelector('app-skeleton')).toBeTruthy();

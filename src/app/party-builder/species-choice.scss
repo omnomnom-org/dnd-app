@@ -57,8 +57,13 @@ h3 {
 .one__name {
   font-weight: 700;
 }
+// Only the name is set as a heading is.
 .one__aside,
 .one__line {
+  font-family: var(--font-body);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.5;
   font-size: var(--text-sm);
   color: var(--text-muted);
 }

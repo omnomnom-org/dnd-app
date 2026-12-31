@@ -35,9 +35,13 @@
               <span class="one__aside">
                 @if (row.slug === chosen()) {
                   <span class="one__chosen">Chosen</span>
-                  <span class="visually-hidden">, </span>
                 }
-                Speed {{ row.speed }} feet
+                @if (row.speed) {
+                  @if (row.slug === chosen()) {
+                    <span class="visually-hidden">, </span>
+                  }
+                  <span>Speed {{ row.speed }} feet</span>
+                }
               </span>
               <span class="visually-hidden">, </span>
               <span class="one__line">{{ row.line }}</span>
@@ -53,6 +57,9 @@
                   <p class="hint">{{ row.comes }}</p>
                 }
               } @else {
+                @for (line of stray(); track line) {
+                  <p class="hint">{{ line }}</p>
+                }
                 @if (row.options.length) {
                   <fieldset
                     tabindex="-1"
@@ -178,9 +185,7 @@
           <span class="visually-hidden">, </span>
           <span class="human__value">{{ theirs.value }}</span>
           <span class="visually-hidden">, </span>
-          <span class="human__act">{{
-            picking() ? 'Close' : theirs.pick ? 'Change' : 'Choose'
-          }}</span>
+          <span class="human__act">{{ act() }}</span>
         </button>
         @if (picking()) {
           <app-pick-list

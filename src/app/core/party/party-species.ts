@@ -1,6 +1,7 @@
 // A character's species: the simulator's list for one class and level, and what
 // the page makes of it. Names, texts and grades are always the list's.
 
+import { FeatList } from './party-feats';
 import { FeatPick, Hero } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
@@ -21,6 +22,8 @@ export interface Trait {
 export interface SpeciesOption {
   slug: string;
   name: string;
+  /** Its own speed, where it differs or the list says it for each. */
+  speedFt?: number;
   traits: Trait[];
 }
 
@@ -59,7 +62,13 @@ const traits = (value: unknown): Trait[] =>
 function readOption(value: unknown): SpeciesOption {
   const option = obj(value);
   const slug = str(option['slug']);
-  return { slug, name: str(option['name']) || slug, traits: traits(option['traits']) };
+  const speedFt = num(option['speedFt']);
+  return {
+    slug,
+    name: str(option['name']) || slug,
+    ...(speedFt && { speedFt }),
+    traits: traits(option['traits']),
+  };
 }
 
 function readSpecies(value: unknown): Species {
@@ -103,10 +112,57 @@ export function withoutSpeciesFeat(feats: readonly FeatPick[] | undefined): Feat
 export const optionMissing = (species: Species, option: string | undefined): boolean =>
   species.options.length > 0 && !species.options.some((entry) => entry.slug === option);
 
+const ask = (word: string) => `Choose ${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
+
 /** "Choose a lineage", in the last word of what the list calls the choice. */
 export function optionAsk({ optionName }: Species): string {
-  const word = optionName?.split(' ').at(-1)?.toLowerCase() ?? 'option';
-  return `Choose ${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
+  return ask(optionName?.split(' ').at(-1)?.toLowerCase() ?? 'option');
+}
+
+/**
+ * The feat of a human that is no Origin feat. The choice offers none such, so only a kept party
+ * that was edited holds one.
+ */
+export function strayFeat(hero: Hero, list: FeatList | null | undefined): FeatPick | undefined {
+  const pick = speciesFeat(hero);
+  const feat = pick && list?.feats.find(({ slug }) => slug === pick.feat);
+  return feat && feat.category !== 'origin' ? pick : undefined;
+}
+
+/** A choice kept on a species that has none, likewise. */
+export function strayOption(hero: Hero, list: SpeciesList | null | undefined): string | undefined {
+  const pick = hero.species;
+  const species = pick && list?.species.find(({ slug }) => slug === pick.species);
+  return species && !species.options.length ? pick!.option : undefined;
+}
+
+/**
+ * The character as the page plays them: what is stray counts as not chosen. Nothing can be
+ * told of that before the list has loaded.
+ */
+export function asPlayed(
+  hero: Hero,
+  species: SpeciesList | null | undefined,
+  feats: FeatList | null | undefined,
+): Hero {
+  const feat = strayFeat(hero, feats);
+  const option = strayOption(hero, species);
+  if (!feat && !option) return hero;
+  const rest = feat && hero.feats!.filter((pick) => pick !== feat);
+  return {
+    ...hero,
+    ...(option && { species: { species: hero.species!.species } }),
+    ...(rest && { feats: rest.length ? rest : undefined }),
+  };
+}
+
+/**
+ * "Choose a lineage", from the simulator's "an elf has a lineage: name drow, ...", for when the
+ * list is not there to say it. Null for any other reason.
+ */
+export function optionAskIn(message: string): string | null {
+  const match = /^an? [\w-]+ has an? (?:[\w-]+ )*?([\w-]+): name /.exec(message);
+  return match ? ask(match[1]) : null;
 }
 
 /** Those a fight hears of first: played, then in part, then not yet. */
@@ -122,15 +178,21 @@ export function sortedTraits(list: readonly Trait[]): { shown: Trait[]; idle: Tr
   };
 }
 
+export const playedGrade = (grade: string) => grade === 'full' || grade === 'partial';
+
 /** Whether a fight hears of a trait at this level. */
 const counts = ({ grade, fromLevel }: Trait, level: number) =>
-  (grade === 'full' || grade === 'partial') && (fromLevel ?? 1) <= level;
+  playedGrade(grade) && (fromLevel ?? 1) <= level;
 
-/** What counts in a fight, by name: the traits, and the choice where one of its forms does. */
-export function inFight(species: Species, level: number): string[] {
-  const names = species.traits.filter((trait) => counts(trait, level)).map(({ name }) => name);
-  const chosen = species.options.some((option) =>
-    option.traits.some((trait) => counts(trait, level)),
+/**
+ * What counts in a fight, by name, each once: the traits, and those inside the choices without
+ * the choice's own name. Once one is chosen, only that one is looked at.
+ */
+export function inFight(species: Species, level: number, chosen?: string): string[] {
+  const played = (list: readonly Trait[]) => list.filter((trait) => counts(trait, level));
+  const picked = species.options.find((option) => option.slug === chosen);
+  const within = (picked ? [picked] : species.options).flatMap((option) =>
+    played(option.traits).map(({ name }) => name.replace(`: ${option.name}`, '')),
   );
-  return chosen && species.optionName ? [...names, species.optionName] : names;
+  return [...new Set([...played(species.traits).map(({ name }) => name), ...within])];
 }

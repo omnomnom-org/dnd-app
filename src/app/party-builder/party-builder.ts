@@ -24,6 +24,7 @@ import { addHero, copyHero, fillParty, moveHero, withClass } from '../core/party
 import { abilityAt, scoreProblem, withChange } from '../core/party/party-scores';
 import { ItemLists } from '../core/party/item-lists';
 import { ownItemField, withUsedItems } from '../core/party/party-items';
+import { asPlayed, optionAskIn } from '../core/party/party-species';
 import { sentHeroes } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -429,7 +430,11 @@ export class PartyBuilder {
   protected undo(): void {
     this.editing.undo();
     this.say('Undone.');
-    this.focus(this.editAt() ? '#ed-title' : '#party-title');
+    const at = this.editAt();
+    if (!at) return this.focus('#party-title');
+    const hero = this.edited();
+    const near = hero && this.parts.find((part) => part.id === at.part)?.near?.(hero);
+    this.focus([...(near || []), '#ed-title']);
   }
 
   private replace(next: Hero, text: string, key?: string, aloud = true): void {
@@ -479,8 +484,16 @@ export class PartyBuilder {
     this.setLevel(Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, highest + by)));
   }
 
+  // What the choices never offer is kept, and is not sent: it counts as not chosen.
+  private playedAs(hero: Hero): Hero {
+    return asPlayed(hero, this.know.species.listOf(hero), this.know.feats.listOf(hero));
+  }
+
   // A reason of the simulator that is about one character: who, in which part, where.
-  private about(error: FieldError, sent: Hero, hero: Hero): Reason {
+  private about(refused: FieldError, sent: Hero, hero: Hero): Reason {
+    // A missing choice is said as the page says it; the simulator's sentence lists slugs.
+    const ask = memberPath(refused.field) === 'species.option' && optionAskIn(refused.message);
+    const error = ask ? { field: refused.field, message: `${ask}.` } : refused;
     // What an error points at is named where its message does not: a spell or an ability.
     const slug = spellAt(error.field, sent.spells);
     const spell = slug && (this.spells.spell(slug)?.name ?? slug);
@@ -489,14 +502,16 @@ export class PartyBuilder {
     // The simulator counts the items it was sent; the page shows all the character has.
     const field = ownItemField(error.field, sent, hero);
     const path = memberPath(field);
-    const part = partAt(this.parts, hero, path);
+    // The simulator counts the feats of what it was sent.
+    const counted = this.playedAs(hero);
+    const part = partAt(this.parts, counted, path);
     return {
       field: error.field,
       message: memberErrorText(error, name, named, part.title.toLowerCase()),
       at: {
         id: hero.id,
         part: part.id,
-        control: part.control?.(hero, path),
+        control: part.control?.(counted, path),
         said: fieldErrorText(error, name, named),
         reported: { field, message: fieldErrorText(error, name, spell) },
       },
@@ -533,7 +548,13 @@ export class PartyBuilder {
     this.keepPercentage();
     const asked = { heroes, fight: this.fight() };
     this.resultOf.set(asked);
-    const sent = withUsedItems(sentHeroes(heroes, this.spells.listOf), this.itemLists.listOf);
+    const sent = withUsedItems(
+      sentHeroes(
+        heroes.map((hero) => this.playedAs(hero)),
+        this.spells.listOf,
+      ),
+      this.itemLists.listOf,
+    );
     this.start({ heroes: sent, fight }, asked);
   }
 

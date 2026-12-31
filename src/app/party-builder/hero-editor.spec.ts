@@ -5,8 +5,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationEnd, Router, Scroll } from '@angular/router';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { itemList } from '../../dev/party.fixture';
+import { itemList, speciesList } from '../../dev/party.fixture';
 import { ITEMS_URL } from '../core/party/item-lists';
+import { SPECIES_URL } from '../core/party/species-lists';
 import { PartyBuilder } from './party-builder';
 
 describe('the editor of one part of a character', () => {
@@ -236,6 +237,28 @@ describe('the editor of one part of a character', () => {
     await settle();
     expect(title()).toBe('Weapon');
     expect(document.activeElement).toBe(find('#ed-title'));
+  });
+
+  it('leaves the focus at the species after “No species” and after Undo', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    await openOn('species');
+    for (const request of http.match((r) => r.url === SPECIES_URL)) {
+      request.flush(speciesList('fighter', 1));
+    }
+    await settle();
+    const elf = () => find('.editor [id$="-elf"]');
+    click('.editor [id$="-elf"]');
+    click('.editor app-species-choice .choose');
+    await settle();
+
+    click('.editor__back');
+    await settle();
+    expect(document.activeElement).toBe(elf());
+
+    click('.editor__undo');
+    await settle();
+    expect(clean(elf())).toContain('Chosen');
+    expect(document.activeElement).toBe(elf());
   });
 
   it('says whether it is chosen, goes back in one touch, and undoes that', async () => {

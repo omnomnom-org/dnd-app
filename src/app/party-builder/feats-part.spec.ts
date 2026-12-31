@@ -216,3 +216,26 @@ describe('the feats from elsewhere', () => {
     expect(featRow(hero, 'background.raise')).toBe('background-1');
   });
 });
+
+describe('the feat from being human, which is picked under Species', () => {
+  const human: Hero = {
+    ...criminal,
+    species: { species: 'human' },
+    feats: [
+      { feat: 'alert', from: 'species' },
+      { feat: 'tough', from: 'other' },
+    ],
+  };
+
+  it('is named in the row, and not counted among the feats picked there', () => {
+    const line = featsPart.line(human, loaded);
+    expect(line.text).toContain('Alert');
+    expect(line.short).toBe('Criminal, 1 feat');
+  });
+
+  it('stays with the way back to the rules', () => {
+    const after = { ...human, ...featsPart.back!.apply(human) };
+    expect(after.background).toBeUndefined();
+    expect(after.feats).toEqual([{ feat: 'alert', from: 'species' }]);
+  });
+});

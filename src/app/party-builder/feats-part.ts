@@ -3,9 +3,9 @@
 
 import { sentFeats } from '../core/party/party-feats';
 import { nameOfSlug } from '../core/party/party-spells';
-import { speciesFeat } from '../core/party/party-species';
+import { asPlayed, speciesFeat } from '../core/party/party-species';
 import { ABILITIES, AbilityKey, FeatPick, Hero } from '../core/party/party.model';
-import { featFaults, rowOf } from './feat-faults';
+import { featFaults, orderOf, rowOf } from './feat-faults';
 import type { HeroPart, Know } from './hero-parts';
 import { listed } from './old-result';
 
@@ -35,7 +35,8 @@ export function raisePhrase(raise: readonly AbilityKey[]): string {
     .join(' and ');
 }
 
-const orderOf = (pick: FeatPick) => (pick.from === 'species' ? 0 : (pick.level ?? 99));
+/** Without a feat of a human that the choice does not offer: that one counts as not chosen. */
+const played = (hero: Hero, know: Know) => asPlayed(hero, null, know.feats.listOf(hero));
 
 /** Whether somebody picked anything here; the feat from being human is picked under Species. */
 const pickedHere = (hero: Hero) =>
@@ -44,7 +45,7 @@ const pickedHere = (hero: Hero) =>
 /** The feats that the fight gets: those that are given first, then by level. */
 function usedFeats(hero: Hero, know: Know): { slug: string; pick?: FeatPick }[] {
   const background = hero.background && know.feats.background(hero.background.slug);
-  const picks = (sentFeats(hero).feats ?? [])
+  const picks = (sentFeats(played(hero, know)).feats ?? [])
     .filter((pick) => pick.from !== 'background')
     .sort((a, b) => orderOf(a) - orderOf(b));
   return [
@@ -133,7 +134,7 @@ export const featsPart: HeroPart = {
   line(hero, know) {
     const { background } = hero;
     if (!pickedHere(hero)) {
-      const human = speciesFeat(hero);
+      const human = speciesFeat(played(hero, know));
       const given = human ? `, and ${pickName(human.feat, human, know)} from being human` : '';
       return { text: `By the rules${given}`, yours: false };
     }
@@ -184,7 +185,7 @@ export const featsPart: HeroPart = {
       }
     }
     issues.push(
-      ...featFaults(hero, list)
+      ...featFaults(played(hero, know), list)
         .filter(({ field }) => field !== `human-${hero.id}`)
         .map(({ text, field }) => ({ text, field, blocks: true })),
     );

@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -20,7 +21,9 @@ import {
   HUMAN,
   Species,
   Trait,
+  asPlayed,
   inFight,
+  playedGrade,
   sortedTraits,
   speciesFeat,
   withoutSpeciesFeat,
@@ -37,13 +40,22 @@ import { focusAfterRender } from './focus-after-render';
 import { injectKnow } from './hero-parts';
 import { listed } from './old-result';
 import { PickGroup, PickList } from './pick-list';
-import { speciesPart } from './species-part';
+import { speciesPart, strays } from './species-part';
+
+/** What the character has on top of the species that is theirs. */
+interface Theirs {
+  option?: string;
+  /** The feat of a human, as the list of feats knows it. */
+  feat?: { grade: string };
+}
 
 /** The one line of a shut species: what of it a fight hears of. */
-function fightLine(species: Species, level: number): string {
-  const names = inFight(species, level);
+function fightLine(species: Species, level: number, theirs?: Theirs): string {
+  const names = inFight(species, level, theirs?.option);
   // Their feat is not among the traits of the list: it is chosen with them.
-  if (species.slug === HUMAN) names.push('an Origin feat');
+  if (species.slug === HUMAN && (!theirs?.feat || playedGrade(theirs.feat.grade))) {
+    names.push('an Origin feat');
+  }
   return names.length
     ? `In a fight: ${listed(names)}.`
     : 'Nothing of theirs counts in a fight yet.';
@@ -56,15 +68,22 @@ const traitRow = (trait: Trait, level: number) => ({
   later: (trait.fromLevel ?? 1) > level ? `From level ${trait.fromLevel}` : '',
 });
 
-function rowsOf(species: Species, level: number) {
+function rowsOf(species: Species, level: number, theirs?: Theirs) {
   const rows = (traits: readonly Trait[]) => traits.map((trait) => traitRow(trait, level));
-  const { shown, idle } = sortedTraits(species.traits);
+  // The chosen feat stands above the traits: the trait that gives it has said its part.
+  const listedTraits =
+    species.slug === HUMAN && theirs?.feat
+      ? species.traits.filter((trait) => trait.name !== 'Versatile')
+      : species.traits;
+  const { shown, idle } = sortedTraits(listedTraits);
+  const picked = species.options.find((option) => option.slug === theirs?.option);
   const names = species.options.map((option) => option.name);
   return {
     slug: species.slug,
     name: species.name,
-    speed: species.speedFt,
-    line: fightLine(species, level),
+    // A choice can change the speed: once one is made, only its own counts.
+    speed: picked ? picked.speedFt : species.speedFt,
+    line: fightLine(species, level, theirs),
     traits: rows(shown),
     idle: rows(idle),
     idleSaid: `${idle.length} more that ${idle.length === 1 ? 'does' : 'do'} nothing in a fight`,
@@ -113,7 +132,11 @@ export class SpeciesChoice {
   });
   protected readonly rows = computed(() => {
     const list = this.list();
-    return list ? list.species.map((species) => rowsOf(species, this.level())) : null;
+    if (!list) return null;
+    const theirs = { option: this.option(), feat: this.human()?.feat };
+    return list.species.map((species) =>
+      rowsOf(species, this.level(), species.slug === this.chosen() ? theirs : undefined),
+    );
   });
 
   protected readonly chosen = computed(() => this.hero().species?.species ?? '');
@@ -133,6 +156,11 @@ export class SpeciesChoice {
     source: () => `${this.hero().id} ${this.open()}`,
     computation: () => false,
   });
+  /** What the button of the feat of a human does. */
+  protected readonly act = computed(() => {
+    if (this.picking()) return 'Close';
+    return this.human()?.pick ? 'Change' : 'Choose';
+  });
 
   private readonly featState = computed(() => this.featLists.state(this.classSlug(), this.level()));
   private readonly featList = computed(() => this.featLists.list(this.classSlug(), this.level()));
@@ -146,7 +174,7 @@ export class SpeciesChoice {
     const list = this.featList();
     if (!list) return null;
     const hero = this.hero();
-    const pick = speciesFeat(hero);
+    const pick = speciesFeat(asPlayed(hero, null, list));
     const why = barred(hero, list, { own: pick });
     const groups: PickGroup[] = [
       {
@@ -169,8 +197,14 @@ export class SpeciesChoice {
       before: raisedBefore(hero, list, { own: pick }),
       value: pick ? pickName(pick.feat, pick, this.know) : 'Not chosen yet',
       groups,
-      full: !pick && (sentFeats(hero).feats?.length ?? 0) >= MAX_FEATS,
+      full: !speciesFeat(hero) && (sentFeats(hero).feats?.length ?? 0) >= MAX_FEATS,
     };
+  });
+
+  /** What is kept and counts as not chosen. */
+  protected readonly stray = computed(() => {
+    const hero = this.hero();
+    return strays(hero, this.know).map(({ text }) => text);
   });
 
   /** What the page knows would be refused and what was reported, by where it stands. */
@@ -203,7 +237,16 @@ export class SpeciesChoice {
   }
 
   protected toggle(slug: string): void {
-    this.open.set(this.open() === slug ? '' : slug);
+    const opening = this.open() !== slug;
+    this.open.set(opening ? slug : '');
+    if (!opening) return;
+    // A taller species above closes with this: the tapped one is brought back into sight,
+    // at once, under the head of the editor.
+    const head = `#species-${this.hero().id}-${slug}`;
+    afterNextRender(
+      () => this.host.nativeElement.querySelector(head)?.scrollIntoView?.({ block: 'start' }),
+      { injector: this.injector },
+    );
   }
 
   protected choose(slug: string): void {

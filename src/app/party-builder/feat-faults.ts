@@ -39,7 +39,7 @@ export interface FeatFault {
 }
 
 /** Where a pick stands in the page's order: from being human, by level, from elsewhere. */
-const orderOf = (pick: FeatPick) => (pick.from === 'species' ? 0 : (pick.level ?? 99));
+export const orderOf = (pick: FeatPick) => (pick.from === 'species' ? 0 : (pick.level ?? 99));
 
 /** The picks that the fight gets, in that order. */
 function sent(hero: Hero): FeatPick[] {

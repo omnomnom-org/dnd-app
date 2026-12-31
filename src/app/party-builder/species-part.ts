@@ -5,9 +5,12 @@ import { sentFeats } from '../core/party/party-feats';
 import {
   HUMAN,
   Species,
+  asPlayed,
   optionAsk,
   optionMissing,
   speciesFeat,
+  strayFeat,
+  strayOption,
   withoutSpeciesFeat,
 } from '../core/party/party-species';
 import { nameOfSlug } from '../core/party/party-spells';
@@ -44,6 +47,26 @@ function speciesControl(hero: Hero, path: string): string {
 function humanFeatAt(hero: Hero, path: string): boolean {
   const match = /^feats\[(\d+)\]/.exec(path);
   return !!match && sentFeats(hero).feats?.[Number(match[1])]?.from === 'species';
+}
+
+/** What is kept and counts as not chosen: it is said, and stands in nobody's way. */
+export function strays(hero: Hero, know: Know): Issue[] {
+  const said = (slug: string, why: string, field: string): Issue => ({
+    text: `${slug} ${why}, so it is not used.`,
+    blocks: false,
+    field,
+  });
+  const option = strayOption(hero, know.species.listOf(hero));
+  const feat = strayFeat(hero, know.feats.listOf(hero));
+  const species = () => speciesName(hero.species!.species, know);
+  return [
+    ...(option
+      ? [said(nameOfSlug(option), `is no choice of the species ${species()}`, `species-${hero.id}`)]
+      : []),
+    ...(feat
+      ? [said(pickName(feat.feat, feat, know), 'is no Origin feat', `human-${hero.id}`)]
+      : []),
+  ];
 }
 
 /** The species and its choice, as far as the list of this class and level tells. */
@@ -103,16 +126,26 @@ export const speciesPart: HeroPart = {
   claims: humanFeatAt,
   control: speciesControl,
   line(hero, know) {
-    const pick = hero.species;
+    const played = asPlayed(hero, know.species.listOf(hero), know.feats.listOf(hero));
+    const pick = played.species;
     if (!pick) return { text: `Not chosen. ${NO_SPECIES}`, yours: false, act: 'Choose' };
     const name = speciesName(pick.species, know);
-    const rest = [optionName(pick, know), featSaid(hero, know)].filter(Boolean);
+    const rest = [optionName(pick, know), featSaid(played, know)].filter(Boolean);
     return { text: [name, ...rest].join(', '), yours: true, short: name };
   },
   issues(hero, know) {
     if (!hero.species) return [];
     const list = know.species.listOf(hero);
-    return [...(list ? choiceIssues(hero, list.species) : []), ...featIssues(hero, know)];
+    const played = asPlayed(hero, list, know.feats.listOf(hero));
+    return [
+      ...(list ? choiceIssues(played, list.species) : []),
+      ...strays(hero, know),
+      ...featIssues(played, know),
+    ];
+  },
+  near: (hero) => {
+    const id = `species-${hero.id}`;
+    return hero.species ? [`#${id}-${hero.species.species}`, `#${id}`] : [`#${id}`];
   },
   back: {
     label: 'No species',

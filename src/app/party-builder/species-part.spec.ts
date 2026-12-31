@@ -4,6 +4,7 @@ import { readFeatList } from '../core/party/party-feats';
 import { readSpeciesList } from '../core/party/party-species';
 import { Hero } from '../core/party/party.model';
 import { Know, PARTS, partAt } from './hero-parts';
+import { featsPart } from './feats-part';
 import { NO_SPECIES, speciesPart } from './species-part';
 
 const list = readSpeciesList(speciesList('fighter', 5))!;
@@ -113,5 +114,53 @@ describe('the row "Species"', () => {
     const bare: Hero = { ...fighter, species: { species: 'human' } };
     expect(said(bare, human)).toBe('Alert is chosen.');
     expect(said(human, bare)).toBe('Alert is taken off.');
+  });
+
+  it('holds back a feat of a human that the simulator does not know', () => {
+    const hero: Hero = { ...human, feats: [{ feat: 'no-such-feat', from: 'species' }] };
+    expect(issues(hero)).toEqual([
+      { text: 'No Such Feat is not a feat the simulator knows.', blocks: true, field: 'human-1' },
+    ]);
+  });
+
+  it('takes the faults of the feat of a human, and leaves those of the other feats', () => {
+    const twice: Hero = {
+      ...human,
+      background: { slug: 'criminal', raise: ['dex', 'dex', 'con'] },
+      feats: [
+        { feat: 'grappler', from: 'other' },
+        { feat: 'grappler', from: 'other' },
+        { feat: 'alert', from: 'species' },
+      ],
+    };
+    const fields = (part: typeof speciesPart) =>
+      part.issues(twice, know).map((issue) => issue.field);
+    expect(fields(speciesPart)).toEqual(['human-1']);
+    expect(fields(featsPart)).not.toContain('human-1');
+    expect(fields(featsPart).length).toBeGreaterThan(0);
+  });
+
+  it('says of what is kept and never offered that it is not used, and holds nothing back', () => {
+    const dwarf: Hero = {
+      ...fighter,
+      species: { species: 'dwarf', option: 'elven-lineage-drow' },
+    };
+    expect(speciesPart.line(dwarf, know).text).toBe('Dwarf');
+    expect(issues(dwarf)).toEqual([
+      {
+        text: 'Elven Lineage Drow is no choice of the species Dwarf, so it is not used.',
+        blocks: false,
+        field: 'species-1',
+      },
+    ]);
+    const grappling: Hero = { ...human, feats: [{ feat: 'grappler', from: 'species' }] };
+    expect(speciesPart.line(grappling, know).text).toBe('Human');
+    expect(issues(grappling).map((issue) => [issue.text, issue.blocks])).toEqual([
+      ['Grappler is no Origin feat, so it is not used.', false],
+      ['They have one more feat to choose.', false],
+    ]);
+    expect(featsPart.line(grappling, know).text).toBe('By the rules');
+    // It can still be taken off, and is named as it goes.
+    expect(said(grappling, { ...grappling, feats: undefined })).toBe('Grappler is taken off.');
   });
 });

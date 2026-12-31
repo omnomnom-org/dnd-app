@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { speciesList } from '../../../dev/party.fixture';
+import { featList, speciesList } from '../../../dev/party.fixture';
 import {
+  asPlayed,
   inFight,
+  optionAskIn,
   optionMissing,
   readSpeciesList,
   sortedTraits,
   speciesFeat,
   withoutSpeciesFeat,
 } from './party-species';
+import { readFeatList } from './party-feats';
 import { FeatPick, Hero } from './party.model';
 
 const list = readSpeciesList(speciesList('fighter', 5))!;
@@ -54,23 +57,39 @@ describe('the list of species', () => {
     expect(idle.map((t) => t.name)).toEqual(['a']);
   });
 
-  it('counts for a fight what is played from the level they have', () => {
+  it('counts for a fight what is played from the level they have, what the choices give too', () => {
+    const trait = (name: string, grade = 'full', fromLevel?: number) => ({
+      name,
+      grade,
+      text: '',
+      ...(fromLevel && { fromLevel }),
+    });
     const made = {
       slug: 'x',
       name: 'X',
       speedFt: 30,
       optionName: 'Gift',
-      traits: [
-        { name: 'Now', grade: 'full' as const, text: '' },
-        { name: 'Later', grade: 'partial' as const, text: '', fromLevel: 5 },
-        { name: 'Never', grade: 'not-played' as const, text: '' },
-      ],
+      traits: [trait('Now'), trait('Later', 'partial', 5), trait('Never', 'not-played')],
       options: [
-        { slug: 'y', name: 'Y', traits: [{ name: 'T', grade: 'full' as const, text: '' }] },
+        { slug: 'y', name: 'Y', traits: [trait('Gift: Y'), trait('Ward')] },
+        { slug: 'z', name: 'Z', traits: [trait('Gift: Z'), trait('Ward'), trait('Sting')] },
+        { slug: 'w', name: 'W', traits: [trait('Gift: W', 'not-played')] },
       ],
     };
-    expect(inFight(made, 4)).toEqual(['Now', 'Gift']);
-    expect(inFight(made, 5)).toEqual(['Now', 'Later', 'Gift']);
+    expect(inFight(made, 4)).toEqual(['Now', 'Gift', 'Ward', 'Sting']);
+    expect(inFight(made, 5)).toEqual(['Now', 'Later', 'Gift', 'Ward', 'Sting']);
+    // Once one is chosen, only that one.
+    expect(inFight(made, 4, 'y')).toEqual(['Now', 'Gift', 'Ward']);
+    expect(inFight(made, 4, 'w')).toEqual(['Now']);
+  });
+
+  it('reads the speed of a choice where the list gives one', () => {
+    const [elf] = readSpeciesList({
+      species: [
+        { slug: 'elf', speedFt: 30, options: [{ slug: 'wood', speedFt: 35 }, { slug: 'drow' }] },
+      ],
+    })!.species;
+    expect(elf.options.map((option) => option.speedFt)).toEqual([35, undefined]);
   });
 
   it('knows an option that is missing or of another species', () => {
@@ -91,5 +110,45 @@ describe('the feat of a human', () => {
   it('is taken off without the others', () => {
     expect(withoutSpeciesFeat(human.feats)).toEqual([tough]);
     expect(withoutSpeciesFeat([alert])).toBeUndefined();
+  });
+});
+
+describe('what a kept party holds and the choice never offers', () => {
+  const species = readSpeciesList(speciesList('fighter', 5));
+  const feats = readFeatList(featList('fighter', 5));
+  const dwarf = {
+    ...human,
+    species: { species: 'dwarf', option: 'dragonborn-red' },
+    feats: undefined,
+  };
+  const grappler: FeatPick = { feat: 'grappler', from: 'species' };
+
+  it('counts as not chosen, once the lists tell of it', () => {
+    expect(asPlayed(dwarf, species, feats).species).toEqual({ species: 'dwarf' });
+    expect(asPlayed({ ...human, feats: [grappler, tough] }, species, feats).feats).toEqual([tough]);
+    expect(asPlayed({ ...human, feats: [grappler] }, species, feats).feats).toBeUndefined();
+    expect(asPlayed(dwarf, null, null)).toBe(dwarf);
+    expect(asPlayed({ ...human, feats: [grappler] }, null, null).feats).toEqual([grappler]);
+  });
+
+  it('leaves everything else as it is', () => {
+    const elf = { ...human, species: { species: 'elf', option: 'nothing' } };
+    const unknown = { ...human, feats: [{ feat: 'no-such', from: 'species' as const }] };
+    for (const hero of [human, elf, unknown]) expect(asPlayed(hero, species, feats)).toBe(hero);
+  });
+});
+
+describe('the simulator\u2019s word for a missing choice', () => {
+  it('becomes the page\u2019s own, and no other sentence does', () => {
+    expect(optionAskIn('an elf has a lineage: name drow, high-elf or wood-elf')).toBe(
+      'Choose a lineage',
+    );
+    expect(optionAskIn('a dragonborn has an ancestry: name black or blue')).toBe(
+      'Choose an ancestry',
+    );
+    expect(optionAskIn('a goliath has a giant ancestry: name fires-burn')).toBe(
+      'Choose an ancestry',
+    );
+    expect(optionAskIn('a dwarf has nothing to choose: leave option out')).toBeNull();
   });
 });

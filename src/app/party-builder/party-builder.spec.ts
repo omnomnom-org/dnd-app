@@ -2,10 +2,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MONSTERS, itemList, simulate } from '../../dev/party.fixture';
+import { MONSTERS, featList, itemList, simulate, speciesList } from '../../dev/party.fixture';
 import { ITEM_REFUSALS } from '../../dev/party-items.fixture';
 import { ITEMS_URL } from '../core/party/item-lists';
 import { SimulateRequest } from '../core/party/party.model';
+import { FEATS_URL } from '../core/party/feat-lists';
+import { STORAGE_KEY } from '../core/party/party-draft';
+import { SPECIES_URL } from '../core/party/species-lists';
 import { SIMULATE_URL } from '../core/party/party.service';
 import { PartyBuilder } from './party-builder';
 
@@ -742,5 +745,88 @@ describe('PartyBuilder with magic items', () => {
     const [weapon, cloak] = all('.editor .item');
     expect(clean(weapon.querySelector('.faults'))).toBe('');
     expect(clean(cloak.querySelector('.faults'))).toContain('not this cloak');
+  });
+});
+
+describe('PartyBuilder with a kept party that was edited, or whose lists did not load', () => {
+  let fixture: ComponentFixture<PartyBuilder>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const clean = (element: Element) => element.textContent!.replace(/\s+/g, ' ').trim();
+  const kept = (heroes: object[]) =>
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, level: 5, heroes, fight: {} }));
+  const hero = { id: 1, name: 'Ash', classSlug: 'fighter', role: 'tank', level: 5 };
+  const start = async (lists: boolean) => {
+    await TestBed.configureTestingModule({
+      imports: [PartyBuilder],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(PartyBuilder);
+    http = TestBed.inject(HttpTestingController);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+    TestBed.tick();
+    for (const request of http.match((r) => r.method === 'GET')) {
+      const { url } = request.request;
+      if (!lists) request.flush(null, { status: 502, statusText: 'Bad Gateway' });
+      else if (url === SPECIES_URL) request.flush(speciesList('fighter', 5));
+      else if (url === FEATS_URL) request.flush(featList('fighter', 5));
+    }
+    fixture.detectChanges();
+  };
+  const play = () => {
+    page.querySelector<HTMLElement>('.bar__play')!.click();
+    fixture.detectChanges();
+    return http.expectOne(SIMULATE_URL);
+  };
+
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.clear();
+  });
+
+  it('sends what the choices offer only, and puts a refusal of the rest at its place', async () => {
+    kept([
+      {
+        ...hero,
+        species: { species: 'human' },
+        feats: [
+          { feat: 'grappler', from: 'species' },
+          { feat: 'savage-attacker', from: 'other' },
+        ],
+      },
+      { ...hero, id: 2, name: 'Bo', species: { species: 'dwarf', option: 'elven-lineage-drow' } },
+    ]);
+    await start(true);
+    const request = play();
+    const { party } = request.request.body as SimulateRequest;
+    const sent = party as { species?: unknown; feats?: unknown[] }[];
+    expect(sent[0].feats).toEqual([{ feat: 'savage-attacker', from: 'other' }]);
+    expect(sent[1].species).toEqual({ species: 'dwarf' });
+    // The simulator counts the feats it was sent: its first is their second.
+    const error = { field: 'party[0].feats[0].feat', message: 'not this feat' };
+    request.flush({ errors: [error] }, { status: 422, statusText: 'No' });
+    fixture.detectChanges();
+    expect(clean(page.querySelector('.errors')!)).toContain(
+      'Ash, background and feats: not this feat',
+    );
+    // What is kept is left as it is.
+    expect(localStorage.getItem(STORAGE_KEY)).toContain('grappler');
+  });
+
+  it('says a missing choice in its own words where the list did not load', async () => {
+    kept([{ ...hero, species: { species: 'elf' } }]);
+    await start(false);
+    const request = play();
+    const message = 'an elf has a lineage: name elven-lineage-drow or elven-lineage-wood-elf';
+    request.flush(
+      { errors: [{ field: 'party[0].species.option', message }] },
+      { status: 422, statusText: 'No' },
+    );
+    fixture.detectChanges();
+    const card = clean(page.querySelector('app-hero-card')!);
+    expect(card).toContain('Choose a lineage.');
+    expect(card).not.toContain('elven-lineage');
   });
 });

@@ -216,4 +216,167 @@ describe('choosing a species', () => {
     serve();
     expect(clean(find('#option-1-faults'))).toBe('No such lineage.');
   });
+
+  const elf = (option?: string): Hero => ({
+    ...fighter,
+    species: { species: 'elf', ...(option && { option }) },
+  });
+  const line = (slug: string) => clean(find(`${head(slug)} .one__line`));
+  const aside = (slug: string) => clean(find(`${head(slug)} .one__aside`));
+  /** The list with speeds at the choices of the elf, as the simulator will give them. */
+  const serveSpeeds = () => {
+    const list = speciesList('fighter', 5);
+    const speeds: Record<string, number> = { 'elven-lineage-wood-elf': 35 };
+    const species = list.species.map((one) => ({
+      ...one,
+      options: one.options.map((option) => ({ ...option, speedFt: speeds[option.slug] })),
+    }));
+    asked(SPECIES_URL)[0].flush({ ...list, species });
+    fixture.detectChanges();
+  };
+
+  it('says the speed of the choice once one is made, and none where the list has none', () => {
+    show(elf());
+    serveSpeeds();
+    expect(aside('elf')).toBe('Chosen, Speed 30 feet');
+    set(elf('elven-lineage-wood-elf'));
+    expect(aside('elf')).toBe('Chosen, Speed 35 feet');
+    set(elf('elven-lineage-drow'));
+    expect(aside('elf')).toBe('Chosen');
+    expect(aside('dwarf')).toBe('Speed 30 feet');
+  });
+
+  it('keeps the kept choice marked, and names in the line what is played of it', () => {
+    show(elf());
+    serve();
+    expect(line('elf')).toBe('In a fight: Fey Ancestry and Elven Lineage.');
+    expect(line('dragonborn')).toBe('In a fight: Damage Resistance.');
+    set(elf('elven-lineage-drow'));
+    expect(find<HTMLInputElement>('input[value="elven-lineage-drow"]').checked).toBe(true);
+    expect(all('input[type="radio"]:checked')).toHaveLength(1);
+    expect(line('elf')).toBe('In a fight: Fey Ancestry.');
+  });
+
+  it('counts the feat of a human in the line and lists what gave it only while it is open', () => {
+    show({ ...fighter, species: { species: 'human' } });
+    serve();
+    const traits = () => all('.one__body .traits li b').map(clean);
+    expect(line('human')).toBe('In a fight: Resourceful and an Origin feat.');
+    expect(traits()).toContain('Versatile.');
+    set(human);
+    expect(line('human')).toBe('In a fight: Resourceful and an Origin feat.');
+    expect(traits()).not.toContain('Versatile.');
+    set({ ...human, feats: [{ feat: 'skilled', from: 'species' }] });
+    expect(line('human')).toBe('In a fight: Resourceful.');
+  });
+
+  it('offers a human the Origin feats and no other', () => {
+    show({ ...fighter, species: { species: 'human' } });
+    serve();
+    click('.human__row');
+    const offered = all('.human .pick[data-value]').map((pick) => pick.dataset['value']!);
+    const origin = featList('fighter', 5).feats.filter(
+      // Those not played yet are folded away, as everywhere.
+      (feat) => feat.category === 'origin' && feat.fits && feat.grade !== 'not-played',
+    );
+    expect(offered.filter(Boolean).sort()).toEqual(origin.map((feat) => feat.slug).sort());
+  });
+
+  it('shows a kept feat that is no Origin feat as not chosen, and says why', () => {
+    show({
+      ...fighter,
+      species: { species: 'human' },
+      feats: [{ feat: 'grappler', from: 'species' }],
+    });
+    serve();
+    expect(clean(find('.human__value'))).toBe('Not chosen yet');
+    expect(clean(find('.human__act'))).toBe('Choose');
+    expect(clean(find('.one__body'))).toContain('Grappler is no Origin feat, so it is not used.');
+    expect(clean(find('.human'))).toContain('They have one more feat to choose.');
+    click('.human__row');
+    click('.human .pick[data-value="alert"]');
+    expect(hero.feats).toEqual([{ feat: 'alert', from: 'species' }]);
+    expect(page.querySelector('.one__body .hint')).toBeNull();
+  });
+
+  it('says of a choice kept on a species without one that it is not used', () => {
+    show({ ...fighter, species: { species: 'dwarf', option: 'elven-lineage-drow' } });
+    serve();
+    expect(clean(find('.one__body .hint'))).toBe(
+      'Elven Lineage Drow is no choice of the species Dwarf, so it is not used.',
+    );
+  });
+
+  it('lets somebody with all the feats change the one they have as a human', () => {
+    const others = Array.from({ length: 19 }, () => ({ feat: 'tough', from: 'other' as const }));
+    show({ ...human, feats: [{ feat: 'alert', from: 'species' }, ...others] });
+    serve();
+    expect(clean(find('.human__act'))).toBe('Change');
+    set({ ...fighter, species: { species: 'human' }, feats: [...others, others[0]] });
+    expect(clean(find('.human'))).toContain('At most 20 feats can be named.');
+  });
+
+  it('keeps focus where the choosing goes on', async () => {
+    document.body.append((show(fighter), page));
+    serve();
+    const focused = async () => {
+      await fixture.whenStable();
+      return document.activeElement as HTMLElement;
+    };
+    click(head('elf'));
+    click('.choose');
+    expect((await focused()).getAttribute('name')).toBe('option-1');
+    // With the list of feats read, the button of their feat is there at once.
+    set({ ...fighter, species: { species: 'human' } });
+    serve();
+    set(fighter);
+    click(head('human'));
+    click('.choose');
+    expect((await focused()).className).toBe('human__row');
+    click('.human__row');
+    click('.human .pick[data-value="alert"]');
+    expect((await focused()).className).toBe('human__row');
+    page.remove();
+  });
+
+  it('brings the species that opens into sight, as a taller one closes with it', async () => {
+    const seen: string[] = [];
+    const own = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, how?: unknown) {
+      seen.push(`${this.id} ${JSON.stringify(how)}`);
+    };
+    try {
+      show(fighter);
+      serve();
+      click(head('dragonborn'));
+      await fixture.whenStable();
+      click(head('elf'));
+      await fixture.whenStable();
+      expect(seen).toEqual(
+        ['dragonborn', 'elf'].map((slug) => `species-1-${slug} {"block":"start"}`),
+      );
+      // Closing moves nothing.
+      click(head('elf'));
+      await fixture.whenStable();
+      expect(seen).toHaveLength(2);
+    } finally {
+      Element.prototype.scrollIntoView = own;
+    }
+  });
+
+  it('reads the feats again after they could not be read', () => {
+    show(human);
+    asked(SPECIES_URL)[0].flush(speciesList('fighter', 5));
+    asked(FEATS_URL)[0].flush(null, { status: 502, statusText: 'Bad Gateway' });
+    fixture.detectChanges();
+    click('.human app-load-error button');
+    serve();
+    expect(clean(find('.human__value'))).toBe('Alert');
+  });
+
+  it('says once what the page and the simulator both say', () => {
+    show(elf(), [{ field: 'party[0].species.option', message: 'Choose a lineage' }]);
+    serve();
+    expect(all('#option-1-faults li').map(clean)).toEqual(['Choose a lineage.']);
+  });
 });

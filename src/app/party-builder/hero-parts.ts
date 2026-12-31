@@ -83,6 +83,11 @@ export interface HeroPart {
   notPlayed?(hero: Hero, know: Know): { n: number; of: number };
   /** The way back to what the rules and the role choose. */
   back?: { label: string; decided: string; apply(hero: Hero): Partial<Hero> };
+  /**
+   * Where focus goes, the first that is there, after the way back or Undo: near what changed.
+   * Without it, to the top of the editor.
+   */
+  near?(hero: Hero): string[];
   /** One change of this part, as a sentence. */
   said(before: Hero, after: Hero, know: Know): string;
   /** A key: changes with the same key in a row are one step to undo. */
