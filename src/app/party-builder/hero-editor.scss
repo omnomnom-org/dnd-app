@@ -37,6 +37,17 @@
     background: rgb(10 6 16 / 30%);
   }
 }
+// Too little height for a head and a foot that stay: they scroll with the rest.
+@media (max-height: 26rem) {
+  .editor[open] {
+    display: block;
+    overflow-y: auto;
+    scroll-padding: var(--space-4);
+  }
+  .editor .editor__body {
+    overflow-y: visible;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .editor[open] {
     transition:
