@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer } from './party-result';
 import { mergeResults } from './party-steps';
-import { Story, mergeStories, readStory } from './party-story';
+import { BIG_500, CLOSE_500 } from './party-flows.fixture';
+import { Flows, Story, StoryNode, mergeStories, readStory } from './party-story';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from './party-story.fixture';
 
 const read = (raw: unknown, runs = 50, wins = 30) => readStory(raw, runs, wins);
@@ -152,5 +153,162 @@ describe('mergeStories', () => {
     expect(merged.story).toEqual(mergeStories(first, second));
     expect(mergeResults(answer(50, CLOSE_50), answer(150)).story).toBeNull();
     expect(mergeResults(answer(50), answer(150, CLOSE_150, 79)).story).toBeNull();
+  });
+});
+
+/** The story as the simulator sends it with who did what to whom. */
+type Sent = Omit<Story, 'flows' | 'nodes'> &
+  Omit<Flows, 'hpLost'> & { nodes: Record<string, StoryNode & { hpLost: number }> };
+
+const sent = (change: (story: Sent) => void = () => undefined) => {
+  const story = structuredClone(CLOSE_500) as unknown as Sent;
+  change(story);
+  return story;
+};
+const readClose = (story: Sent) => read(story, 500, 273)!;
+const noDeed = { uses: 1, damage: 0, big: 0 };
+const noLink = { damage: 0, toZero: 0, kills: 0, healing: 0, raised: 0, turnsTaken: 0 };
+
+describe('readStory, who did what to whom', () => {
+  it.each([
+    ['a close fight', CLOSE_500, 273],
+    ['a big one', BIG_500, 474],
+  ])('reads all of %s', (_, raw, wins) => {
+    const flows = read(raw, 500, wins)!.flows!;
+    expect(flows.links).toEqual(raw.links);
+    expect(flows.deeds).toEqual(raw.deeds);
+    expect(flows.hp).toEqual(raw.hp);
+    expect(flows.hpMax).toEqual(raw.hpMax);
+    expect(flows.hpLost['hero']).toBe((raw.nodes as Sent['nodes'])['hero'].hpLost);
+  });
+
+  it('leaves out what it does not read', () => {
+    const story = sent((s) => {
+      Object.assign(s.links[0], { buffs: 3 });
+      Object.assign(s.hp.won, { up: [1] });
+    });
+    expect(readClose(story).flows).toEqual(readClose(sent()).flows);
+  });
+
+  it('takes fights that came to no end, and both rows of the lost ones', () => {
+    const story = sent((s) => {
+      s.ladder = [175, 68, 30, 1, 200, 26];
+      s.hp.lost = { fights: 226, party: [1], monsters: [1] };
+      s.hp.undecided = { fights: 1, party: [152], monsters: [254] };
+    });
+    expect(readClose(story).flows!.hp.undecided.fights).toBe(1);
+  });
+
+  // Each case breaks one thing only. The rest of the story still stands.
+  it.each([
+    ['no links', (s) => delete (s as Partial<Sent>).links],
+    ['no deeds', (s) => delete (s as Partial<Sent>).deeds],
+    ['no Hit Points round by round', (s) => delete (s as Partial<Sent>).hp],
+    ['no most Hit Points', (s) => delete (s as Partial<Sent>).hpMax],
+    [
+      'a side with no Hit Points at all',
+      (s) => {
+        s.hpMax.party = 0;
+        for (const group of Object.values(s.hp)) group.party = group.party.map(() => 0);
+      },
+    ],
+    [
+      'a node without the Hit Points it lost',
+      (s) => delete (s.nodes['hero'] as { hpLost?: number }).hpLost,
+    ],
+    ['a link without a count', (s) => delete (s.links[0] as Partial<Sent['links'][number]>).kills],
+    ['a link count that is not whole', (s) => (s.links[0].kills += 0.5)],
+    ['a link from somebody unknown', (s) => s.links.push({ ...noLink, from: 'ogre', to: 'hero' })],
+    ['a link to somebody unknown', (s) => s.links.push({ ...noLink, from: 'hero', to: 'ogre' })],
+    ['a deed by somebody unknown', (s) => s.deeds.push({ ...noDeed, by: 'ogre', name: 'Club' })],
+    ['a deed without a name', (s) => s.deeds.push({ ...noDeed, by: 'hero', name: '' })],
+    ['damage into a node that is not what it lost', (s) => (s.nodes['hero'].hpLost += 1)],
+    ['deeds that are not the damage of their links', (s) => (s.deeds[0].damage += 1)],
+    [
+      'more turns taken than were lost',
+      (s) => (s.links[0].turnsTaken = s.nodes[s.links[0].to].lost + 1),
+    ],
+    ['rounds of other fights than the ladder', (s) => (s.hp.won.fights += 1)],
+    ['fights with no rounds', (s) => (s.hp.won = { fights: 273, party: [], monsters: [] })],
+    ['sides of different lengths', (s) => s.hp.won.party.pop()],
+    ['more Hit Points left than there were', (s) => (s.hp.lost.monsters[0] += 1)],
+    ['Hit Points that are not whole', (s) => (s.hp.won.party[1] -= 0.5)],
+    [
+      'more than twelve rounds',
+      (s) => {
+        const round = () => Array.from({ length: 14 }, () => 0);
+        s.hp.won = { fights: 273, party: round(), monsters: round() };
+      },
+    ],
+  ] as [string, (story: Sent) => unknown][])('has no flows with %s', (_, change) => {
+    const story = readClose(sent(change));
+    expect(story).not.toBeNull();
+    expect(story).not.toHaveProperty('flows');
+  });
+});
+
+describe('mergeStories, who did what to whom', () => {
+  const close = readClose(sent());
+
+  it('adds link by link and deed by deed', () => {
+    const twice = mergeStories(close, close)!.flows!;
+    const flows = close.flows!;
+    expect(twice.links).toHaveLength(flows.links.length);
+    expect(twice.links[0]).toEqual({
+      ...flows.links[0],
+      damage: flows.links[0].damage * 2,
+      toZero: flows.links[0].toZero * 2,
+      kills: flows.links[0].kills * 2,
+      healing: flows.links[0].healing * 2,
+      raised: flows.links[0].raised * 2,
+      turnsTaken: flows.links[0].turnsTaken * 2,
+    });
+    const deed = flows.deeds[0];
+    expect(twice.deeds[0]).toEqual({
+      ...deed,
+      uses: deed.uses * 2,
+      damage: deed.damage * 2,
+      big: deed.big * 2,
+    });
+    expect(twice.hpLost['hero']).toBe(flows.hpLost['hero'] * 2);
+    expect(twice.hpMax).toEqual(flows.hpMax);
+    expect(twice.hp.won.fights).toBe(flows.hp.won.fights * 2);
+  });
+
+  it('keeps what only one step saw, apart by both of its names', () => {
+    const [a, b] = [structuredClone(close), structuredClone(close)];
+    a.flows!.links = [{ ...noLink, from: 'hero', to: 'wyvern', damage: 1 }];
+    b.flows!.links = [{ ...noLink, from: 'wyvern', to: 'hero', damage: 2 }];
+    a.flows!.deeds = [{ ...noDeed, by: 'hero', name: 'Bow' }];
+    b.flows!.deeds = [{ ...noDeed, by: 'hero', name: 'Sword' }];
+    const merged = mergeStories(a, b)!.flows!;
+    expect(merged.links.map((link) => link.damage)).toEqual([1, 2]);
+    expect(merged.deeds.map((deed) => deed.name)).toEqual(['Bow', 'Sword']);
+  });
+
+  it('goes on with the last value of the shorter course', () => {
+    const [a, b] = [structuredClone(close), structuredClone(close)];
+    a.flows!.hp.won = { fights: 1, party: [10, 4], monsters: [20, 0] };
+    b.flows!.hp.won = { fights: 2, party: [20, 18, 6], monsters: [40, 9, 1] };
+    a.flows!.hp.lost = { fights: 0, party: [], monsters: [] };
+    b.flows!.hp.lost = { fights: 1, party: [5, 0], monsters: [9, 2] };
+    const hp = mergeStories(a, b)!.flows!.hp;
+    expect(hp.won).toEqual({ fights: 3, party: [30, 22, 10], monsters: [60, 9, 1] });
+    expect(mergeStories(b, a)!.flows!.hp.won).toEqual(hp.won);
+    expect(hp.lost).toEqual(b.flows!.hp.lost);
+    expect(hp.undecided).toEqual({ fights: 0, party: [], monsters: [] });
+  });
+
+  it.each([
+    ['one step came without them', (other: Story) => delete other.flows],
+    ['the party’s most is another', (other: Story) => (other.flows!.hpMax.party += 1)],
+    ['the monsters’ most is another', (other: Story) => (other.flows!.hpMax.monsters += 1)],
+  ])('has no flows when %s, and the rest still', (_, change) => {
+    const other = structuredClone(close);
+    change(other);
+    for (const merged of [mergeStories(close, other), mergeStories(other, close)]) {
+      expect(merged!.ladder[0]).toBe(350);
+      expect(merged).not.toHaveProperty('flows');
+    }
   });
 });
