@@ -105,6 +105,10 @@
 html {
   -webkit-text-size-adjust: 100%;
 }
+// A page with a bar at its foot scrolls what gets the focus clear of the bar.
+html:has(app-party-bar) {
+  scroll-padding: calc(var(--header-h) + 1rem) 0 8rem;
+}
 
 body {
   margin: 0;

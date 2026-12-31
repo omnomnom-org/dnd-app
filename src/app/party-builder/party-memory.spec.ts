@@ -41,8 +41,10 @@ describe('undo and memory of the Party Builder', () => {
   const subs = () => [...page.querySelectorAll('.hero__sub')].map(clean);
   const nameField = (index = 0) => card(index).querySelector<HTMLInputElement>('.field')!;
   const levelOfAll = () => page.querySelector<HTMLInputElement>('.party__level input')!;
-  const undoLine = () => page.querySelector('.party__undo');
-  const undo = () => tap('Undo', undoLine()!);
+  const bar = () => page.querySelector('app-party-bar')!;
+  const lastChange = () => clean(bar().querySelector('.bar__text')!);
+  const undoButton = () => bar().querySelector('.bar__undo');
+  const undo = () => tap('Undo', bar());
   const status = () => clean(page.querySelector('.visually-hidden[role="status"]')!);
   const notice = () => page.querySelector('.party__notice')?.textContent!.trim();
   const stored = () => localStorage.getItem(STORAGE_KEY);
@@ -79,7 +81,7 @@ describe('undo and memory of the Party Builder', () => {
     expect(subs()[0]).toContain('Rogue 11,');
     expect(levelOfAll().value).toBe('11');
     expect(clean(page)).toContain('This browser keeps the party.');
-    expect(undoLine()).toBeNull();
+    expect(undoButton()).toBeNull();
   });
 
   it('writes what is waiting when the window goes away or the page is left', () => {
@@ -149,7 +151,7 @@ describe('undo and memory of the Party Builder', () => {
     open();
     add('Rogue');
     add('Bard');
-    expect(clean(undoLine()!.querySelector('span')!)).toBe('Bard 1 is added. 2 of 6.');
+    expect(lastChange()).toBe('Bard 1 is added. 2 of 6.');
     tap('Copy Bard 1', card(1));
     tap('Fill the party with copies of Rogue 1', card(0));
     expect(names()).toHaveLength(6);
@@ -175,7 +177,7 @@ describe('undo and memory of the Party Builder', () => {
     undo();
     undo();
     expect(names()).toEqual([]);
-    expect(undoLine()).toBeNull();
+    expect(undoButton()).toBeNull();
   });
 
   it('takes what is typed into one field for one step', () => {

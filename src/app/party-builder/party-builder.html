@@ -17,12 +17,6 @@
     @if (editing.notice()) {
       <p class="hint party__notice">{{ editing.notice() }}</p>
     }
-    @if (editing.last(); as last) {
-      <p class="party__undo">
-        <span>{{ last.text }}</span>
-        <button type="button" class="btn btn--ghost" (click)="undo()">Undo</button>
-      </p>
-    }
 
     @if (partyErrors().length) {
       <ul class="errors" role="alert" tabindex="-1">
@@ -110,18 +104,26 @@
         (settingsChange)="changeFight($event)"
         [errors]="fightErrors()"
       />
-      <button type="button" class="btn btn--primary play" (click)="play()">
-        <app-icon name="d20" [size]="18" /> Play the fight
-      </button>
     </section>
 
     <section class="panel" aria-label="How it went">
       <app-fight-result
         [state]="shown()"
         [played]="played()"
+        [old]="old()"
+        [before]="before()"
         (cancelled)="cancel()"
         (retry)="retry()"
       />
     </section>
   </div>
 </div>
+
+<app-party-bar
+  [text]="barText()"
+  [canUndo]="editing.canUndo()"
+  [label]="playLabel()"
+  [playing]="playing()"
+  (undone)="undo()"
+  (playAsked)="play()"
+/>

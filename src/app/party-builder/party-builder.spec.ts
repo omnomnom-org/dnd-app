@@ -48,7 +48,10 @@ describe('PartyBuilder', () => {
     http.expectOne(SIMULATE_URL).flush(body, { status, statusText: 'No' });
     fixture.detectChanges();
   };
-  const play = () => tap('Play the fight');
+  const play = () => {
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+  };
   const select = (selector: string) => page.querySelector<HTMLElement>(selector);
   const alert = (where: 'party' | 'fight') => select(`.${where} [role="alert"]`);
   const choose = (selector: string) => {
@@ -120,7 +123,7 @@ describe('PartyBuilder', () => {
   });
 
   it('says what is missing and sends nothing', () => {
-    tap('Play the fight');
+    play();
     expect(page.querySelector('.party [role="alert"]')!.textContent).toContain(
       'Add a character first.',
     );
@@ -130,7 +133,7 @@ describe('PartyBuilder', () => {
   it('plays a fight and shows the result', () => {
     addRogue();
     tap('Fill the party with copies of Rogue 1');
-    tap('Play the fight');
+    play();
 
     const body = answer();
     expect(body.party).toHaveLength(6);
@@ -152,7 +155,7 @@ describe('PartyBuilder', () => {
   it('says once, not on every card, that a role is incomplete', () => {
     addRogue();
     tap('Copy Rogue 1');
-    tap('Play the fight');
+    play();
     const request = http.expectOne(SIMULATE_URL);
     const note = simulate(request.request.body as SimulateRequest).members[0].hero.notes[0];
     expect(note.code).toBe('role-incomplete');
@@ -167,7 +170,7 @@ describe('PartyBuilder', () => {
 
   it('keeps a result it has when cancelled, and lets no late answer in', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     answer();
     const second = http.expectOne(SIMULATE_URL);
     tap('Cancel');
@@ -175,18 +178,18 @@ describe('PartyBuilder', () => {
     expect(text()).toContain('Based on 50 fights.');
   });
 
-  it('drops the fight under way when a new one is started', () => {
+  it('starts no second fight while one is under way', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     const first = http.expectOne(SIMULATE_URL);
-    tap('Play the fight');
-    expect(first.cancelled).toBe(true);
-    answerAll();
+    play();
+    expect(first.cancelled).toBe(false);
+    http.expectNone(SIMULATE_URL);
   });
 
   it('keeps the party when the simulator does not answer, and tries again', () => {
     addRogue();
-    tap('Play the fight');
+    play();
     http.expectOne(SIMULATE_URL).flush({}, { status: 500, statusText: 'No' });
     fixture.detectChanges();
     expect(text()).toContain('The simulator did not answer. Nothing is lost.');
@@ -348,9 +351,9 @@ describe('PartyBuilder', () => {
   it('leaves the focus alone when the fight ends elsewhere', () => {
     addRogue();
     play();
-    button('Play the fight').focus();
+    button('Add a character').focus();
     answerAll();
-    expect(document.activeElement).toBe(button('Play the fight'));
+    expect(document.activeElement).toBe(button('Add a character'));
   });
 
   it('stops asking when the page is left', () => {
@@ -446,7 +449,7 @@ describe('PartyBuilder', () => {
     http.match((r) => r.method === 'GET');
     tap(className);
     type(level(), onlyHigh ? '7' : '3');
-    tap('Play the fight');
+    play();
     // Without the simulator's own word on it.
     for (let step = 0; step < 3; step++) {
       const request = http.expectOne(SIMULATE_URL);

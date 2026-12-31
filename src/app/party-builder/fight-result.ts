@@ -42,6 +42,10 @@ export class FightResult {
 
   readonly state = input<PlayState | null>(null);
   readonly played = input<Played | null>(null);
+  /** The sentence that says this result is old; '' while it is not. */
+  readonly old = input('');
+  /** The percentage of the fight before this one. */
+  readonly before = input<number | null>(null);
   readonly cancelled = output();
   readonly retry = output();
 

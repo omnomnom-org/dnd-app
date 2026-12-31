@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { chanceOf } from '../core/party/party-result';
 import { Subscription } from 'rxjs';
 import {
   FieldError,
@@ -42,12 +43,12 @@ import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { HeroCard } from './hero-card';
+import { Asked, called, oldSentence, readyText } from './old-result';
+import { PartyBar } from './party-bar';
 import { ChangeAt, PartyEditing } from './party-editing';
 
 const NOTHING: FieldError[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
-
-const called = (hero: Hero) => hero.name.trim() || 'A character';
 
 /** Letters typed into one field of one character are one step to undo. */
 function typingKey(before: Hero, change: Partial<Hero>): string | undefined {
@@ -65,16 +66,10 @@ interface Reason extends FieldError {
   at?: { id: number; message: string };
 }
 
-/** The form as it was when Play was last tapped. */
-interface Asked {
-  heroes: readonly Hero[];
-  fight: FightSettings;
-}
-
 @Component({
   selector: 'app-party-builder',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmptyState, Icon, FightPicker, FightResult, HeroCard],
+  imports: [EmptyState, Icon, FightPicker, FightResult, HeroCard, PartyBar],
   templateUrl: './party-builder.html',
   styleUrl: './party-builder.scss',
   providers: [PartyEditing],
@@ -103,6 +98,10 @@ export class PartyBuilder {
   protected readonly played = signal<Played | null>(null);
   private readonly problem = signal<FieldError | null>(null);
   private readonly asked = signal<Asked | null>(null);
+  // What the result on the page was asked for; "Try again" asks for the same.
+  private readonly resultOf = signal<Asked | null>(null);
+  /** The percentage of the result that the newest one replaces. */
+  protected readonly before = signal<number | null>(null);
 
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
 
@@ -159,6 +158,22 @@ export class PartyBuilder {
     const gone = state?.failure?.kind === 'refused' && !state.result && !this.errors().length;
     return gone ? null : state;
   });
+
+  protected readonly playing = computed(() => !!this.state()?.playing);
+  protected readonly old = computed(() => {
+    const of = this.resultOf();
+    if (!of || !this.state()?.result) return '';
+    return oldSentence(of, { heroes: this.heroes(), fight: this.fight() });
+  });
+  protected readonly barText = computed(() => {
+    const last = this.editing.last();
+    if (last) return last.text;
+    if (this.old()) return 'The result is from before your changes.';
+    return readyText(this.heroes(), this.fight());
+  });
+  protected readonly playLabel = computed(() =>
+    this.state()?.result || this.before() !== null ? 'Play again' : 'Play',
+  );
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.run?.unsubscribe());
@@ -289,6 +304,8 @@ export class PartyBuilder {
       this.showErrors();
       return;
     }
+    this.keepPercentage();
+    this.resultOf.set({ heroes, fight: this.fight() });
     this.start({ heroes: sentHeroes(heroes, this.spells.listOf), fight });
   }
 
@@ -309,17 +326,25 @@ export class PartyBuilder {
     this.focusResult();
   }
 
+  private keepPercentage(): void {
+    const result = this.state()?.result;
+    if (result) this.before.set(chanceOf(result.wins, result.runs).point);
+  }
+
   private start(played: Played): void {
     this.run?.unsubscribe();
     this.problem.set(null);
     this.asked.set({ heroes: this.heroes(), fight: this.fight() });
     this.played.set(played);
+    let arrived = false;
     this.run = this.service.play(played.heroes, played.fight).subscribe((state) => {
       // Asked before the page is redrawn: "Cancel" goes away with the end of the play.
       const onCancel = !state.playing && !!document.activeElement?.matches('.progress__cancel');
+      const onPlay = !arrived && !!state.result && !!document.activeElement?.matches('.bar__play');
+      arrived ||= !!state.result;
       this.state.set(state);
       if (state.failure?.kind === 'refused' && !state.result) this.showErrors();
-      else if (onCancel) this.focusResult();
+      else if (onCancel || onPlay) this.focusResult();
     });
   }
 

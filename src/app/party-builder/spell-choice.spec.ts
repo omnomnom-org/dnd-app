@@ -75,7 +75,10 @@ describe('picking spells on the Party Builder', () => {
     clean(within.querySelector(`[data-section="${section}"] .count`)!);
   const notices = (index = 0) => clean(card(index).querySelector('.spells__notices')!);
   const alert = () => clean(page.querySelector('.party [role="alert"]')!);
-  const play = () => tap('Play the fight');
+  const play = () => {
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+  };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
     request.flush(simulate(request.request.body as SimulateRequest));

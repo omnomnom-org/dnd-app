@@ -80,7 +80,10 @@ describe('ability scores and weapon on the Party Builder', () => {
     type(card(index).querySelector<HTMLInputElement>('.hero__field input[type="number"]')!, level);
   const partyErrors = () =>
     [...page.querySelectorAll('.party > .errors li')].map((li) => clean(li));
-  const play = () => tap('Play the fight');
+  const play = () => {
+    page.querySelector<HTMLButtonElement>('.bar__play')!.click();
+    fixture.detectChanges();
+  };
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
     const body = request.request.body as SimulateRequest;

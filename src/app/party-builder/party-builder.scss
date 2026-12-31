@@ -2,6 +2,8 @@
 
 :host {
   display: block;
+  // Room for the bar that lies over the foot of the page.
+  padding-bottom: 5rem;
 }
 
 .party-head {
@@ -57,9 +59,6 @@
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: var(--space-2);
 }
-.play {
-  width: 100%;
-}
 
 @media (min-width: 600px) {
   .panel {
@@ -72,7 +71,6 @@
   }
 }
 
-.party__undo,
 .party__kept {
   display: flex;
   flex-wrap: wrap;
@@ -80,10 +78,6 @@
   justify-content: space-between;
   gap: var(--space-2);
   margin: 0;
-}
-.party__undo span {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .party__kept .btn {
   color: var(--link);
