@@ -54,7 +54,7 @@
     "wrangler": "^4.173.1"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "^2.9.8",
+    "@analogjs/vite-plugin-angular": "^3.2.1",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.4",
