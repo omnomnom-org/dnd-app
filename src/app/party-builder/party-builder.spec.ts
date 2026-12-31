@@ -143,7 +143,8 @@ describe('PartyBuilder', () => {
     expect(text()).toContain('Against ');
     expect(text()).toContain('(CR ');
     expect(page.querySelectorAll('.members li')).toHaveLength(6);
-    expect(text()).toContain('Alive at the end in');
+    expect(text()).toContain('Still standing in');
+    expect(text()).toContain('is down at 0 Hit Points');
     expect(text()).toContain('A fight still undecided after 50 rounds counts as not won.');
     expect(text()).not.toContain('Cancel');
   });
