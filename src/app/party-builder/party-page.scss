@@ -78,6 +78,20 @@
   grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 100%), 1fr));
   gap: var(--space-2);
 }
+// Set in as far as in the panel of the empty party: as many columns, each in the same place,
+// so that the first one added does not bring another class under the finger.
+.party:not(.panel) .class-choice {
+  padding-inline: calc(var(--space-4) + 1px);
+}
+@media (min-width: 600px) {
+  .party:not(.panel) .class-choice {
+    padding-inline: calc(var(--space-5) + 1px);
+  }
+}
+// The room that held a button under the finger means nothing once the party is empty again.
+.party.panel .class-choice {
+  padding-block: 0 !important;
+}
 .party__kept {
   display: flex;
   flex-wrap: wrap;

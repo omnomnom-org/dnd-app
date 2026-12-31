@@ -98,9 +98,12 @@
     </p>
   }
 } @else {
-  <div class="search">
-    <app-search-box label="Find a monster by name" [(value)]="query" />
-  </div>
+  <label class="field-label">
+    Find a monster by name
+    <span class="search">
+      <app-search-box label="Find a monster by name" [(value)]="query" />
+    </span>
+  </label>
 
   @if (!searching()) {
     <p class="hint">Type two letters or more of a monster’s name.</p>

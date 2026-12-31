@@ -194,7 +194,7 @@ describe('the Encounter Builder', () => {
     http.expectNone(LIST_URL);
   });
 
-  it('gives no XP, no sum and no "Details" for a slug that the list does not know', async () => {
+  it('gives no XP and no "Details" for a slug that the list does not know, and says it in the sum', async () => {
     keep({ mode: 'monsters', picks: [picked('ogre', 'Ogre', 2), picked('troll', 'Troll', 1)] });
     await start();
     await enter();
@@ -203,10 +203,71 @@ describe('the Encounter Builder', () => {
     expect(details(mine('Ogre'))).not.toBeNull();
     expect(clean(mine('Troll'))).not.toContain('XP');
     expect(details(mine('Troll'))).toBeNull();
-    expect(clean(find('.sum'))).toBe('');
+    expect(clean(find('.sum'))).toBe('900 XP without Troll.');
 
     await remove('Troll');
     expect(clean(find('.sum'))).toBe('900 XP in all.');
+  });
+
+  it('names every picked monster that the sum leaves out', async () => {
+    const picks = [picked('ogre', 'Ogre', 2), picked('troll', 'Troll', 1)];
+    keep({ mode: 'monsters', picks: [...picks, picked('kraken', 'Kraken', 1)] });
+    await start();
+    await enter();
+    await come();
+    expect(clean(find('.sum'))).toBe('900 XP without Troll and Kraken.');
+  });
+
+  it('writes a picked monster in bold, with "XP each" from the second one on', async () => {
+    keep({ mode: 'monsters', picks: [picked('ogre', 'Ogre', 1), picked('wolf', 'Wolf', 2)] });
+    await start();
+    await enter();
+    await come();
+    expect(clean(mine('Ogre').querySelector('.line__name b'))).toBe('Ogre');
+    expect(clean(mine('Ogre'))).toContain('450 XP');
+    expect(clean(mine('Ogre'))).not.toContain('XP each');
+    expect(clean(mine('Wolf'))).toContain('50 XP each');
+  });
+
+  it('names in the bar the monster that was added, counted or removed', async () => {
+    const bar = () => clean(fixture.nativeElement.querySelector('.bar__text'));
+    keep({ mode: 'monsters' });
+    await start();
+    await enter();
+    await come();
+    await search('og');
+
+    await add('Ogre');
+    expect(bar()).toBe('Ogre is added.');
+    await add('Ogre');
+    expect(bar()).toBe('2 × Ogre.');
+    await remove('Ogre');
+    expect(bar()).toBe('Ogre is removed.');
+  });
+
+  it('keeps the "Details" of a picked monster apart from the found one, and closes them with it', async () => {
+    keep({ mode: 'monsters', picks: [picked('ogre', 'Ogre', 1), picked('wolf', 'Wolf', 1)] });
+    await start();
+    await enter();
+    await come();
+    await search('og');
+    const open = (of: Element) => details(of)!.getAttribute('aria-expanded');
+
+    details(mine('Ogre'))!.click();
+    await tick();
+    await stats(4);
+    expect(open(mine('Ogre'))).toBe('true');
+    expect(open(found('Ogre'))).toBe('false');
+
+    await remove('Ogre');
+    await add('Ogre');
+    expect(open(mine('Ogre'))).toBe('false');
+
+    // What is open elsewhere stays open when a pick goes.
+    details(found('Ogre'))!.click();
+    await tick();
+    await remove('Wolf');
+    expect(open(found('Ogre'))).toBe('true');
   });
 
   it('opens "Details" in place under the line, one at a time', async () => {

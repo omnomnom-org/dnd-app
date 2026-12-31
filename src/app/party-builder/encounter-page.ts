@@ -5,12 +5,13 @@ import {
   Injector,
   computed,
   inject,
-  signal,
+  linkedSignal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { GameDataService } from '../core/game-data/game-data.service';
-import { FightSettings } from '../core/party/party.model';
+import { FightSettings, MonsterPick } from '../core/party/party.model';
 import { EncounterSummary } from './encounter-summary';
+import { changedText } from './encounter-words';
 import { FightPicker } from './fight-picker';
 import { focusAfterRender } from './focus-after-render';
 import { PartyEditing } from './party-editing';
@@ -64,8 +65,15 @@ export class EncounterPage {
   protected readonly editing = inject(PartyEditing);
   protected readonly plays = inject(PartyPlay);
 
-  /** The line whose "Details" are open. */
-  protected readonly details = signal('');
+  /** The line whose "Details" are open; those of a pick that is gone are not open any more. */
+  protected readonly details = linkedSignal<readonly MonsterPick[], string>({
+    source: () => this.editing.fight().picks,
+    computation: (picks, before) => {
+      const open = before?.value ?? '';
+      const kept = picks.some((pick) => open === `picked:${pick.slug}`);
+      return kept || !open.startsWith('picked:') ? open : '';
+    },
+  });
   // A list that did not load has no value.
   protected readonly monsters = computed(() => {
     const rows = this.list.hasValue() ? this.list.value() : [];
@@ -78,7 +86,7 @@ export class EncounterPage {
   }
 
   protected change(fight: FightSettings): void {
-    this.desk.change('The encounter is changed.', { fight });
+    this.desk.change(changedText(this.editing.fight(), fight), { fight });
   }
 
   protected toSearch(): void {

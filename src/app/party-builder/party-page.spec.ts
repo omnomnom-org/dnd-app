@@ -128,6 +128,16 @@ describe('the Party Builder page', () => {
     expect(find('.class-choice')).toBeNull();
   });
 
+  it('keeps the classes closed once a full party has lost a card again', async () => {
+    await add('Fighter');
+    await act(0, '.card__fill');
+    await act(0, '.card__remove');
+
+    expect(find('.add-hero')).not.toBeNull();
+    expect(find('.class-choice')).toBeNull();
+    expect(find('.add-hero')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('is gone through with Tab in the order in which it is read', async () => {
     await add('Fighter');
     await act(0, '.card__fill');
@@ -181,6 +191,25 @@ describe('the Party Builder page', () => {
 
     await add('Fighter');
     expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 48);
+    scroll.mockRestore();
+  });
+
+  it('scrolls after the picked class, which each new card pushes down', async () => {
+    let scrolled = 0;
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(((_: number, by: number) => {
+      scrolled += by;
+    }) as typeof window.scrollBy);
+    await add('Fighter');
+    vi.spyOn(find('app-party-bar')!, 'getBoundingClientRect').mockReturnValue({
+      top: 600,
+    } as DOMRect);
+    vi.spyOn(button('Fighter'), 'getBoundingClientRect').mockImplementation(() => {
+      const top = 300 + 116 * all('app-hero-card').length - scrolled;
+      return { top, bottom: top + 44 } as DOMRect;
+    });
+
+    await add('Fighter');
+    expect(scrolled).toBe(116);
     scroll.mockRestore();
   });
 

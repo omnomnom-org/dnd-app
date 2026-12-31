@@ -323,7 +323,8 @@
 
 @container card (min-width: 32rem) {
   .face {
-    grid-template-columns: minmax(0, 1fr) 18rem;
+    // No wider than the numbers need, so that a long name keeps its words whole.
+    grid-template-columns: minmax(0, 1fr) 16rem;
     align-items: center;
   }
   .nums {

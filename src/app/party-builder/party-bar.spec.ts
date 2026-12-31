@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { simulate } from '../../dev/party.fixture';
 import { SimulateRequest } from '../core/party/party.model';
 import { SIMULATE_URL } from '../core/party/party.service';
@@ -204,5 +204,57 @@ describe('the bar and the old result of the Encounter Simulator', () => {
     const name = find('#did-1');
     expect(clean(name)).toBe('Rogue 1');
     expect(name.getAttribute('tabindex')).toBe('-1');
+  });
+});
+
+describe('the height of the bar', () => {
+  const watched: { resize: () => void; bar?: Element; box?: string; left: boolean }[] = [];
+  const root = document.documentElement;
+  const written = () => root.style.getPropertyValue('--bar');
+
+  beforeEach(() => {
+    // Nothing is laid out here: the test says when the size of the bar changes.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly one: (typeof watched)[number];
+        constructor(resize: () => void) {
+          this.one = { resize, left: false };
+          watched.push(this.one);
+        }
+        observe(bar: Element, options: ResizeObserverOptions) {
+          this.one.bar = bar;
+          this.one.box = options.box;
+        }
+        disconnect() {
+          this.one.left = true;
+        }
+      },
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(simulatorRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is written down for the page to keep clear of, as long as the bar is there', async () => {
+    const fixture = await mountSimulator();
+    const [{ resize, bar, box }] = watched;
+    expect(bar).toBe(fixture.nativeElement.querySelector('app-party-bar'));
+    // The frame and the padding are part of what covers the page.
+    expect(box).toBe('border-box');
+
+    Object.defineProperty(bar, 'offsetHeight', { value: 92, configurable: true });
+    resize();
+    expect(written()).toBe('92px');
+
+    fixture.destroy();
+    expect(watched[0].left).toBe(true);
+    expect(written()).toBe('');
   });
 });

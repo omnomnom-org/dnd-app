@@ -63,6 +63,14 @@
 .way input:checked + span small {
   color: var(--text);
 }
+// Forced colours take the gold and the shadow away: the chosen one keeps a frame of its own.
+@media (forced-colors: active) {
+  .way input:checked + span,
+  .seg input:checked + span {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+}
 .way input:focus-visible + span {
   outline: 3px solid var(--accent-gold);
   outline-offset: 2px;
@@ -121,8 +129,11 @@ legend {
   color: var(--text-muted);
 }
 
+// The field below its name writes like any other, not like the label.
 .search {
   display: flex;
+  font-size: var(--text-base);
+  font-weight: 400;
 }
 // With large text the box gives way instead of leaving its panel.
 app-search-box {
