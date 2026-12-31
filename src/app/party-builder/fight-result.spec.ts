@@ -595,6 +595,13 @@ describe('FightResult', () => {
         'Down at 0 Hit Points',
         'Dead',
       ]);
+      const hint = all('app-story-turns-key .hint').join(' ');
+      expect(hint).toContain(
+        'Lost the turn: held by a condition or a command, or the turn after Haste ends.',
+      );
+      expect(hint).toContain(
+        'The numbers are rounded, so the parts can differ a little from the whole.',
+      );
       const marks = (root: Element, selector: string) =>
         [...root.querySelectorAll<HTMLElement>(selector)].map((m) => [
           m.className,
