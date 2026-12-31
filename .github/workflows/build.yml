@@ -31,6 +31,10 @@ jobs:
           node-version-file: .node-version
           cache: 'npm'
 
+      # Node bundles npm 10, whose `npm ci` rejects the lockfiles Dependabot writes with npm 11
+      - name: Use the npm version from package.json (Corepack)
+        run: corepack enable npm
+
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
@@ -105,6 +109,9 @@ jobs:
         with:
           node-version-file: .node-version
           cache: 'npm'
+
+      - name: Use the npm version from package.json (Corepack)
+        run: corepack enable npm
 
       - name: Install dependencies
         run: npm ci --ignore-scripts

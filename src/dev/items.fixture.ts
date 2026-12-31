@@ -1,8 +1,8 @@
 import { Item } from '../app/core/items/items.service';
 
 // Dev-only sample catalog used by the mock interceptor so the UI is fully
-// browsable without the Cloudflare Worker backend. Never bundled in production
-// (loaded lazily only when environment.useMockApi is true).
+// browsable without the Cloudflare Worker backend. Not in the production build:
+// only src/environments/environment.ts imports it.
 export const items: Item[] = [
   {
     itemID: 1,

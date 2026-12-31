@@ -3,6 +3,8 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { environment as production, fixtures } from '../../../environments/environment.prod';
 import { mockItemsInterceptor } from './mock-items.interceptor';
 
 describe('mockItemsInterceptor', () => {
@@ -21,6 +23,7 @@ describe('mockItemsInterceptor', () => {
   });
 
   afterEach(() => {
+    environment.useMockApi = true;
     httpMock.verify();
   });
 
@@ -39,5 +42,16 @@ describe('mockItemsInterceptor', () => {
     expect(request.request.method).toBe('GET');
     request.flush({ from: 'network' });
     expect(await response).toEqual({ from: 'network' });
+  });
+
+  it('stays out of the way where the mock is off', () => {
+    environment.useMockApi = false;
+    http.get('/api/items').subscribe();
+    httpMock.expectOne('/api/items').flush({});
+  });
+
+  it('has no sample data in production', () => {
+    expect(production.useMockApi).toBe(false);
+    expect(fixtures).toBeNull();
   });
 });

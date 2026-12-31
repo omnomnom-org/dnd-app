@@ -1,5 +1,6 @@
 import { PartyPageSwitch } from '../app/core/party/party-switch';
 import { partyRoute } from '../app/party-builder/party-builder.route';
+import { Fixtures } from '../dev/fixtures';
 
 export const environment = {
   production: true,
@@ -7,6 +8,9 @@ export const environment = {
   useMockApi: false,
   envConfig: {} as Record<string, unknown>,
 };
+
+/** None: made-up items and game data stay out of the build. */
+export const fixtures: Fixtures | null = null;
 
 /**
  * The Party Builder. To take it out of the site, route and menu entry, set `null`;

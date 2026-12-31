@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FightFacts, PartyResult, readAnswer } from '../core/party/party-result';
-import { Fight, Hero } from '../core/party/party.model';
+import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult } from './fight-result';
 
@@ -84,6 +84,33 @@ describe('FightResult', () => {
     expect(text()).not.toContain(same);
     show({}, byDifficulty(25));
     expect(text()).not.toContain(same);
+  });
+
+  const byRating = (shape: Shape, cr = 5): Fight => ({ kind: 'cr', cr, shape });
+
+  it.each([
+    [5, -4, 'Challenge Rating 5; these monsters come to 4% less XP than one such monster.'],
+    [0.25, 20, 'Challenge Rating 1/4; these monsters come to 20% more XP than one such monster.'],
+  ])('says for a group how far rating %s was reached', (cr, reached, sentence) => {
+    const facts = { xp: 1720, budget, reachedPercent: reached, sameAsUnchanged: true };
+    for (const shape of ['pack', 'swarm', 'mixed'] as const) {
+      show({ result: result(facts) }, byRating(shape, cr));
+      expect(text(), shape).toContain(`You asked for ${sentence}`);
+    }
+    expect(text()).toContain('1,720 XP.');
+    expect(text()).toContain('a Low fight for this party is worth 2,000 XP');
+    expect(text()).not.toContain('This is the same fight.');
+    expect(text()).not.toContain('plain');
+  });
+
+  it.each([
+    ['one monster', byRating('single'), -4],
+    ['a group worth exactly as much', byRating('pack'), 0],
+    ['an answer without the figure', byRating('pack'), null],
+  ])('says nothing of the kind for %s', (_, fight, reached) => {
+    show({ result: result({ xp: 1800, budget, reachedPercent: reached }) }, fight);
+    expect(text()).toContain('1,800 XP.');
+    expect(text()).not.toContain('You asked for');
   });
 
   it('shows the warnings and what is not fully played', () => {

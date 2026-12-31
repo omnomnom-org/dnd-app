@@ -56,10 +56,9 @@ export function buildRequest(
       enemies: fight.picks.map((pick) => ({ monsterSlug: pick.slug, count: pick.count })),
     };
   }
-  const challenge: Challenge = {
-    difficulty: fight.difficulty,
-    percent: fight.percent,
-    shape: fight.shape,
-  };
+  const challenge: Challenge =
+    fight.kind === 'cr'
+      ? { cr: fight.cr, shape: fight.shape }
+      : { difficulty: fight.difficulty, percent: fight.percent, shape: fight.shape };
   return { ...base, challenge };
 }

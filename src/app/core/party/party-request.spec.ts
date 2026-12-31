@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildRequest, findProblem } from './party-request';
-import { Fight, Hero } from './party.model';
+import { Challenge, Fight, Hero } from './party.model';
 
 const hero: Hero = {
   id: 7,
@@ -19,6 +19,7 @@ const byName: Fight = {
   kind: 'monsters',
   picks: [{ slug: 'troll', name: 'Troll', cr: 5, count: 2 }],
 };
+const byRating: Fight = { kind: 'cr', cr: 0.5, shape: 'pack' };
 const step = { runs: 50, seed: 1 };
 
 describe('buildRequest', () => {
@@ -37,6 +38,7 @@ describe('buildRequest', () => {
   // The Function refuses everything else at the top, a `level` too.
   it.each([
     ['a challenge', byDifficulty, null, ['challenge', 'party', 'runs', 'seed']],
+    ['a Challenge Rating', byRating, null, ['challenge', 'party', 'runs', 'seed']],
     ['picked monsters', byName, null, ['enemies', 'party', 'runs', 'seed']],
     [
       'the monsters of an earlier step',
@@ -54,9 +56,24 @@ describe('buildRequest', () => {
       percent: 25,
       shape: 'mixed',
     });
+    expect(buildRequest([hero], byRating, step).challenge).toStrictEqual({
+      cr: 0.5,
+      shape: 'pack',
+    });
     expect(buildRequest([hero], byName, step).enemies).toEqual([
       { monsterSlug: 'troll', count: 2 },
     ]);
+  });
+});
+
+// `npm run typecheck` fails if either line starts to compile.
+describe('a challenge', () => {
+  it('takes no percentage and no difficulty beside a Challenge Rating', () => {
+    // @ts-expect-error the simulator refuses a percentage with a rating
+    const percent: Challenge = { cr: 5, percent: 25, shape: 'single' };
+    // @ts-expect-error exactly one of the two
+    const difficulty: Challenge = { cr: 5, difficulty: 'low', shape: 'single' };
+    expect([percent.cr, difficulty.cr]).toEqual([5, 5]);
   });
 });
 

@@ -10,8 +10,8 @@ import {
 // Dev-only sample data used by the mock interceptor so the Spells, Monsters and
 // Equipment screens are browsable without the Cloudflare Worker. Shortened,
 // paraphrased entries: the real text comes from the SRD 5.2.1 tables in
-// dnd-db-rest. Never bundled in production (loaded lazily when
-// environment.useMockApi is true).
+// dnd-db-rest. Not in the production build: only src/environments/environment.ts
+// imports it.
 export const spells: (SpellListRow & SpellDetail)[] = [
   {
     spellID: 1,

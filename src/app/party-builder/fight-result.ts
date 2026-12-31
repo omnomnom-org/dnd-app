@@ -81,6 +81,13 @@ export class FightResult {
         );
       }
     }
+    // One monster has exactly the rating; only a group can come to more or less XP.
+    if (fight?.kind === 'cr' && fight.shape !== 'single' && facts.reachedPercent) {
+      const reached = facts.reachedPercent;
+      lines.push(
+        `You asked for Challenge Rating ${crText(fight.cr)}; these monsters come to ${Math.abs(reached)}% ${reached > 0 ? 'more' : 'less'} XP than one such monster.`,
+      );
+    }
     if (facts.sameAsUnchanged && fight?.kind === 'difficulty' && fight.percent !== 0) {
       lines.push('No group fits the change. This is the same fight.');
     }

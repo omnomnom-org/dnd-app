@@ -55,7 +55,8 @@ describe('PartyBuilder', () => {
     select(selector)!.click();
     fixture.detectChanges();
   };
-  const pickMonsters = () => choose('input[name="fight-mode"]:not(:checked)');
+  const way = (mode: string) => choose(`input[name="fight-mode"][value="${mode}"]`);
+  const pickRating = (cr: string) => type(page.querySelector('.fight select')!, cr, 'change');
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -220,7 +221,7 @@ describe('PartyBuilder', () => {
 
   it('says at the fight that a monster is missing, and moves the focus there', () => {
     addRogue();
-    pickMonsters();
+    way('monsters');
     play();
     expect(alert('party')).toBeNull();
     expect(alert('fight')!.textContent!.trim()).toBe('Pick at least one monster.');
@@ -233,11 +234,11 @@ describe('PartyBuilder', () => {
     addRogue();
     expect(alert('party')).toBeNull();
 
-    pickMonsters();
+    way('monsters');
     play();
     type(page.querySelector<HTMLInputElement>('.party__level input')!, '7');
     expect(alert('fight')).toBeTruthy();
-    pickMonsters();
+    way('difficulty');
     expect(alert('fight')).toBeNull();
   });
 
@@ -374,7 +375,7 @@ describe('PartyBuilder', () => {
 
   it('keeps the picked monsters for the later steps', () => {
     addRogue();
-    pickMonsters();
+    way('monsters');
     fixture.componentInstance['fight'].update((fight) => ({
       ...fight,
       picks: [{ ...MONSTERS[0], count: 2 }],
@@ -384,6 +385,52 @@ describe('PartyBuilder', () => {
     for (let step = 0; step < 3; step++) {
       expect(answer().enemies).toEqual([{ monsterSlug: 'bandit', count: 2 }]);
     }
+  });
+
+  it('plays a Challenge Rating and sends the found monsters on', () => {
+    addRogue();
+    way('cr');
+    play();
+    expect(answer().challenge).toStrictEqual({ cr: 5, shape: 'single' });
+    for (let step = 1; step < 3; step++) {
+      const body = answer();
+      expect(body.challenge).toBeUndefined();
+      expect(body.enemies).toEqual([{ monsterSlug: 'hill-giant', count: 1 }]);
+    }
+    expect(text()).toContain('Against 1 × Hill Giant (CR 5)');
+    expect(text()).toContain('1,800 XP.');
+    expect(text()).not.toContain('You asked for');
+  });
+
+  it('tries a Challenge Rating again as it was asked', () => {
+    addRogue();
+    way('cr');
+    pickRating('3');
+    choose('input[name="shape"][value="mixed"]');
+    play();
+    fail(500);
+    pickRating('8');
+    way('difficulty');
+    tap('Try again');
+    expect(answer().challenge).toStrictEqual({ cr: 3, shape: 'mixed' });
+    answer();
+    answer();
+    // 700 XP buys one ogre of 450.
+    expect(text()).toContain(
+      'You asked for Challenge Rating 3; these monsters come to 36% less XP than one such monster.',
+    );
+  });
+
+  it('shows a refused Challenge Rating at the fight, until it changes', () => {
+    addRogue();
+    way('cr');
+    play();
+    fail(422, { errors: [{ field: 'challenge.cr', message: 'No monster of that rating.' }] });
+    expect(alert('party')).toBeNull();
+    expect(alert('fight')!.textContent!.trim()).toBe('No monster of that rating.');
+    expect(document.activeElement).toBe(alert('fight'));
+    pickRating('6');
+    expect(alert('fight')).toBeNull();
   });
 
   it.each([
