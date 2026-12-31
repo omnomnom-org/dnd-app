@@ -37,6 +37,10 @@ import { WeaponChoice } from './weapon-choice';
   imports: [Icon, FeatChoice, HeroBasics, ScoreChoice, SpellChoice, WeaponChoice],
   templateUrl: './hero-editor.html',
   styleUrl: './hero-editor.scss',
+  // What is only hidden from sight stays inside what scrolls: else it makes the dialog
+  // scroll as well, and a row brought into view pushes the heading out. Written here, not
+  // in the file beside it, because the test runner reads no style files.
+  styles: '.editor__body { position: relative; }',
 })
 export class HeroEditor {
   private readonly parts = inject(HERO_PARTS);
