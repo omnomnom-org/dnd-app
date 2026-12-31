@@ -101,7 +101,9 @@
   @if (classesOpen()) {
     <div class="class-choice" role="group" aria-label="Pick a class for each new character">
       @for (c of classes; track c.slug) {
-        <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
+        <button type="button" class="btn" (click)="add(c.slug, $event.currentTarget)">
+          {{ c.name }}
+        </button>
       }
     </div>
   }

@@ -6,20 +6,27 @@
   </ul>
 }
 
-<fieldset class="seg">
+<fieldset class="ways">
   <legend class="visually-hidden">How to choose the fight</legend>
-  @for (m of modes; track m.value) {
-    <label>
-      <input
-        type="radio"
-        name="fight-mode"
-        [value]="m.value"
-        [checked]="settings().mode === m.value"
-        (change)="set({ mode: m.value })"
-      />
-      <span>{{ m.label }}</span>
-    </label>
-  }
+  <div class="ways__cards">
+    @for (way of ways; track way.value) {
+      <label class="way">
+        <input
+          type="radio"
+          name="fight-mode"
+          [value]="way.value"
+          [checked]="settings().mode === way.value"
+          [attr.aria-labelledby]="'way-' + way.value"
+          [attr.aria-describedby]="'way-' + way.value + '-line'"
+          (change)="set({ mode: way.value })"
+        />
+        <span>
+          <b [id]="'way-' + way.value">{{ way.label }}</b>
+          <small [id]="'way-' + way.value + '-line'">{{ way.line }}</small>
+        </span>
+      </label>
+    }
+  </div>
 </fieldset>
 
 @if (settings().mode !== 'monsters') {
@@ -91,9 +98,12 @@
     </p>
   }
 } @else {
-  <div class="search">
-    <app-search-box label="Find a monster by name" [(value)]="query" />
-  </div>
+  <label class="field-label">
+    Find a monster by name
+    <span class="search">
+      <app-search-box label="Find a monster by name" [(value)]="query" />
+    </span>
+  </label>
 
   @if (!searching()) {
     <p class="hint">Type two letters or more of a monster’s name.</p>
@@ -110,23 +120,28 @@
     <p class="visually-hidden" role="status">{{ found().length }} monsters found.</p>
     <ul class="rows">
       @for (monster of found(); track monster.slug) {
-        <li class="row">
-          <span class="row__name">
-            {{ monster.name }}
-            <span class="hint">CR {{ crText(monster.cr) }}</span>
-            @if (!monster.hasAttack) {
-              <span class="hint">No attack the simulator can play.</span>
-            }
-          </span>
-          <button
-            type="button"
-            class="btn"
-            [disabled]="!monster.hasAttack || total() >= maxMonsters"
-            (click)="add(monster)"
+        <li>
+          <app-monster-line
+            [name]="monster.name"
+            [cr]="monster.cr"
+            [monster]="monsters().get(monster.slug)"
+            [key]="'found:' + monster.slug"
+            [(open)]="details"
           >
-            <app-icon name="plus" [size]="18" /> Add
-            <span class="visually-hidden">{{ monster.name }}</span>
-          </button>
+            @if (!monster.hasAttack) {
+              <span class="hint no-attack">No attack the simulator can play.</span>
+            }
+            <button
+              acts
+              type="button"
+              class="btn"
+              [disabled]="!monster.hasAttack || total() >= maxMonsters"
+              (click)="add(monster, $event.currentTarget)"
+            >
+              <app-icon name="plus" [size]="18" /> Add
+              <span class="visually-hidden">{{ monster.name }}</span>
+            </button>
+          </app-monster-line>
         </li>
       } @empty {
         <li class="hint">No monster matches.</li>
@@ -135,33 +150,5 @@
     @if (more()) {
       <p class="hint">More monsters match. Type more of the name.</p>
     }
-  }
-
-  @if (settings().picks.length) {
-    <h3 class="picked-title">In this fight: {{ total() }} of {{ maxMonsters }}</h3>
-    <ul class="rows">
-      @for (pick of settings().picks; track pick.slug) {
-        <li class="row" [attr.data-pick]="pick.slug">
-          <span class="row__name">
-            {{ pick.name }} <span class="hint">CR {{ crText(pick.cr) }}</span>
-          </span>
-          <input
-            #count
-            class="field row__count"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            [max]="maxMonsters"
-            [attr.aria-label]="'How many: ' + pick.name"
-            [value]="pick.count"
-            (input)="typeCount(pick, count.value)"
-            (change)="leaveCount(pick, count)"
-          />
-          <button type="button" class="btn btn--ghost btn--icon" (click)="remove(pick.slug)">
-            <app-icon name="x" [size]="18" [label]="'Remove ' + pick.name" />
-          </button>
-        </li>
-      }
-    </ul>
   }
 }

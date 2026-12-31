@@ -4,7 +4,13 @@ import { FieldError, aboutFight } from '../core/party/party-errors';
 import { sameHero } from '../core/party/party-draft';
 import { withUsedItems } from '../core/party/party-items';
 import { fightProblem, findProblem } from '../core/party/party-request';
-import { ItemReport, MemberResult, chanceOf } from '../core/party/party-result';
+import {
+  ItemReport,
+  MemberResult,
+  Opponent,
+  PartyResult,
+  chanceOf,
+} from '../core/party/party-result';
 import { scoreProblem } from '../core/party/party-scores';
 import { sentHeroes } from '../core/party/party-spells';
 import { Hero, fightOf } from '../core/party/party.model';
@@ -34,6 +40,12 @@ interface Fought {
   numbers: CardNumbers;
   summary: string;
   items: ItemReport[];
+}
+
+/** A fight that ended with a result: what it was asked for, and whom it set against them. */
+export interface LastFight {
+  asked: Asked;
+  enemies: readonly Opponent[];
 }
 
 /** One word of the simulator on the fight that is under way. */
@@ -70,6 +82,9 @@ export class PartyPlay {
   private readonly fought = signal<ReadonlyMap<number, Fought>>(new Map());
   private readonly percentageBefore = signal<number | null>(null);
   private readonly waiting = signal(false);
+  private readonly ended = signal<LastFight | null>(null);
+  /** The last fight that ended with a result. */
+  readonly lastFight = this.ended.asReadonly();
   // The last change as it was when the fight ended; undefined while none has.
   private readonly changeAtEnd = signal<Change | null | undefined>(undefined);
 
@@ -251,8 +266,12 @@ export class PartyPlay {
       (state) => state && { ...state, playing: false, waking: false, wait: null, cancelled: true },
     );
     this.changeAtEnd.set(this.editing.last());
-    // What was played until then is there to be seen.
-    if (this.state()?.result) this.waiting.set(true);
+    // The fights it had played are its result: they are there to be seen.
+    const result = this.state()?.result;
+    if (result) {
+      this.waiting.set(true);
+      this.keepLast(this.resultOf()!, result);
+    }
   }
 
   /**
@@ -292,9 +311,14 @@ export class PartyPlay {
         this.changeAtEnd.set(this.editing.last());
         // A refusal has no more to show than its reasons, which stand on every sub-page.
         if (state.result || state.failure?.kind !== 'refused') this.waiting.set(true);
+        if (state.result) this.keepLast(asked, state.result);
       }
       this.told.next({ state, arrived });
     });
+  }
+
+  private keepLast(asked: Asked, { fight }: PartyResult): void {
+    this.ended.set({ asked, enemies: fight.enemies });
   }
 
   // The simulator counts the party by place, as it was when the fight was asked for.

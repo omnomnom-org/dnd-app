@@ -3,15 +3,9 @@
 
 import { titleCase } from '../core/game-data/game-format';
 import { chanceOf } from '../core/party/party-result';
-import {
-  DIFFICULTIES,
-  FightSettings,
-  Hero,
-  Shape,
-  crText,
-  fightOf,
-} from '../core/party/party.model';
+import { FightSettings, Hero, fightOf } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
+import { SHAPE_WORDS, counted, levelText, sizeText } from './encounter-words';
 import { ALL_RUNS } from './fight-result';
 import { SimPage } from './sim-pages';
 
@@ -36,22 +30,7 @@ export interface PlaceText {
   mark?: 'settle' | 'new';
 }
 
-const SHAPE_WORDS: Record<Shape, string> = {
-  single: 'one big monster',
-  pack: 'a few alike',
-  swarm: 'a swarm',
-  mixed: 'mixed group',
-};
-
 const both = (text: string): PlaceText => ({ full: text, short: text });
-const counted = (n: number, one: string) => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
-
-function levelText(heroes: PlaceFacts['heroes']): string {
-  const levels = heroes.map((hero) => hero.level);
-  const low = Math.min(...levels);
-  const high = Math.max(...levels);
-  return low === high ? `level ${low}` : `levels ${low} to ${high}`;
-}
 
 const settleText = (n: number): PlaceText => ({
   full: `${counted(n, 'thing')} to settle`,
@@ -79,15 +58,7 @@ function encounterText({ fight: settings, encounterToSettle }: PlaceFacts): Plac
     const short = counted(n, 'monster');
     return { full: `${short} picked`, short };
   }
-  let short: string;
-  if (fight.kind === 'cr') {
-    short = `CR ${crText(fight.cr)}`;
-  } else {
-    const { percent } = fight;
-    const { label } = DIFFICULTIES.find((d) => d.value === fight.difficulty)!;
-    const sign = percent > 0 ? '+' : '−';
-    short = percent ? `${label} ${sign}${Math.abs(percent)}%` : label;
-  }
+  const short = sizeText(fight);
   return { full: `${short}, ${SHAPE_WORDS[fight.shape]}`, short };
 }
 

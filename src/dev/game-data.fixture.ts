@@ -171,6 +171,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 1,
     monsterName: 'Goblin Warrior',
+    monsterSlug: 'goblin-warrior',
     creatureTypeName: 'Fey',
     crLabel: '1/4',
     crValue: 0.25,
@@ -200,6 +201,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 2,
     monsterName: 'Wolf',
+    monsterSlug: 'wolf',
     creatureTypeName: 'Beast',
     crLabel: '1/4',
     crValue: 0.25,
@@ -228,6 +230,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 3,
     monsterName: 'Skeleton',
+    monsterSlug: 'skeleton',
     creatureTypeName: 'Undead',
     crLabel: '1/4',
     crValue: 0.25,
@@ -256,6 +259,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 4,
     monsterName: 'Ogre',
+    monsterSlug: 'ogre',
     creatureTypeName: 'Giant',
     crLabel: '2',
     crValue: 2,
@@ -284,6 +288,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 5,
     monsterName: 'Owlbear',
+    monsterSlug: 'owlbear',
     creatureTypeName: 'Monstrosity',
     crLabel: '3',
     crValue: 3,
@@ -312,6 +317,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 6,
     monsterName: 'Gelatinous Cube',
+    monsterSlug: 'gelatinous-cube',
     creatureTypeName: 'Ooze',
     crLabel: '2',
     crValue: 2,
@@ -340,6 +346,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 7,
     monsterName: 'Giant (Hill or Stone)',
+    monsterSlug: 'hill-giant',
     creatureTypeName: 'Giant',
     crLabel: '5',
     crValue: 5,
@@ -368,6 +375,7 @@ export const monsters: (MonsterListRow & MonsterDetail)[] = [
   {
     monsterID: 8,
     monsterName: 'Adult Red Dragon',
+    monsterSlug: 'adult-red-dragon',
     creatureTypeName: 'Dragon',
     crLabel: '17',
     crValue: 17,

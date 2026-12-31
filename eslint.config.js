@@ -51,6 +51,12 @@ module.exports = defineConfig([
   {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
-    rules: {},
+    rules: {
+      // app-search-box holds an input, so a <label> around it names one.
+      '@angular-eslint/template/label-has-associated-control': [
+        'error',
+        { controlComponents: ['app-search-box'] },
+      ],
+    },
   },
 ]);

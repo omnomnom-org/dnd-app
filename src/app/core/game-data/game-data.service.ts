@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { Injectable, Injector, inject, untracked } from '@angular/core';
+import { HttpResourceRef, httpResource } from '@angular/common/http';
 
 // Rows of the dnd-db-rest read views (SpellListView, MonsterListView,
 // EquipmentListView). Names that live in other tables (school, creature type,
@@ -22,6 +22,8 @@ export interface SpellListRow {
 export interface MonsterListRow {
   monsterID: number;
   monsterName: string;
+  /** The simulator's name for the monster. */
+  monsterSlug: string;
   creatureTypeName: string;
   crLabel: string;
   crValue: number;
@@ -116,23 +118,39 @@ function parseFirst<T>(raw: unknown): T | undefined {
 
 @Injectable({ providedIn: 'root' })
 export class GameDataService {
-  // App-wide lists, fetched once on first read and shared by every consumer
-  // (same pattern as ItemsService.catalog). Filtering, sorting and paging
-  // happen client-side.
-  readonly spells = httpResource<SpellListRow[]>(() => '/api/spells', {
-    parse: (raw) => parseRows<SpellListRow>(raw),
-    defaultValue: [],
-  });
+  private readonly injector = inject(Injector);
+  private readonly lists = new Map<string, HttpResourceRef<unknown>>();
 
-  readonly monsters = httpResource<MonsterListRow[]>(() => '/api/monsters', {
-    parse: (raw) => parseRows<MonsterListRow>(raw),
-    defaultValue: [],
-  });
+  // App-wide lists, each asked for when somebody first reads it and then shared by every
+  // consumer. Filtering, sorting and paging happen client-side.
+  get spells() {
+    return this.list<SpellListRow>('/api/spells');
+  }
 
-  readonly equipment = httpResource<EquipmentListRow[]>(() => '/api/equipment', {
-    parse: (raw) => parseRows<EquipmentListRow>(raw),
-    defaultValue: [],
-  });
+  get monsters() {
+    return this.list<MonsterListRow>('/api/monsters');
+  }
+
+  get equipment() {
+    return this.list<EquipmentListRow>('/api/equipment');
+  }
+
+  private list<T extends { active: number }>(url: string): HttpResourceRef<T[]> {
+    let list = this.lists.get(url) as HttpResourceRef<T[]> | undefined;
+    if (!list) {
+      // The first reader may be a `computed` or a template, where Angular lets no resource
+      // be made: so it is made outside of them, to live as long as the service does.
+      list = untracked(() =>
+        httpResource<T[]>(() => url, {
+          parse: (raw) => parseRows<T>(raw),
+          defaultValue: [],
+          injector: this.injector,
+        }),
+      );
+      this.lists.set(url, list);
+    }
+    return list;
+  }
 
   // Detail resources are created by the expanded row's component (they need an
   // injection context) and are keyed by id; no request is made without one.

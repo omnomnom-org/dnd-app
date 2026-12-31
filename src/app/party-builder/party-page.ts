@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  computed,
+  inject,
+  linkedSignal,
+} from '@angular/core';
 import { addHero, copyHero, fillParty, moveHero } from '../core/party/party-roster';
 import {
   CLASSES,
@@ -14,6 +21,7 @@ import { PartyService } from '../core/party/party.service';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Icon } from '../shared/icon/icon';
 import { HeroCard } from './hero-card';
+import { holdInPlace } from './keep-above-bar';
 import { called } from './old-result';
 import { PartyEditing } from './party-editing';
 import { PartyPlay } from './party-play';
@@ -32,6 +40,7 @@ export class PartyPage {
   protected readonly editing = inject(PartyEditing);
   protected readonly plays = inject(PartyPlay);
   protected readonly desk = inject(SimDesk);
+  private readonly injector = inject(Injector);
 
   protected readonly classes = CLASSES;
   protected readonly maxParty = MAX_PARTY;
@@ -40,9 +49,13 @@ export class PartyPage {
   protected readonly heroes = this.editing.heroes;
   private readonly level = this.editing.level;
 
-  /** Whether the class buttons are shown; with no character yet they always are. */
-  private readonly choosing = signal(false);
   protected readonly full = computed(() => this.heroes().length >= MAX_PARTY);
+  // A party that is full, however it got there, closes the classes for good.
+  private readonly choosing = linkedSignal<boolean, boolean>({
+    source: this.full,
+    computation: (full, before) => !full && !!before?.value,
+  });
+  /** Whether the class buttons are shown; with no character yet they always are. */
   protected readonly classesOpen = computed(
     () => !this.heroes().length || (this.choosing() && !this.full()),
   );
@@ -56,14 +69,18 @@ export class PartyPage {
     this.choosing.update((open) => !open);
   }
 
-  protected add(classSlug: string): void {
+  protected add(classSlug: string, pressed: EventTarget | null): void {
     const heroes = addHero(this.heroes(), classSlug, this.level(), this.plays.takenId());
     const added = heroes.at(-1)!;
+    const full = heroes.length === MAX_PARTY;
     this.service.warmUp();
+    // The new card stands above the classes: the pressed one is held where it is, so that
+    // the next tap on the same spot adds another one.
+    if (!full) holdInPlace(pressed, this.injector);
     this.desk.change(this.addedText(added, heroes), { heroes }, { heroId: added.id });
     // The choice stays, and the focus on the class, for the next one.
-    this.choosing.set(heroes.length < MAX_PARTY);
-    if (heroes.length === MAX_PARTY) this.desk.focus('#party-title');
+    this.choosing.set(!full);
+    if (full) this.desk.focus('#party-title');
   }
 
   protected copy(hero: Hero): void {

@@ -1,4 +1,4 @@
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -26,36 +26,54 @@ describe('GameDataService', () => {
 
   const settle = () => TestBed.inject(ApplicationRef).whenStable();
 
-  // All three list resources request on the first tick. Answer `url` with the
-  // given body and the others with empty lists so verify() sees no stragglers.
-  async function flushLists(
-    url: string,
+  // Reads the list of `url`, which asks for it, and answers.
+  async function flushList(
+    name: 'spells' | 'monsters' | 'equipment',
     body: object,
     init?: { status: number; statusText: string },
   ) {
+    const list = service[name];
     TestBed.tick();
-    for (const req of httpMock.match((r) => LISTS.includes(r.url))) {
-      if (req.request.url === url) {
-        req.flush(body, init);
-      } else {
-        req.flush({ success: true, results: [] });
-      }
-    }
+    httpMock.expectOne(`/api/${name}`).flush(body, init);
     await settle();
+    return list;
   }
+
+  it('asks for no list until one is read', () => {
+    TestBed.tick();
+    httpMock.expectNone((r) => LISTS.includes(r.url));
+  });
+
+  it('asks for the list that is read, once for all who read it', () => {
+    expect(service.monsters).toBe(service.monsters);
+    TestBed.tick();
+    // `verify` finds any request for the other two.
+    httpMock.expectOne('/api/monsters').flush({ success: true, results: [] });
+  });
+
+  it('can be read for the first time inside a computed', async () => {
+    const rows = computed(() => service.equipment.value());
+    expect(rows()).toEqual([]);
+    TestBed.tick();
+    httpMock
+      .expectOne('/api/equipment')
+      .flush({ success: true, results: [{ equipmentID: 1, active: 1 }] });
+    await settle();
+    expect(rows()).toHaveLength(1);
+  });
 
   it('exposes an empty default list before the request resolves', async () => {
     expect(service.spells.value()).toEqual([]);
-    await flushLists('/api/spells', { success: true, results: [] });
+    await flushList('spells', { success: true, results: [] });
   });
 
   it('parses the results array of a list endpoint', async () => {
-    await flushLists('/api/spells', { success: true, results: [spell] });
+    await flushList('spells', { success: true, results: [spell] });
     expect(service.spells.value()).toEqual([spell]);
   });
 
   it('drops retired rows even if the API sends them', async () => {
-    await flushLists('/api/spells', {
+    await flushList('spells', {
       success: true,
       results: [spell, { ...spell, spellID: 2, active: 0 }, { spellID: 3 }],
     });
@@ -63,16 +81,12 @@ describe('GameDataService', () => {
   });
 
   it('falls back to an empty list when results is missing', async () => {
-    await flushLists('/api/spells', { success: true });
+    await flushList('spells', { success: true });
     expect(service.spells.value()).toEqual([]);
   });
 
   it('reports an error on a failed request and can reload', async () => {
-    await flushLists(
-      '/api/monsters',
-      { success: false },
-      { status: 502, statusText: 'Bad Gateway' },
-    );
+    await flushList('monsters', { success: false }, { status: 502, statusText: 'Bad Gateway' });
     expect(service.monsters.error()).toBeTruthy();
 
     service.monsters.reload();
@@ -88,7 +102,7 @@ describe('GameDataService', () => {
   it('requests no detail until an id is set, then fetches that id', async () => {
     const id = signal<number | null>(null);
     const detail = TestBed.runInInjectionContext(() => service.spellDetail(() => id()));
-    await flushLists('/api/spells', { success: true, results: [] });
+    TestBed.tick();
     httpMock.expectNone('/api/spells/1');
     expect(detail.status()).toBe('idle');
     expect(detail.value()).toBeUndefined();
@@ -106,9 +120,6 @@ describe('GameDataService', () => {
     const id = signal<number | null>(5);
     const detail = TestBed.runInInjectionContext(() => service.monsterDetail(() => id()));
     TestBed.tick();
-    for (const req of httpMock.match((r) => LISTS.includes(r.url))) {
-      req.flush({ success: true, results: [] });
-    }
     httpMock.expectOne('/api/monsters/5').flush({ success: true, results: [] });
     await settle();
     expect(detail.value()).toBeUndefined();

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Simulator, mountSimulator, simulatorRoutes } from '../../dev/simulator.harness';
 
 // How the Party Builder is laid out. The widths of its columns are CSS, which no spec here sees.
@@ -128,6 +128,16 @@ describe('the Party Builder page', () => {
     expect(find('.class-choice')).toBeNull();
   });
 
+  it('keeps the classes closed once a full party has lost a card again', async () => {
+    await add('Fighter');
+    await act(0, '.card__fill');
+    await act(0, '.card__remove');
+
+    expect(find('.add-hero')).not.toBeNull();
+    expect(find('.class-choice')).toBeNull();
+    expect(find('.add-hero')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('is gone through with Tab in the order in which it is read', async () => {
     await add('Fighter');
     await act(0, '.card__fill');
@@ -169,6 +179,38 @@ describe('the Party Builder page', () => {
     await click(all('app-hero-card')[1].querySelector<HTMLElement>('.card__up')!);
     expect(places()).toEqual(['Fighter 1', 'Rogue 1', 'Add a character']);
     expect(document.activeElement).toBe(all('app-hero-card')[0].querySelector('.card__up'));
+  });
+
+  // Nothing is laid out here: the bar and the button say where they stand.
+  it('keeps the picked class above the bar, which the new card pushes it under', async () => {
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const stands = (element: Element, top: number, bottom: number) =>
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({ top, bottom } as DOMRect);
+    stands(find('app-party-bar')!, 600, 660);
+    stands(button('Fighter'), 596, 640);
+
+    await add('Fighter');
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(0, 48);
+    scroll.mockRestore();
+  });
+
+  it('scrolls after the picked class, which each new card pushes down', async () => {
+    let scrolled = 0;
+    const scroll = vi.spyOn(window, 'scrollBy').mockImplementation(((_: number, by: number) => {
+      scrolled += by;
+    }) as typeof window.scrollBy);
+    await add('Fighter');
+    vi.spyOn(find('app-party-bar')!, 'getBoundingClientRect').mockReturnValue({
+      top: 600,
+    } as DOMRect);
+    vi.spyOn(button('Fighter'), 'getBoundingClientRect').mockImplementation(() => {
+      const top = 300 + 116 * all('app-hero-card').length - scrolled;
+      return { top, bottom: top + 44 } as DOMRect;
+    });
+
+    await add('Fighter');
+    expect(scrolled).toBe(116);
+    scroll.mockRestore();
   });
 
   it('leads to the first class after "Start afresh"', async () => {

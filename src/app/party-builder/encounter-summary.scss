@@ -1,0 +1,45 @@
+@use 'party-parts';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+:host > *,
+.last > * {
+  margin: 0;
+}
+h3 {
+  font-size: var(--text-lg);
+}
+h4 {
+  font-size: var(--text-base);
+}
+.go {
+  @include party-parts.as-link;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.picks {
+  list-style: none;
+  padding: 0;
+}
+.picks > li {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.count {
+  width: 4.5rem;
+  flex: none;
+}
+.btn--icon {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+// The line is there before the XP is, so nothing moves when it comes.
+.sum {
+  min-height: 1lh;
+  font-weight: 600;
+}

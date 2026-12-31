@@ -1,2 +1,33 @@
 @use 'party-parts';
 @include party-parts.sub-page;
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+.browse {
+  margin: 0;
+}
+// Room for a finger above and below the words, without moving a line.
+.browse a {
+  @include party-parts.as-link;
+  padding-block: 0.875rem;
+}
+@media (min-width: 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+}
+// "This encounter" stays in sight below the three places and above the bar; longer than
+// that, it scrolls by itself. The height is said in the size of the text: with very large
+// text what would be left of the window is a few lines, so it goes with the page.
+@media (min-width: 900px) and (min-height: 31.3125em) {
+  .summary {
+    position: sticky;
+    top: calc(var(--header-h) + 5.5rem);
+    max-height: calc(100dvh - var(--header-h) - 11rem);
+    overflow-y: auto;
+  }
+}
