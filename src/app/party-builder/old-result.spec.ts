@@ -105,12 +105,9 @@ describe('what the bar says before a play', () => {
 });
 
 describe('namedChange', () => {
-  const heroes = [hero(2, ' Wren ')];
-
-  it('says whose change it was, unless the words name them', () => {
-    expect(namedChange({ text: 'Level 6.', heroId: 2 }, heroes)).toBe('Wren: Level 6.');
-    expect(namedChange({ text: 'Wren is added.', heroId: 2 }, heroes)).toBe('Wren is added.');
-    expect(namedChange({ text: 'The party is cleared.' }, heroes)).toBe('The party is cleared.');
+  it('says whose change it was, where the step keeps a name for it', () => {
+    expect(namedChange({ text: 'Level 6.', whose: 'Wren' })).toBe('Wren: Level 6.');
+    expect(namedChange({ text: 'The party is cleared.' })).toBe('The party is cleared.');
   });
 });
 
@@ -123,7 +120,7 @@ describe('what was changed between two fights', () => {
     rereads,
   });
   const since = (then: readonly { text: string }[], now: readonly { text: string }[]) =>
-    changedSince(asked(then), asked(now), [], 5);
+    changedSince(asked(then), asked(now), 5);
 
   it('says the steps made after the fight before, the newest five at most', () => {
     expect(since(steps.slice(0, 2), steps.slice(0, 4))).toEqual(['three', 'four']);
@@ -153,7 +150,7 @@ describe('what was changed between two fights', () => {
     // Without a step from before, all that stands now would pass for what was changed.
     const after = asked(steps.slice(0, 1), [up, odile], 1);
     expect(changesNote(asked([]), after)).toBe('You changed Wren.');
-    expect(betweenFights(asked([]), after, [up, odile])).toEqual({
+    expect(betweenFights(asked([]), after)).toEqual({
       changes: [],
       otherwise: 'The fight before was played before you changed Wren.',
     });
@@ -161,14 +158,14 @@ describe('what was changed between two fights', () => {
 
   it('falls back on the sentence of whom the form changed, without steps', () => {
     const up = { ...wren, level: 6 };
-    expect(betweenFights(asked(steps.slice(0, 3)), asked([], [up, odile]), [up, odile])).toEqual({
+    expect(betweenFights(asked(steps.slice(0, 3)), asked([], [up, odile]))).toEqual({
       changes: [],
       otherwise: 'The fight before was played before you changed Wren.',
     });
   });
 
   it('says that nothing was changed where nothing was', () => {
-    expect(betweenFights(asked(steps), asked(steps), [wren, odile])).toEqual({
+    expect(betweenFights(asked(steps), asked(steps))).toEqual({
       changes: [],
       otherwise: 'You changed nothing in between.',
     });

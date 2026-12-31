@@ -26,10 +26,7 @@ export interface Between {
 export const called = (hero: Hero) => hero.name.trim() || 'A character';
 
 /** A change of one character, said with their name where its own words leave it out. */
-export function namedChange({ text, heroId }: Change, heroes: readonly Hero[]): string {
-  const name = heroes.find((hero) => hero.id === heroId)?.name.trim();
-  return name && !text.includes(name) ? `${name}: ${text}` : text;
-}
+export const namedChange = ({ text, whose }: Change) => (whose ? `${whose}: ${text}` : text);
 
 /** "Wren", "Wren and Odile", "Wren, Odile and Mira". */
 export const listed = (words: readonly string[]) =>
@@ -40,12 +37,7 @@ export const listed = (words: readonly string[]) =>
  * because one that was made before it has been undone or dropped, or because another tab's
  * party came in between: what that changed is in no step.
  */
-export function changedSince(
-  then: AskedAt,
-  now: AskedAt,
-  heroes: readonly Hero[],
-  most: number,
-): string[] {
+export function changedSince(then: AskedAt, now: AskedAt, most: number): string[] {
   const mark = then.changes.at(-1);
   const from = mark ? now.changes.indexOf(mark) + 1 : 0;
   if (then.rereads !== now.rereads || (mark && !from)) return [];
@@ -54,19 +46,17 @@ export function changedSince(
       .slice(from)
       .slice(-most)
       // A count of the party that was so then would read as the count now.
-      .map((change) => uncounted(namedChange(change, heroes)))
+      .map((change) => uncounted(namedChange(change)))
   );
 }
 
 /** What to say was changed since a fight, where its result is called old. */
 export function changesNote(then: AskedAt, now: AskedAt): string {
-  return (
-    changedSince(then, now, now.heroes, 3).join(' ') || `You changed ${changedWhat(then, now)}.`
-  );
+  return changedSince(then, now, 3).join(' ') || `You changed ${changedWhat(then, now)}.`;
 }
 
-export function betweenFights(then: AskedAt, now: AskedAt, heroes: readonly Hero[]): Between {
-  const changes = changedSince(then, now, heroes, 5);
+export function betweenFights(then: AskedAt, now: AskedAt): Between {
+  const changes = changedSince(then, now, 5);
   const what = changedWhat(then, now);
   const otherwise = what
     ? `The fight before was played before you changed ${what}.`

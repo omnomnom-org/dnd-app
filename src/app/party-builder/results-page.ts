@@ -45,9 +45,7 @@ export class ResultsPage {
   protected readonly between = computed(() => {
     const before = this.plays.previous();
     const standing = this.plays.standing();
-    return before && standing
-      ? betweenFights(before.asked, standing.asked, this.editing.heroes())
-      : null;
+    return before && standing ? betweenFights(before.asked, standing.asked) : null;
   });
 
   protected readonly ready = computed(() => {
