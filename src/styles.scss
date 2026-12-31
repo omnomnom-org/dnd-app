@@ -108,6 +108,11 @@ html {
 // A page with a bar at its foot scrolls what gets the focus clear of the bar.
 html:has(app-party-bar) {
   scroll-padding: calc(var(--header-h) + 1rem) 0 8rem;
+
+  // The end of the page, with the footer's links, scrolls clear of it too.
+  body {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 body {

@@ -27,7 +27,10 @@
   flex: none;
   min-height: 2.75rem;
 }
+// Narrow, so that the sentence beside it keeps its room on a phone.
 .bar__undo {
+  padding-inline: var(--space-3);
+  font-size: var(--text-sm);
   color: var(--link);
 }
 .bar__play[aria-disabled='true'] {

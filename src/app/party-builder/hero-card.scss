@@ -76,7 +76,7 @@
   overflow-wrap: anywhere;
 }
 .hero__name {
-  font-weight: 700;
+  font: 600 1.125rem/1.2 var(--font-display);
 }
 .hero__sub {
   font-size: var(--text-sm);
@@ -167,26 +167,30 @@
   text-underline-offset: 0.15em;
 }
 
+// One list with a line between the rows.
 .rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   margin: 0;
-  padding: 0 var(--space-3);
+  padding: 0;
   list-style: none;
+  border-top: 1px solid var(--border);
+}
+.rows li + li {
+  border-top: 1px solid var(--border);
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 0 var(--space-3);
-  min-height: 2.75rem;
+  min-height: 3.25rem;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  background: none;
 }
 .row:hover {
-  border-color: var(--control-border);
+  background: color-mix(in srgb, var(--accent-gold) 9%, transparent);
+}
+.row:focus-visible {
+  outline-offset: -2px;
 }
 .row__title,
 .row__value,
@@ -195,9 +199,13 @@
   grid-column: 1;
   overflow-wrap: anywhere;
 }
+.row__value,
+.row__issue,
+.row__unplayed {
+  grid-column: 1 / 3;
+}
 .row__title {
   font-size: var(--text-sm);
-  font-weight: 600;
   color: var(--text-muted);
 }
 .row--role .row__value {
@@ -218,28 +226,30 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
-.row__yours,
-.row__change {
-  grid-column: 2;
-  justify-self: end;
-}
 .row__yours {
-  grid-row: 1;
+  grid-area: 1 / 2;
+  justify-self: end;
   padding: 0 var(--space-2);
   border: 1px solid var(--gold-text);
   border-radius: var(--radius-full);
-  font-size: var(--text-sm);
+  background: var(--surface-raised);
+  font-size: var(--text-xs);
+  font-weight: 700;
   color: var(--gold-text);
 }
 .row__change {
-  grid-row: 2;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--link);
-  white-space: nowrap;
+  grid-area: 1 / 3 / span 2;
+  display: flex;
+  color: var(--text-muted);
 }
-.row__change app-icon {
-  vertical-align: text-bottom;
+// On a narrow card the arrow says it; the word is there for who hears the row.
+.row__word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .after {
@@ -247,6 +257,7 @@
   gap: var(--space-1);
   justify-items: start;
   padding: var(--space-3) var(--space-3) 0;
+  border-top: 1px solid var(--border);
   font-size: var(--text-sm);
 }
 .after__summary {
@@ -301,6 +312,39 @@
   }
   .card__text {
     flex: 1;
+  }
+  .row {
+    grid-template-columns: 10.5rem minmax(0, 1fr) auto auto;
+    min-height: 2.75rem;
+  }
+  .row__title {
+    grid-area: 1 / 1;
+  }
+  .row__value,
+  .row__issue,
+  .row__unplayed {
+    grid-column: 2;
+  }
+  .row__yours {
+    grid-area: 1 / 3;
+  }
+  .row__change {
+    grid-area: 1 / 4;
+  }
+  .row__word {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+  .row__go {
+    display: none;
   }
 }
 

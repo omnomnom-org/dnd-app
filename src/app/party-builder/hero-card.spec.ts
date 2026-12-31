@@ -176,6 +176,8 @@ describe('HeroCard', () => {
     expect(clean(page.querySelector('.mine')!)).toContain(
       'The numbers are from before your change.',
     );
+    // A space between the two sentences of the line.
+    expect(clean(page.querySelector('.mine')!)).toContain('your change. Everything by');
     show('old', false);
     expect(page.querySelector('.nums')!.classList).not.toContain('nums--old');
     expect(page.textContent).not.toContain('before your change');

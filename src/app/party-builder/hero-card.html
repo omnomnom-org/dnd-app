@@ -42,7 +42,7 @@
 
     <p class="mine">
       @if (numbers() && old()) {
-        <span class="hint mine__old">The numbers are from before your change.</span>
+        <span class="hint mine__old">The numbers are from before your change.</span>&ngsp;
       }
       @if (yours()) {
         <b>Yours:</b> {{ yours() }}.
@@ -100,7 +100,10 @@
             @if (row.line.yours) {
               <span class="row__yours">Yours</span>
             }
-            <span class="row__change">Change <app-icon name="chevron-right" [size]="16" /></span>
+            <span class="row__change">
+              <span class="row__word">Change</span>
+              <app-icon class="row__go" name="chevron-right" [size]="18" />
+            </span>
           </button>
         </li>
       }
