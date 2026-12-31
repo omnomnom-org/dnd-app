@@ -42,8 +42,25 @@ describe('the bar and the old result of the Party Builder', () => {
   const barText = () => clean(find('.bar__text'));
   const old = () => (find('.result-old') ? clean(find('.result-old')) : '');
   const undo = () => tap('Undo', find('app-party-bar'));
-  const nameField = (index = 0) =>
-    page.querySelectorAll('app-hero-card')[index].querySelector<HTMLInputElement>('.field')!;
+  const openCard = (index: number) => {
+    const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
+    if (toggle.getAttribute('aria-expanded') === 'true') return;
+    toggle.click();
+    fixture.detectChanges();
+  };
+  // The editor on the name, class, level and role of one character.
+  const basics = (index = 0) => {
+    const id = Number(page.querySelectorAll<HTMLElement>('app-hero-card')[index].dataset['hero']);
+    const at = fixture.componentInstance['editAt']();
+    if (at?.id !== id || at.part !== 'basics') {
+      openCard(index);
+      const card = page.querySelectorAll('app-hero-card')[index];
+      card.querySelector<HTMLElement>('.row[data-part="basics"]')!.click();
+      fixture.detectChanges();
+    }
+    return page.querySelector<HTMLElement>('dialog.editor')!;
+  };
+  const nameField = (index = 0) => basics(index).querySelector<HTMLInputElement>('#hero-name')!;
   const type = (field: HTMLInputElement, value: string) => {
     field.value = value;
     field.dispatchEvent(new Event('input'));
@@ -129,6 +146,7 @@ describe('the bar and the old result of the Party Builder', () => {
     play();
     answerAll();
     const sentence = 'This fight was played before you changed the party or the fight.';
+    openCard(0);
     tap('Copy Rogue 1');
     expect(old()).toBe(sentence);
     undo();

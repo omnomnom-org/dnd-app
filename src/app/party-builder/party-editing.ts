@@ -11,11 +11,13 @@ const UNREADABLE = 'The saved party could not be read. Start a new one.';
 export interface Change {
   text: string;
   heroId?: number;
+  part?: string;
 }
 
 /** Whose change it is, and which changes belong to it. */
 export interface ChangeAt {
   heroId?: number;
+  part?: string;
   key?: string;
 }
 
@@ -70,7 +72,7 @@ export class PartyEditing {
     this.put({ ...before, ...next });
     this.steps.update((steps) => {
       const top = steps.at(-1);
-      const step: Step = { text, heroId: at.heroId, key: at.key, before };
+      const step: Step = { text, heroId: at.heroId, part: at.part, key: at.key, before };
       if (at.key && top?.key === at.key) {
         return [...steps.slice(0, -1), { ...step, before: top.before }];
       }

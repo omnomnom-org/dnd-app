@@ -1,13 +1,12 @@
 @use './party-parts';
 @use './score-fields';
 
-// The host is not a box of its own: in the card's grid only what it shows takes room.
+// An arrangement fits two or three numbers beside each other by the room it has here.
 :host {
-  display: contents;
+  display: block;
 }
 .scores {
   container-type: inline-size;
-  grid-column: 1 / -1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -18,21 +17,6 @@ p {
 // Sentences and faults one after another are told apart.
 app-rolled-scores + .hint,
 .hint + .hint {
-  margin-top: var(--space-2);
-}
-.scores__line {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-.scores__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-// Room below the buttons, only when there is something to say.
-.scores__actions + .hint:not(:empty) {
   margin-top: var(--space-2);
 }
 .scores__ways {

@@ -19,7 +19,7 @@ import {
 } from '../core/party/party-errors';
 import { findProblem } from '../core/party/party-request';
 import { addHero, copyHero, fillParty, withClass } from '../core/party/party-roster';
-import { abilityAt, withChange, choiceOf } from '../core/party/party-scores';
+import { abilityAt, withChange } from '../core/party/party-scores';
 import { sentHeroes, spellProblem } from '../core/party/party-spells';
 import {
   CLASSES,
@@ -43,23 +43,14 @@ import { FightPicker } from './fight-picker';
 import { FightResult, Played } from './fight-result';
 import { focusAfterRender } from './focus-after-render';
 import { HeroCard } from './hero-card';
+import { HeroEditor } from './hero-editor';
+import { HERO_PARTS, PartId, droppedWeapon } from './hero-parts';
 import { Asked, called, oldSentence, readyText } from './old-result';
 import { PartyBar } from './party-bar';
 import { ChangeAt, PartyEditing } from './party-editing';
 
 const NOTHING: FieldError[] = [];
 const SPELLS_FORGOTTEN = 'The picked spells were for another class and are forgotten.';
-
-/** Letters typed into one field of one character are one step to undo. */
-function typingKey(before: Hero, change: Partial<Hero>): string | undefined {
-  if ('name' in change) return `name ${before.id}`;
-  const scores = change.scores;
-  if (!scores) return undefined;
-  const was = choiceOf(before);
-  if (scores.way !== was.way) return undefined;
-  if (scores.sheet !== was.sheet) return `sheet ${before.id}`;
-  return scores.own !== was.own && scores.typed === was.typed ? `own ${before.id}` : undefined;
-}
 
 /** A reason on the page; `at` says whose it is and how it came. */
 interface Reason extends FieldError {
@@ -69,7 +60,7 @@ interface Reason extends FieldError {
 @Component({
   selector: 'app-party-builder',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [EmptyState, Icon, FightPicker, FightResult, HeroCard, PartyBar],
+  imports: [EmptyState, Icon, FightPicker, FightResult, HeroCard, HeroEditor, PartyBar],
   templateUrl: './party-builder.html',
   styleUrl: './party-builder.scss',
   providers: [PartyEditing],
@@ -80,6 +71,7 @@ export class PartyBuilder {
   private readonly injector = inject(Injector);
   protected readonly editing = inject(PartyEditing);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly parts = inject(HERO_PARTS);
   private run: Subscription | null = null;
 
   protected readonly classes = CLASSES;
@@ -90,6 +82,12 @@ export class PartyBuilder {
   protected readonly heroes = this.editing.heroes;
   protected readonly level = this.editing.level;
   protected readonly openId = signal<number | null>(null);
+  /** What the editor is open on. */
+  protected readonly editAt = signal<{ id: number; part: PartId } | null>(null);
+  protected readonly edited = computed(() => {
+    const at = this.editAt();
+    return (at && this.heroes().find((hero) => hero.id === at.id)) ?? null;
+  });
   protected readonly choosing = signal(false);
   protected readonly fight = this.editing.fight;
   /** What a screen reader is told about the last change. */
@@ -165,9 +163,24 @@ export class PartyBuilder {
     if (!of || !this.state()?.result) return '';
     return oldSentence(of, { heroes: this.heroes(), fight: this.fight() });
   });
-  protected readonly barText = computed(() => {
+  // A sentence that names nobody is read with the name of whose change it was.
+  private readonly lastChange = computed(() => {
     const last = this.editing.last();
-    if (last) return last.text;
+    if (!last) return '';
+    const name = this.heroes()
+      .find((hero) => hero.id === last.heroId)
+      ?.name.trim();
+    return name && !last.text.includes(name) ? `${name}: ${last.text}` : last.text;
+  });
+  /** The foot of the editor offers to undo what was done in the part it shows. */
+  protected readonly lastHere = computed(() => {
+    const last = this.editing.last();
+    const at = this.editAt();
+    return last && at && last.heroId === at.id && last.part === at.part ? this.lastChange() : '';
+  });
+  protected readonly barText = computed(() => {
+    const last = this.lastChange();
+    if (last) return last;
     if (this.old()) return 'The result is from before your changes.';
     return readyText(this.heroes(), this.fight());
   });
@@ -220,18 +233,40 @@ export class PartyBuilder {
     else this.focus('.add-hero');
   }
 
-  protected changeHero(hero: Hero, change: Partial<Hero>): void {
-    const current = this.heroes().find((h) => h.id === hero.id)!;
-    const next = withChange(current, change);
-    this.replace(next, `${called(next)} is changed.`, typingKey(current, change));
+  protected edit(hero: Hero, part: PartId): void {
+    // The dialog has its own live region, which starts out silent.
+    this.said.set('');
+    this.editAt.set({ id: hero.id, part });
   }
 
-  protected changeClass(hero: Hero, classSlug: string): void {
-    const current = this.heroes().find((h) => h.id === hero.id)!;
+  protected showPart(part: PartId): void {
+    this.editAt.update((at) => at && { ...at, part });
+  }
+
+  protected closeEditor(): void {
+    const at = this.editAt();
+    if (!at) return;
+    this.editAt.set(null);
+    this.said.set('');
+    const card = `[data-hero="${at.id}"]`;
+    // The row it came from, or the card where that part is no longer one of theirs.
+    this.focus([`${card} [data-part="${at.part}"]`, `${card} .card__toggle`]);
+  }
+
+  protected changeEdited(change: Partial<Hero>): void {
+    const current = this.edited()!;
+    const next = withChange(current, change);
+    const part = this.parts.find((p) => p.id === this.editAt()!.part)!;
+    const text = part.said(current, next, this.spells);
+    this.replace(next, text, part.typing?.(current, next));
+  }
+
+  protected changeClass(classSlug: string): void {
+    const current = this.edited()!;
     const next = withChange(current, withClass(this.heroes(), current, classSlug));
-    const forgot = current.spells ? ` ${SPELLS_FORGOTTEN}` : '';
     const now = classOf(next.classSlug).name.toLowerCase();
-    this.replace(next, `${called(next)} is now a ${now}.${forgot}`);
+    const lost = [current.spells ? SPELLS_FORGOTTEN : '', droppedWeapon(current, next)];
+    this.replace(next, [`${called(next)} is now a ${now}.`, ...lost].filter(Boolean).join(' '));
   }
 
   protected changeFight(fight: FightSettings): void {
@@ -247,12 +282,12 @@ export class PartyBuilder {
   protected undo(): void {
     this.editing.undo();
     this.say('Undone.');
-    this.focus('#party-title');
+    this.focus(this.editAt() ? '#ed-title' : '#party-title');
   }
 
   private replace(next: Hero, text: string, key?: string): void {
     const heroes = this.heroes().map((h) => (h.id === next.id ? next : h));
-    this.change(text, { heroes }, { heroId: next.id, key });
+    this.change(text, { heroes }, { heroId: next.id, part: this.editAt()?.part, key });
   }
 
   /** The one way the page changes the party. */
@@ -359,7 +394,7 @@ export class PartyBuilder {
   }
 
   private focusCard(id: number): void {
-    this.focus(`[data-hero="${id}"] summary`);
+    this.focus(`[data-hero="${id}"] .card__toggle`);
   }
 
   private focusResult(): void {
@@ -371,7 +406,8 @@ export class PartyBuilder {
     this.focus('.errors');
   }
 
-  private focus(selector: string): void {
+  // The first of these that is on the page.
+  private focus(selector: string | string[]): void {
     focusAfterRender(this.host, selector, this.injector);
   }
 }

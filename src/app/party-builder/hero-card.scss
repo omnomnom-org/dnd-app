@@ -2,70 +2,142 @@
   display: block;
 }
 
-.hero {
+.card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 
-summary {
+.card__who {
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+}
+
+.card__toggle,
+.row {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.card__toggle {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: 2.75rem;
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  cursor: pointer;
-  list-style: none;
+  background: none;
 }
-summary::-webkit-details-marker {
-  display: none;
+.card__toggle app-icon {
+  flex: none;
+  color: var(--text-muted);
 }
-summary::after {
-  content: 'Edit';
-  margin-left: auto;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  color: var(--primary);
+.card--open .card__toggle app-icon {
+  transform: rotate(180deg);
 }
-.hero[open] summary::after {
-  content: 'Close';
+.card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .hero__name {
-  overflow-wrap: anywhere;
+  font-weight: 700;
 }
 .hero__sub {
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
 
-.hero__body {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-3);
-}
-.hero__field {
+.rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-3);
+  list-style: none;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--space-3);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.row:hover {
+  border-color: var(--control-border);
+}
+.row__title,
+.row__value,
+.row__issue,
+.row__unplayed {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.row__title {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-muted);
 }
-// On a phone half the card is too narrow for "Steady damage".
-@media (max-width: 599px) {
-  .hero__field--wide {
-    grid-column: 1 / -1;
-  }
+.row--role .row__value {
+  color: var(--text-muted);
 }
-.hero__actions {
-  grid-column: 1 / -1;
+.row__issue {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--gold-text);
+}
+.row__issue app-icon {
+  vertical-align: text-bottom;
+}
+.row__issue--blocks {
+  color: var(--danger);
+}
+.row__unplayed {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.row__yours,
+.row__change {
+  grid-column: 2;
+  justify-self: end;
+}
+.row__yours {
+  grid-row: 1;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--gold-text);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  color: var(--gold-text);
+}
+.row__change {
+  grid-row: 2;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--link);
+  white-space: nowrap;
+}
+.row__change app-icon {
+  vertical-align: text-bottom;
+}
+
+.card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  padding: var(--space-3);
 }
-.hero__actions .btn--ghost {
+.card__remove {
   margin-left: auto;
 }

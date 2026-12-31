@@ -53,12 +53,10 @@
       <app-hero-card
         [attr.data-hero]="hero.id"
         [hero]="hero"
-        [reported]="reportedAt(hero)"
         [open]="openId() === hero.id"
         [full]="full()"
         (openChange)="toggled(hero, $event)"
-        (changed)="changeHero(hero, $event)"
-        (classChanged)="changeClass(hero, $event)"
+        (edit)="edit(hero, $event)"
         (copied)="copy(hero)"
         (filled)="fill(hero)"
         (removed)="remove(hero)"
@@ -118,6 +116,19 @@
     </section>
   </div>
 </div>
+
+<app-hero-editor
+  [hero]="edited()"
+  [part]="editAt()?.part ?? 'basics'"
+  [reported]="edited() ? reportedAt(edited()!) : []"
+  [said]="said()"
+  [last]="lastHere()"
+  (changed)="changeEdited($event)"
+  (classChanged)="changeClass($event)"
+  (partChange)="showPart($event)"
+  (undone)="undo()"
+  (closed)="closeEditor()"
+/>
 
 <app-party-bar
   [text]="barText()"

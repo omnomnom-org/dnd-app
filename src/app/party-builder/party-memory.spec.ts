@@ -39,7 +39,25 @@ describe('undo and memory of the Party Builder', () => {
   const card = (index = 0) => page.querySelectorAll<HTMLElement>('app-hero-card')[index];
   const names = () => [...page.querySelectorAll('.hero__name')].map(clean);
   const subs = () => [...page.querySelectorAll('.hero__sub')].map(clean);
-  const nameField = (index = 0) => card(index).querySelector<HTMLInputElement>('.field')!;
+  const openCard = (index: number) => {
+    const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
+    if (toggle.getAttribute('aria-expanded') === 'true') return;
+    toggle.click();
+    fixture.detectChanges();
+  };
+  // The editor on the name, class, level and role of one character.
+  const basics = (index = 0) => {
+    const id = Number(page.querySelectorAll<HTMLElement>('app-hero-card')[index].dataset['hero']);
+    const at = fixture.componentInstance['editAt']();
+    if (at?.id !== id || at.part !== 'basics') {
+      openCard(index);
+      const card = page.querySelectorAll('app-hero-card')[index];
+      card.querySelector<HTMLElement>('.row[data-part="basics"]')!.click();
+      fixture.detectChanges();
+    }
+    return page.querySelector<HTMLElement>('dialog.editor')!;
+  };
+  const nameField = (index = 0) => basics(index).querySelector<HTMLInputElement>('#hero-name')!;
   const levelOfAll = () => page.querySelector<HTMLInputElement>('.party__level input')!;
   const bar = () => page.querySelector('app-party-bar')!;
   const lastChange = () => clean(bar().querySelector('.bar__text')!);
@@ -152,13 +170,16 @@ describe('undo and memory of the Party Builder', () => {
     add('Rogue');
     add('Bard');
     expect(lastChange()).toBe('Bard 1 is added. 2 of 6.');
+    openCard(1);
     tap('Copy Bard 1', card(1));
+    openCard(0);
     tap('Fill the party with copies of Rogue 1', card(0));
     expect(names()).toHaveLength(6);
     expect(status()).toBe('3 copies are added. 6 of 6.');
+    openCard(1);
     tap('Remove Bard 1', card(1));
     expect(status()).toBe('Bard 1 is removed.');
-    const select = card(0).querySelector('select')!;
+    const select = basics(0).querySelector<HTMLSelectElement>('.hero-class')!;
     select.value = 'monk';
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();

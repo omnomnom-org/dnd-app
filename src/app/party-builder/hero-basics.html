@@ -1,0 +1,60 @@
+<label class="field-label">
+  Name
+  <input
+    #nameField
+    id="hero-name"
+    class="field"
+    type="text"
+    autocomplete="off"
+    [maxLength]="nameMax"
+    [value]="hero().name"
+    [attr.aria-invalid]="unnamed() ? true : null"
+    [attr.aria-describedby]="unnamed() ? 'hero-name-fault' : null"
+    (input)="changed.emit({ name: nameField.value })"
+  />
+</label>
+@if (unnamed()) {
+  <p class="fault" id="hero-name-fault">Every character needs a name.</p>
+}
+
+<div class="two">
+  <label class="field-label">
+    Class
+    <select #classField class="field hero-class" (change)="classChanged.emit(classField.value)">
+      @for (c of classes; track c.slug) {
+        <option [value]="c.slug" [selected]="c.slug === hero().classSlug">{{ c.name }}</option>
+      }
+    </select>
+  </label>
+  <label class="field-label">
+    Level
+    <select
+      #levelField
+      class="field hero-level"
+      (change)="changed.emit({ level: +levelField.value })"
+    >
+      @for (level of levels; track level) {
+        <option [value]="level" [selected]="level === hero().level">{{ level }}</option>
+      }
+    </select>
+  </label>
+</div>
+
+<fieldset class="roles">
+  <legend>Role in the party</legend>
+  @for (role of roles(); track role) {
+    <label class="role">
+      <input
+        type="radio"
+        name="hero-role"
+        [value]="role"
+        [checked]="role === hero().role"
+        (change)="setRole(role)"
+      />
+      {{ roleNames[role] }}
+    </label>
+  }
+</fieldset>
+<p class="hint">
+  The role chooses everything that you leave open: scores, weapon and the way they fight.
+</p>

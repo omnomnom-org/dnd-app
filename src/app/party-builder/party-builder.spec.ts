@@ -35,6 +35,18 @@ describe('PartyBuilder', () => {
     http.match((r) => r.method === 'GET');
     tap('Rogue');
   };
+  const openCard = (index: number) => {
+    const toggle = page.querySelectorAll<HTMLButtonElement>('.card__toggle')[index];
+    if (toggle.getAttribute('aria-expanded') === 'true') return;
+    toggle.click();
+    fixture.detectChanges();
+  };
+  const editBasics = (index: number) => {
+    openCard(index);
+    page.querySelectorAll('app-hero-card')[index].querySelector<HTMLElement>('.row')!.click();
+    fixture.detectChanges();
+  };
+  const nameField = () => page.querySelector<HTMLInputElement>('.editor #hero-name')!;
   const answer = () => {
     const request = http.expectOne(SIMULATE_URL);
     request.flush(simulate(request.request.body as SimulateRequest));
@@ -100,13 +112,16 @@ describe('PartyBuilder', () => {
     expect(text()).toContain('6 of 6');
     expect(text()).toContain('The party is full.');
     expect(text()).not.toContain('Add a character');
-    expect(button('Copy Rogue 1').disabled).toBe(true);
+    openCard(0);
+    // A full party has no room for a copy, so the card does not offer one.
+    expect(page.querySelector('.card__actions')!.textContent!.trim()).toBe('Remove Rogue 1');
   });
 
   it('copies and removes a character', () => {
     addRogue();
     tap('Copy Rogue 1');
     expect(names()).toEqual(['Rogue 1', 'Rogue 2']);
+    openCard(0);
     tap('Remove Rogue 1');
     expect(names()).toEqual(['Rogue 2']);
   });
@@ -219,7 +234,8 @@ describe('PartyBuilder', () => {
   it('says whose name was refused, in words', () => {
     addRogue();
     tap('Copy Rogue 1');
-    type(page.querySelectorAll<HTMLInputElement>('.hero input[type="text"]')[1], 'Bo 🗡');
+    editBasics(1);
+    type(nameField(), 'Bo 🗡');
     play();
     fail(422, { errors: [{ field: 'party[1].name', message: 'must match "[\\p{L}]"' }] });
     expect(alert('party')!.textContent).toContain('“Bo 🗡” cannot be used as a name.');
@@ -281,11 +297,10 @@ describe('PartyBuilder', () => {
 
   it('sends the name, role and level typed in a card', () => {
     addRogue();
-    const card = page.querySelector('.hero')!;
-    const [name, level] = card.querySelectorAll('input');
-    type(name, 'Vex');
-    type(level, '11');
-    type(card.querySelectorAll('select')[1], 'sustained-dps', 'change');
+    editBasics(0);
+    type(nameField(), 'Vex');
+    type(page.querySelector<HTMLSelectElement>('.editor .hero-level')!, '11', 'change');
+    choose('.editor input[value="sustained-dps"]');
     play();
     expect(answer().party[0]).toMatchObject({ name: 'Vex', level: 11, role: 'sustained-dps' });
     answer();
@@ -305,26 +320,31 @@ describe('PartyBuilder', () => {
     expect(level.value).toBe('20');
   });
 
-  it('keeps a card open when another one reports that it closed', () => {
+  it('keeps one card open at a time', () => {
     addRogue();
     tap('Copy Rogue 1');
-    const [first, second] = page.querySelectorAll('details');
-    first.dispatchEvent(new Event('toggle'));
-    fixture.detectChanges();
-    expect([first.open, second.open]).toEqual([false, true]);
+    const expanded = () =>
+      [...page.querySelectorAll('.card__toggle')].map((t) => t.getAttribute('aria-expanded'));
+    expect(expanded()).toEqual(['false', 'true']);
+    openCard(0);
+    expect(expanded()).toEqual(['true', 'false']);
   });
 
   it('follows a new and a removed character with the focus', () => {
-    const summary = (i: number) => page.querySelectorAll('summary')[i];
+    const summary = (i: number) => page.querySelectorAll('.card__toggle')[i];
     addRogue();
     expect(document.activeElement).toBe(summary(0));
     tap('Copy Rogue 1');
+    openCard(0);
     tap('Copy Rogue 1');
     expect(document.activeElement).toBe(summary(2));
+    openCard(1);
     tap('Remove Rogue 2');
     expect(document.activeElement!.textContent).toContain('Rogue 3');
+    openCard(1);
     tap('Remove Rogue 3');
     expect(document.activeElement!.textContent).toContain('Rogue 1');
+    openCard(0);
     tap('Remove Rogue 1');
     expect(document.activeElement).toBe(select('.add-hero'));
   });

@@ -1,0 +1,95 @@
+<!-- The click is the tap beside the panel. The keyboard's way out is Escape, which is (cancel). -->
+<!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+<dialog
+  #dialog
+  class="editor"
+  aria-labelledby="ed-title"
+  (cancel)="escape($event)"
+  (close)="closedByItself()"
+  (click)="outside($event)"
+>
+  @if (hero(); as who) {
+    @if (current(); as shownPart) {
+      <header class="editor__head">
+        <div>
+          <h2 id="ed-title" tabindex="-1">{{ shownPart.title }}</h2>
+          <p class="editor__who">{{ subtitle() }}</p>
+        </div>
+        <button type="button" class="btn btn--ghost editor__x" (click)="close()">
+          <app-icon name="x" [size]="20" />
+          <span class="visually-hidden">Close</span>
+        </button>
+      </header>
+
+      <div class="editor__body">
+        @if (back(); as way) {
+          <div class="editor__state" [class.editor__state--yours]="way.yours">
+            @if (way.yours) {
+              <span>You chose this.</span>
+              <button type="button" class="btn btn--ghost editor__back" (click)="goBack(way.apply)">
+                {{ way.label }}
+              </button>
+            } @else {
+              <span>{{ way.decided }}</span>
+            }
+          </div>
+        }
+
+        <!-- Each part of each character starts afresh. -->
+        @for (key of [who.id + shownPart.id]; track key) {
+          @switch (shownPart.id) {
+            @case ('basics') {
+              <app-hero-basics
+                [hero]="who"
+                (changed)="changed.emit($event)"
+                (classChanged)="classChanged.emit($event)"
+              />
+            }
+            @case ('scores') {
+              <app-score-choice
+                [hero]="who"
+                [reported]="reported()"
+                (changed)="changed.emit($event)"
+              />
+            }
+            @case ('weapon') {
+              <app-weapon-choice [hero]="who" (changed)="changed.emit($event)" />
+            }
+            @case ('spells') {
+              <app-spell-choice [hero]="who" (changed)="changed.emit($event)" />
+            }
+          }
+        }
+      </div>
+
+      <footer class="editor__foot">
+        @if (last()) {
+          <div class="editor__last">
+            <span>{{ last() }}</span>
+            <button type="button" class="btn btn--ghost editor__undo" (click)="undone.emit()">
+              <app-icon name="undo" [size]="18" /> Undo
+            </button>
+          </div>
+        }
+        <div class="editor__nav">
+          @if (previous(); as part) {
+            <button type="button" class="btn editor__previous" (click)="go(part.id)">
+              <app-icon name="chevron-left" [size]="20" />
+              <span class="visually-hidden">Previous: {{ part.title }}</span>
+            </button>
+          }
+          @if (next(); as part) {
+            <button type="button" class="btn editor__next" (click)="go(part.id)">
+              <span><span class="visually-hidden">Next: </span>{{ part.title }}</span>
+              <app-icon name="chevron-right" [size]="18" />
+            </button>
+          }
+          <button type="button" class="btn btn--primary editor__done" (click)="close()">
+            Done
+          </button>
+        </div>
+        <p class="visually-hidden editor__said" role="status">{{ said() }}</p>
+      </footer>
+    }
+  }
+</dialog>

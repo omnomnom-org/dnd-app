@@ -1,60 +1,21 @@
-@if (casts() || forgot()) {
-  <div class="spells">
-    <p class="hint" role="status">
-      @if (forgot()) {
-        The picked spells were for another class and are forgotten.
-      }
-    </p>
-    @if (casts()) {
-      <p class="spells__line">
-        Spells: {{ hero().spells ? 'your own list' : 'the class’s standard list' }}
-      </p>
-      <div class="spells__actions">
-        <button
-          type="button"
-          class="btn spells__toggle"
-          [attr.aria-expanded]="open()"
-          (click)="toggle()"
-        >
-          {{ open() ? 'Close spells' : 'Pick spells' }}
-          <span class="visually-hidden">of {{ hero().name }}</span>
+<div class="spells" tabindex="-1">
+  <ul class="spells__notices" aria-live="polite">
+    @for (spell of unfit(); track spell.key + spell.slug) {
+      <li>
+        {{ spell.message }}
+        <button type="button" class="btn btn--ghost" (click)="remove(spell)">
+          Remove {{ spell.name }}
         </button>
-        @if (hero().spells) {
-          <button type="button" class="btn btn--ghost spells__standard" (click)="standard()">
-            Back to the standard list
-            <span class="visually-hidden">for {{ hero().name }}</span>
-          </button>
-        }
-      </div>
-
-      <ul class="spells__notices" aria-live="polite">
-        @for (spell of unfit(); track spell.key + spell.slug) {
-          <li>
-            {{ spell.message }}
-            <button type="button" class="btn btn--ghost" (click)="remove(spell)">
-              Remove {{ spell.name }}
-            </button>
-          </li>
-        }
-        @for (line of over(); track line) {
-          <li>{{ line }}</li>
-        }
-      </ul>
-
-      @if (wanted()) {
-        @if (state()?.status === 'failed') {
-          <app-load-error
-            heading="The spell list did not load"
-            [message]="failure()"
-            (retry)="retry()"
-          />
-        } @else if (!list()) {
-          <app-skeleton height="2.75rem" />
-        } @else if (open()) {
-          <app-spell-picker [list]="list()!" [picks]="picks()!" (ticked)="tick($event)" />
-        }
-      }
-      <p class="visually-hidden spells__news" role="status">{{ news() }}</p>
+      </li>
     }
-  </div>
-}
+  </ul>
+
+  @if (state()?.status === 'failed') {
+    <app-load-error heading="The spell list did not load" [message]="failure()" (retry)="retry()" />
+  } @else if (!list()) {
+    <app-skeleton height="2.75rem" />
+  } @else {
+    <app-spell-picker [list]="list()!" [picks]="picks()!" (ticked)="tick($event)" />
+  }
+  <p class="visually-hidden spells__news" role="status">{{ news() }}</p>
+</div>
