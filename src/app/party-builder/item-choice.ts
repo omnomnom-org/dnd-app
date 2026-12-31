@@ -14,16 +14,19 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ItemLists } from '../core/party/item-lists';
 import { FieldError, memberPath, sameReason } from '../core/party/party-errors';
 import {
+  Found,
   Item,
   ItemList,
   MAX_ITEMS,
   addedBy,
+  answersOf,
   findItem,
   gradeMark,
   saidOf,
   unusedBecause,
   usedItems,
 } from '../core/party/party-items';
+import { ItemReport } from '../core/party/party-result';
 import { Hero, ItemPick, classOf } from '../core/party/party.model';
 import { LoadError } from '../shared/browse/load-error';
 import { Skeleton } from '../shared/skeleton/skeleton';
@@ -87,19 +90,24 @@ function withChoice({ item, choices }: ItemPick, change: ItemPick['choices']): I
   return Object.keys(set).length ? { item, choices: set } : { item };
 }
 
+/** How far an item is played, and what it does: the last fight's word, else the list's. */
+function playedOf({ item, kind }: Found, answer: ItemReport | undefined) {
+  if (answer) return { mark: gradeMark(answer.grade), text: saidOf(answer, answer.text) };
+  // A kind says exactly what it does.
+  return { mark: gradeMark(item.grade), text: saidOf(item, kind?.text ?? item.text) };
+}
+
 /** One picked item as the editor shows it. */
-function rowOf(hero: Hero, list: ItemList | null, pick: ItemPick) {
+function rowOf(hero: Hero, list: ItemList | null, pick: ItemPick, answer?: ItemReport) {
   const found = list && findItem(list, pick.item);
   if (!found) return { pick, found: false as const };
-  const { item, kind } = found;
+  const { item } = found;
   const takesShield = item.place === 'shield' && item.grade !== 'not-played';
   const second = pick.choices?.on === 'second';
   return {
     pick,
     found: true as const,
-    mark: gradeMark(item.grade),
-    // A kind says exactly what it does.
-    text: saidOf(item, kind?.text ?? item.text),
+    ...playedOf(found, answer),
     unused: unusedBecause(list, pick),
     kinds: item.kinds.map((k) => ({
       value: k.slug,
@@ -128,6 +136,8 @@ export class ItemChoice {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly hero = input.required<Hero>();
+  /** What the last fight said of the items, while the character is as it was. */
+  readonly answered = input<readonly ItemReport[]>([]);
   /** Why the last fight was not played, where it is about the items. */
   readonly reported = input<readonly FieldError[]>([]);
   readonly changed = output<Partial<Hero>>();
@@ -146,13 +156,15 @@ export class ItemChoice {
     return state?.status === 'failed' ? state.message : '';
   });
 
-  protected readonly rows = computed(() =>
-    this.picks().map((pick, index) => ({
-      ...rowOf(this.hero(), this.list(), pick),
+  protected readonly rows = computed(() => {
+    const list = this.list();
+    const answers = list ? answersOf(list, this.picks(), this.answered()) : undefined;
+    return this.picks().map((pick, index) => ({
+      ...rowOf(this.hero(), list, pick, answers?.get(pick)),
       id: itemRowId(this.hero(), index),
       name: pickedName(pick.item, this.know),
-    })),
-  );
+    }));
+  });
 
   protected readonly attuned = computed(() => {
     const list = this.list();

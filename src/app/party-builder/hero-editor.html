@@ -68,6 +68,7 @@
               <app-item-choice
                 [hero]="who"
                 [reported]="reported()"
+                [answered]="answered()"
                 (changed)="changed.emit($event)"
                 (partWanted)="go($event)"
               />

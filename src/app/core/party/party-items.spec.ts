@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { itemList } from '../../../dev/party.fixture';
 import { Hero } from './party.model';
 import {
+  answersOf,
   findItem,
   itemName,
   ownItemField,
@@ -85,5 +86,41 @@ describe('the magic items a fight gets', () => {
     expect(ownItemField('party[2].items', sent, hero)).toBe('party[2].items');
     expect(ownItemField('party[2].level', sent, hero)).toBe('party[2].level');
     expect(ownItemField('party[2].items[7]', sent, hero)).toBe('party[2].items[7]');
+  });
+});
+
+describe('the answer’s word on each pick', () => {
+  const report = (slug: string, text: string) => ({ slug, name: slug, grade: 'full', text });
+
+  it('goes by what was sent, in the order in which it was sent', () => {
+    const [first, barred, cloak, second] = [
+      { item: 'weapon-1' },
+      { item: 'holy-avenger' },
+      { item: 'cloak-of-protection' },
+      { item: 'weapon-1', choices: { on: 'second' as const } },
+    ];
+    const answers = answersOf(
+      list,
+      [first, barred, cloak, second],
+      [
+        report('weapon-1', 'One.'),
+        report('cloak-of-protection', 'Two.'),
+        report('weapon-1', 'Three.'),
+      ],
+    );
+    expect([first, barred, cloak, second].map((pick) => answers.get(pick)?.text)).toEqual([
+      'One.',
+      undefined,
+      'Two.',
+      'Three.',
+    ]);
+  });
+
+  it('gives an item that was not sent no word, though another has its name', () => {
+    const oneHand = readItemList(itemList('wizard', 1))!;
+    const beside = { item: 'weapon-1', choices: { on: 'second' as const } };
+    const main = { item: 'weapon-1' };
+    const answers = answersOf(oneHand, [beside, main], [report('weapon-1', 'One.')]);
+    expect([answers.get(beside), answers.get(main)?.text]).toEqual([undefined, 'One.']);
   });
 });

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { itemList } from '../../dev/party.fixture';
+import { ITEM_HEROES } from '../../dev/party-items.fixture';
 import { ITEMS_URL } from '../core/party/item-lists';
 import { MAX_ITEMS } from '../core/party/party-items';
 import { Hero, ItemPick } from '../core/party/party.model';
@@ -319,5 +320,58 @@ describe('choosing magic items', () => {
     serve();
     expect(page.querySelector('.add')).toBeNull();
     expect(all('.items > p.hint').map(clean)).toContain(`At most ${MAX_ITEMS} items can be named.`);
+  });
+});
+
+describe('magic items after a fight', () => {
+  let fixture: ComponentFixture<ItemChoice>;
+
+  const items = ITEM_HEROES.wizard.items.map(({ item }) => ({ item }));
+  const hero: Hero = { ...wizard, level: 5, items };
+  const reports = ITEM_HEROES.wizard.fidelity.entries
+    .filter((entry) => entry.of === 'item')
+    .map(({ name, grade, text }) => ({
+      slug: name,
+      name: ITEM_HEROES.wizard.items.find((sent) => sent.item === name)!.name,
+      grade,
+      text,
+    }));
+  const rows = () =>
+    [...fixture.nativeElement.querySelectorAll('.item')].map((row: Element) => ({
+      mark: row.querySelector('.item__mark')?.textContent!.trim(),
+      text: row.querySelector('.item__text')!.textContent!.trim(),
+    }));
+  const show = (answered: typeof reports) => {
+    fixture.componentRef.setInput('answered', answered);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(ItemChoice);
+    fixture.componentRef.setInput('hero', hero);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne((r) => r.url === ITEMS_URL).flush(itemList('wizard', 5));
+    fixture.detectChanges();
+  });
+
+  it('gives the grade and the words of the answer, without the name, then the list’s again', () => {
+    const listed = rows();
+    expect(listed[1].mark).toBeUndefined();
+
+    show(reports);
+    expect(rows()[0]).toEqual({ mark: undefined, text: '+1 to hit with spells.' });
+    // The simulator found that it changes nothing for this hero.
+    expect(rows()[1]).toEqual({
+      mark: 'No effect in a fight',
+      text: 'Headband of Intellect changes nothing for them: their Intelligence is 20 already.',
+    });
+    expect(rows()[2].text).toBe('It does nothing in a fight.');
+
+    show([]);
+    expect(rows()).toEqual(listed);
   });
 });

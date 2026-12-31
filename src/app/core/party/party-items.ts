@@ -1,6 +1,7 @@
 // A character's magic items: the simulator's list for one class and level, and
 // what the page makes of it. Names, texts and grades are always the list's.
 
+import type { ItemReport } from './party-result';
 import { Hero, ItemPick } from './party.model';
 import { arr, num, obj, str } from './read-json';
 
@@ -160,6 +161,24 @@ export function ownItemField(field: string, sent: Hero, hero: Hero): string {
   });
 }
 
+/**
+ * The answer's word on each pick. It names those that were sent, in the order in
+ * which they were sent.
+ */
+export function answersOf(
+  list: ItemList,
+  picks: readonly ItemPick[],
+  reports: readonly ItemReport[],
+): Map<ItemPick, ItemReport> {
+  const left = [...reports];
+  const answers = new Map<ItemPick, ItemReport>();
+  for (const pick of usedItems(list, picks)) {
+    const at = left.findIndex((report) => report.slug === pick.item);
+    if (at >= 0) answers.set(pick, left.splice(at, 1)[0]);
+  }
+  return answers;
+}
+
 const MARKS: Record<string, string> = {
   partial: 'Partly played',
   'not-played': 'Not played yet',
@@ -176,7 +195,7 @@ const sentence = (words: string) => {
 };
 
 /** The list's words about an item or a kind of it, without the name they may begin with. */
-export function saidOf({ name }: Item, text: string): string {
+export function saidOf({ name }: Pick<Item, 'name'>, text: string): string {
   const colon = text.indexOf(': ');
   const named = colon > 0 && name.startsWith(text.slice(0, colon));
   const said = named ? text.slice(colon + 2) : text;

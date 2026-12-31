@@ -676,3 +676,190 @@ export function itemList(classSlug: string, level: number) {
     items: ITEMS.map((item) => differs[item.slug] ?? item),
   };
 }
+
+/** Two heroes of a fight with items, as the simulator answered; class features cut away. */
+export const ITEM_HEROES = {
+  ranger: {
+    classSlug: 'ranger',
+    maxHp: 85,
+    ac: 18,
+    items: [
+      { item: 'weapon-2', name: 'Weapon, +2', attuned: false, on: 'second' },
+      { item: 'cloak-of-protection', name: 'Cloak of Protection', attuned: true },
+      { item: 'bracers-of-archery', name: 'Bracers of Archery', attuned: true },
+      { item: 'boots-of-speed', name: 'Boots of Speed', attuned: true },
+    ],
+    attacks: [
+      { weapon: 'Longbow', toHit: 11, damage: '1d8+7' },
+      { weapon: 'Shortsword', toHit: 11, damage: '1d6+7' },
+    ],
+    notes: [],
+    fidelity: {
+      tier: 'partial',
+      text: 'Weaker than at the table. Missing most: Spellcasting, Weapon Mastery, Defensive Tactics.',
+      entries: [
+        {
+          of: 'item',
+          name: 'weapon-2',
+          from: 'user',
+          grade: 'full',
+          text: 'Weapon, +2: +2 to hit and to damage with the Shortsword. A creature does not reckon with the bonus until the weapon has hit it.',
+        },
+        {
+          of: 'item',
+          name: 'cloak-of-protection',
+          from: 'user',
+          grade: 'full',
+          text: 'Cloak of Protection: +1 to Armor Class and to all saving throws, death saves too.',
+        },
+        {
+          of: 'item',
+          name: 'bracers-of-archery',
+          from: 'user',
+          grade: 'full',
+          text: 'Bracers of Archery: +2 to damage with the Longbow, and they are proficient with it.',
+        },
+        {
+          of: 'item',
+          name: 'boots-of-speed',
+          from: 'user',
+          grade: 'not-played',
+          text: 'Boots of Speed: not played yet. The movement it gives is not played.',
+        },
+        {
+          of: 'feature',
+          name: 'Spellcasting',
+          from: 'standard',
+          grade: 'not-played',
+          text: "Their spell slots are not played yet, so of their spells only Hunter's Mark is cast.",
+        },
+      ],
+    },
+  },
+  wizard: {
+    classSlug: 'wizard',
+    maxHp: 65,
+    ac: 14,
+    items: [
+      { item: 'wand-of-the-war-mage-1', name: 'Wand of the War Mage, +1', attuned: true },
+      { item: 'headband-of-intellect', name: 'Headband of Intellect', attuned: true },
+      { item: 'bag-of-holding', name: 'Bag of Holding', attuned: false },
+    ],
+    attacks: [{ weapon: 'Dagger', toHit: 5, damage: '1d4+1' }],
+    notes: [
+      {
+        field: 'ac',
+        code: 'mage-armor',
+        text: 'Mage Armor is cast before the fight: Armor Class 13 plus Dexterity, for one level 1 slot.',
+      },
+    ],
+    fidelity: {
+      tier: 'partial',
+      text: 'Weaker than at the table. Missing most: Spells above level 3.',
+      entries: [
+        {
+          of: 'item',
+          name: 'wand-of-the-war-mage-1',
+          from: 'user',
+          grade: 'full',
+          text: 'Wand of the War Mage, +1: +1 to hit with spells.',
+        },
+        {
+          of: 'item',
+          name: 'headband-of-intellect',
+          from: 'user',
+          grade: 'no-effect',
+          text: 'Headband of Intellect changes nothing for them: their Intelligence is 20 already.',
+        },
+        {
+          of: 'item',
+          name: 'bag-of-holding',
+          from: 'user',
+          grade: 'no-effect',
+          text: 'Bag of Holding: it does nothing in a fight.',
+        },
+        {
+          of: 'feature',
+          name: 'Spells above level 3',
+          from: 'standard',
+          grade: 'partial',
+          text: 'Their standard list holds no spell above level 3; their higher slots go to lower spells.',
+        },
+      ],
+    },
+  },
+};
+
+/** Refusals of a party with items, as the simulator answered. */
+export const ITEM_REFUSALS = {
+  several: {
+    detail: 'a hero wears one cloak, and Cloak of Protection is one already',
+    status: 422,
+    title: 'Unprocessable request',
+    type: 'urn:dnd-app-sim:problem:item-place-taken',
+    code: 'item-place-taken',
+    errors: [
+      {
+        field: 'party[0].items[1].item',
+        message: 'a hero wears one cloak, and Cloak of Protection is one already',
+        code: 'item-place-taken',
+      },
+      {
+        field: 'party[0].items[2].item',
+        message: 'only a Paladin can attune to a Holy Avenger',
+        code: 'item-attunement',
+      },
+      {
+        field: 'party[0].items[3].item',
+        message: 'Weapon, +1, +2, or +3 comes in kinds: name weapon-1, weapon-2 or weapon-3',
+        code: 'item-kind-missing',
+      },
+      {
+        field: 'party[0].items[4].item',
+        message: 'there is no item "wepon-1" here; GET /api/v1/content/items lists them',
+        code: 'unknown-item',
+      },
+      {
+        field: 'party[1].items[0].item',
+        message: 'a monk fights with Unarmed Strikes here; a magic weapon does nothing for them',
+        code: 'item-no-place',
+      },
+      {
+        field: 'party[1].items[1].item',
+        message: 'a monk wears no armor here, so Armor, +1 has nothing to sit on',
+        code: 'item-no-place',
+      },
+    ],
+  },
+  tooManyAttuned: {
+    detail:
+      'a hero can be attuned to 3 items; these need it: Cloak of Protection, Ring of Protection, Stone of Good Luck, Headband of Intellect; leave 1 out',
+    status: 422,
+    title: 'Unprocessable request',
+    type: 'urn:dnd-app-sim:problem:too-many-attuned',
+    code: 'too-many-attuned',
+    errors: [
+      {
+        field: 'party[0].items',
+        message:
+          'a hero can be attuned to 3 items; these need it: Cloak of Protection, Ring of Protection, Stone of Good Luck, Headband of Intellect; leave 1 out',
+        code: 'too-many-attuned',
+      },
+    ],
+  },
+  withoutLevel: {
+    detail: 'a member with a name, role, abilityScores, spells or items needs its level',
+    status: 422,
+    title: 'Unprocessable request',
+    type: 'urn:dnd-app-sim:problem:level-required',
+    code: 'level-required',
+    errors: [
+      {
+        field: 'party[0].level',
+        message:
+          'is required: name, role, abilityScores, spells and items are for a member with a level',
+        code: 'level-required',
+      },
+    ],
+  },
+};

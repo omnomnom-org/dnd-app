@@ -5,6 +5,7 @@ import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult } from './fight-result';
 import { FEAT_HERO } from '../../dev/party.fixture';
+import { ITEM_HEROES } from '../../dev/party-items.fixture';
 
 describe('FightResult', () => {
   let fixture: ComponentFixture<FightResult>;
@@ -296,24 +297,54 @@ describe('FightResult', () => {
     expect(groups(0)[0].title).toBe('Their feat, as the simulator plays it');
   });
 
+  it('gives the attacks of a character with items, and folds what they do away', () => {
+    show({ result: result({}, { members: [member(ITEM_HEROES.ranger), member()] }) });
+    expect(row(0)).toContain('Attacks: Longbow +11, 1d8+7; Shortsword +11, 1d6+7.');
+    expect(groups(0)).toContainEqual({
+      open: false,
+      title: 'Their 4 magic items, as the simulator plays them',
+      shared: undefined,
+      rows: ITEM_HEROES.ranger.fidelity.entries
+        .filter((entry) => entry.of === 'item')
+        .map((entry) => entry.text),
+    });
+    // Under the simulator's sentence on the character, not among the class features.
+    const list = page.querySelector('.members > li')!;
+    const summary = list.textContent!.indexOf(ITEM_HEROES.ranger.fidelity.text);
+    expect(summary).toBeGreaterThan(-1);
+    expect(list.textContent!.indexOf('magic items')).toBeGreaterThan(summary);
+    // Nobody else gets either.
+    expect(row(1)).not.toContain('Attacks:');
+    expect(row(1)).not.toContain('magic item');
+  });
+
+  it('speaks of one item as one, and names no attacks for a character without items', () => {
+    const entries = [{ of: 'item', name: 'bag-of-holding', grade: 'no-effect', text: 'A bag.' }];
+    const attacks = [{ weapon: 'Dagger', toHit: 5, damage: '1d4+1' }];
+    show({ result: result({}, { members: [member({ attacks, fidelity: { entries } })] }) });
+    expect(groups(0)[0].title).toBe('Their magic item, as the simulator plays it');
+    show({ result: result({}, { members: [member({ attacks })] }) });
+    expect(row(0)).not.toContain('Attacks:');
+  });
+
   const incomplete = (text: string) => ({ notes: [{ code: 'role-incomplete', text }] });
   const none = 'Feats, items and species of the role are not chosen yet.';
   const some = 'Items and species of the role are not chosen yet.';
 
   it.each([
-    [[{}, {}], 'Species and magic items are not played yet.'],
+    [[{}, {}], 'Species are not played yet.'],
     [
       [incomplete(none), incomplete(none)],
-      'Species and magic items are not played yet, and feats, items and species of the role are not chosen yet.',
+      'Species are not played yet, and feats, items and species of the role are not chosen yet.',
     ],
     // Somebody named feats: the sentence about whoever did not is the one that holds.
     [
       [incomplete(some), incomplete(none)],
-      'Species and magic items are not played yet, and feats, items and species of the role are not chosen yet.',
+      'Species are not played yet, and feats, items and species of the role are not chosen yet.',
     ],
     [
       [incomplete(some), {}],
-      'Species and magic items are not played yet, and items and species of the role are not chosen yet.',
+      'Species are not played yet, and items and species of the role are not chosen yet.',
     ],
   ])('says once what is missing for the party', (heroNotes, sentence) => {
     show({ result: result({}, { members: heroNotes.map((hero) => member(hero)) }) });

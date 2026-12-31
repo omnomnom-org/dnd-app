@@ -16,6 +16,7 @@ import { Location } from '@angular/common';
 import { NavigationStart, Router, Scroll } from '@angular/router';
 import { first } from 'rxjs';
 import { FieldError } from '../core/party/party-errors';
+import { ItemReport } from '../core/party/party-result';
 import { Hero, classOf } from '../core/party/party.model';
 import { Icon } from '../shared/icon/icon';
 import { FeatChoice } from './feat-choice';
@@ -58,6 +59,8 @@ export class HeroEditor {
   readonly hero = input<Hero | null>(null);
   readonly part = input<PartId>('basics');
   readonly reported = input<readonly FieldError[]>([]);
+  /** What the last fight said of this character's magic items. */
+  readonly answered = input<readonly ItemReport[]>([]);
   /** The id of the control to open at; without one the editor opens at its title. */
   readonly field = input<string>();
   /** For screen readers: what the last change did. */
