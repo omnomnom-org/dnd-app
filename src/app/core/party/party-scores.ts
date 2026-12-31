@@ -12,7 +12,6 @@ import {
   MAX_SHEET_SCORE,
   MIN_ROLLED_SCORE,
   MIN_SHEET_SCORE,
-  Member,
   STANDARD_ARRAY,
   ScoreChoice,
   ScoreOrder,
@@ -156,7 +155,9 @@ function problemOf(hero: Hero): { part: string; message: string } | null {
   }
   if (way !== 'rolled') return null;
   if (typed) {
-    const message = ownOf(hero).map(ownFault).find(Boolean);
+    const message = ownOf(hero)
+      .map((raw, place) => ownFault(raw, place))
+      .find(Boolean);
     return message ? { part: 'baseScores', message } : null;
   }
   return dice ? null : { part: 'baseScores', message: 'Roll the dice or type in six numbers.' };
@@ -176,9 +177,9 @@ const byAbility = (scores: readonly number[]): AbilityScores =>
 
 /** What a member of the request holds for the scores: nothing while the role chooses. */
 export function sentScores(hero: Hero): {
-  abilityScores?: Member['abilityScores'];
+  abilityScores?: AbilityScores;
   abilityAssignment?: number[];
-  baseScores?: Member['baseScores'];
+  baseScores?: AbilityScores;
 } {
   const { way, sheet } = choiceOf(hero);
   if (way === 'array') return { abilityAssignment: [...orderOf(hero)] };
