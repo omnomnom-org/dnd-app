@@ -84,8 +84,8 @@ function rowsOf(species: Species, level: number, theirs?: Theirs) {
   return {
     slug: species.slug,
     name: species.name,
-    // A choice can change the speed: once one is made, only its own counts.
-    speed: picked ? picked.speedFt : species.speedFt,
+    // The list names the speed of a choice only where it differs.
+    speed: picked?.speedFt ?? species.speedFt,
     line: fightLine(species, level, theirs),
     traits: rows(shown),
     idle: rows(idle),

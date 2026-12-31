@@ -92,6 +92,8 @@ describe('the list of species', () => {
       ],
     })!.species;
     expect(elf.options.map((option) => option.speedFt)).toEqual([35, undefined]);
+    const speeds = species('elf').options.map((option) => option.speedFt);
+    expect(speeds).toEqual([undefined, undefined, 35]);
   });
 
   it('knows an option that is missing or of another species', () => {

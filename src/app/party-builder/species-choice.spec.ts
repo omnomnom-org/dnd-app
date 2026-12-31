@@ -225,26 +225,14 @@ describe('choosing a species', () => {
   });
   const line = (slug: string) => clean(find(`${head(slug)} .one__line`));
   const aside = (slug: string) => clean(find(`${head(slug)} .one__aside`));
-  /** The list with speeds at the choices of the elf, as the simulator will give them. */
-  const serveSpeeds = () => {
-    const list = speciesList('fighter', 5);
-    const speeds: Record<string, number> = { 'elven-lineage-wood-elf': 35 };
-    const species = list.species.map((one) => ({
-      ...one,
-      options: one.options.map((option) => ({ ...option, speedFt: speeds[option.slug] })),
-    }));
-    asked(SPECIES_URL)[0].flush({ ...list, species });
-    fixture.detectChanges();
-  };
-
-  it('says the speed of the choice once one is made, and none where the list has none', () => {
+  it('says the speed of the choice where it has its own, and that of the species else', () => {
     show(elf());
-    serveSpeeds();
+    serve();
     expect(aside('elf')).toBe('Chosen, Speed 30 feet');
     set(elf('elven-lineage-wood-elf'));
     expect(aside('elf')).toBe('Chosen, Speed 35 feet');
     set(elf('elven-lineage-drow'));
-    expect(aside('elf')).toBe('Chosen');
+    expect(aside('elf')).toBe('Chosen, Speed 30 feet');
     expect(aside('dwarf')).toBe('Speed 30 feet');
   });
 
