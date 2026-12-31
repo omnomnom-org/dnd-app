@@ -59,7 +59,6 @@ describe('the editor of one part of a character', () => {
     }).compileComponents();
     fixture = await mountSimulator();
     page = fixture.nativeElement;
-    click('.add-hero');
     TestBed.inject(HttpTestingController).match(() => true);
     [...page.querySelectorAll('button')].find((b) => clean(b) === 'Fighter')!.click();
     fixture.detectChanges();

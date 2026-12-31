@@ -3,7 +3,7 @@
   <span class="hint">{{ heroes().length }} of {{ maxParty }}</span>
 </div>
 
-<section class="panel party" aria-labelledby="party-title">
+<section class="party" [class.panel]="!heroes().length" aria-labelledby="party-title">
   @if (heroes().length) {
     <div class="party__level">
       <label for="party-level">Level of the whole party</label>
@@ -42,6 +42,54 @@
         </button>
       </span>
     </div>
+
+    @if (plays.unfought()) {
+      <p class="hint party__unfought">
+        Hit Points, Armor Class and scores stand on each card after the first fight.
+      </p>
+    }
+
+    <ul class="cards">
+      @for (hero of heroes(); track hero.id) {
+        <li>
+          <app-hero-card
+            [attr.data-hero]="hero.id"
+            [hero]="hero"
+            [open]="editing.openId() === hero.id"
+            [full]="full()"
+            [first]="$first"
+            [last]="$last"
+            [numbers]="plays.numbersOf(hero)"
+            [old]="plays.isOld(hero)"
+            [summary]="plays.summaryOf(hero)"
+            [story]="plays.toldOf(hero)"
+            [errors]="plays.reasonsAt(hero)"
+            (moved)="move(hero, $event)"
+            (storyWanted)="seeStory(hero)"
+            (openChange)="toggled(hero, $event)"
+            (edit)="desk.edit(hero, $event)"
+            (copied)="copy(hero)"
+            (filled)="fill(hero)"
+            (removed)="remove(hero)"
+          />
+        </li>
+      }
+      @if (!full()) {
+        <li>
+          <button
+            type="button"
+            class="add-hero"
+            [attr.aria-expanded]="classesOpen()"
+            (click)="startChoosing()"
+          >
+            <app-icon name="plus" [size]="20" /> Add a character
+          </button>
+        </li>
+      }
+    </ul>
+    @if (full()) {
+      <p class="hint party__full">The party is full.</p>
+    }
   } @else {
     <app-empty-state
       icon="shield"
@@ -50,61 +98,20 @@
     />
   }
 
-  @if (plays.unfought()) {
-    <p class="hint party__unfought">
-      Hit Points, Armor Class and scores stand on each card after the first fight.
-    </p>
-  }
-
-  @for (hero of heroes(); track hero.id) {
-    <app-hero-card
-      [attr.data-hero]="hero.id"
-      [hero]="hero"
-      [open]="editing.openId() === hero.id"
-      [full]="full()"
-      [first]="$first"
-      [last]="$last"
-      [numbers]="plays.numbersOf(hero)"
-      [old]="plays.isOld(hero)"
-      [summary]="plays.summaryOf(hero)"
-      [story]="plays.toldOf(hero)"
-      [errors]="plays.reasonsAt(hero)"
-      (moved)="move(hero, $event)"
-      (storyWanted)="seeStory(hero)"
-      (openChange)="toggled(hero, $event)"
-      (edit)="desk.edit(hero, $event)"
-      (copied)="copy(hero)"
-      (filled)="fill(hero)"
-      (removed)="remove(hero)"
-    />
-  }
-
-  @if (full()) {
-    <p class="hint">The party is full.</p>
-  } @else {
-    <button
-      type="button"
-      class="btn add-hero"
-      [attr.aria-expanded]="classesOpen()"
-      (click)="startChoosing()"
-    >
-      <app-icon name="plus" [size]="18" /> Add a character
-    </button>
-    @if (classesOpen()) {
-      <div class="class-choice" role="group" aria-label="Pick a class for each new character">
-        @for (c of classes; track c.slug) {
-          <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
-        }
-      </div>
-    }
+  @if (classesOpen()) {
+    <div class="class-choice" role="group" aria-label="Pick a class for each new character">
+      @for (c of classes; track c.slug) {
+        <button type="button" class="btn" (click)="add(c.slug)">{{ c.name }}</button>
+      }
+    </div>
   }
 
   @if (heroes().length) {
     <p class="hint party__kept">
       @if (editing.kept()) {
-        This browser keeps the party.
+        This browser keeps the party and the encounter.
       } @else {
-        This browser does not keep the party.
+        This browser does not keep the party or the encounter.
       }
       <button type="button" class="btn btn--ghost" (click)="startAfresh()">Start afresh</button>
     </p>

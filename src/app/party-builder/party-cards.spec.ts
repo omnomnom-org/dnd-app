@@ -189,6 +189,25 @@ describe('the closed cards of the party', () => {
     expect(document.activeElement!.id).toMatch(/^did-/);
   });
 
+  it('brings their name there to the middle, with what is said of them below it', async () => {
+    const own = Element.prototype.scrollIntoView;
+    const scrolled: [string, unknown][] = [];
+    Element.prototype.scrollIntoView = function (this: Element, how?: unknown) {
+      scrolled.push([this.textContent!.trim(), how]);
+    };
+    try {
+      await openCard(1);
+      await play();
+      await answerAll();
+      scrolled.length = 0;
+
+      await click(card(1).querySelector<HTMLElement>('.after__story')!);
+      expect(scrolled).toContainEqual(['Rogue 1', { block: 'center' }]);
+    } finally {
+      Element.prototype.scrollIntoView = own;
+    }
+  });
+
   it('keeps the numbers while the next fight is asked for, and when it fails', async () => {
     await openCard(1);
     await play();
