@@ -27,11 +27,11 @@ export interface Retelling {
 }
 
 // Refusals of the field itself, by the simulator and by this site's server.
-const UNKNOWN = ['unknown-field', 'not-a-field'];
+const UNKNOWN = new Set<unknown>(['unknown-field', 'not-a-field']);
 
 function refusal(error: unknown): Retold {
   const code = (error as { error?: { code?: unknown } | null }).error?.code;
-  if (UNKNOWN.includes(code as string)) return 'absent';
+  if (UNKNOWN.has(code)) return 'absent';
   return readProblem(error).kind === 'refused' ? [] : 'failed';
 }
 

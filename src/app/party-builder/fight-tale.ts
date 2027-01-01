@@ -16,7 +16,7 @@ export interface RoundWords {
 const unnamed = ({ name }: FightDeed) => name.startsWith('Other ');
 
 /** Deeds that change a strike and do nothing by themselves. */
-const WITH_A_STRIKE = ['Divine Smite', 'Riposte'];
+const WITH_A_STRIKE = new Set(['Divine Smite', 'Riposte']);
 
 const isEmpty = (deed: FightDeed) =>
   !deed.hits.length && !deed.healed.length && !deed.conditions.length;
@@ -39,7 +39,7 @@ function withStrikes(deeds: readonly FightDeed[]): FightDeed[] {
   const list = [...deeds];
   const said = new Set<number>();
   deeds.forEach((deed, at) => {
-    const strike = WITH_A_STRIKE.includes(deed.name) && isEmpty(deed) ? strikeFor(list, at) : -1;
+    const strike = WITH_A_STRIKE.has(deed.name) && isEmpty(deed) ? strikeFor(list, at) : -1;
     if (strike < 0) return;
     list[strike] = { ...list[strike], name: `${list[strike].name} with ${deed.name}` };
     said.add(at);
@@ -69,20 +69,24 @@ function byTarget<T extends { on: string }>(items: readonly T[]): [string, T[]][
 
 const times = (n: number) => (n > 1 ? ` ${n} times` : '');
 
+function endSaid(hits: readonly Hit[], hero: boolean): string {
+  const kill = hits.some((hit) => hit.kill);
+  if (kill && hero) return 'was killed';
+  if (!kill && !hits.some((hit) => hit.toZero)) return '';
+  return hero ? 'went down' : 'was brought down';
+}
+
 // What else is so of one who was hit: their saving throws, death saves, and their end.
 function fateOf(hits: readonly Hit[], hero: boolean): string[] {
   const saves = hits.filter((hit) => hit.saved).length;
   const failed = hits.reduce((sum, hit) => sum + hit.failedSaves, 0);
-  const kill = hits.some((hit) => hit.kill);
-  const toZero = hits.some((hit) => hit.toZero);
-  const some = `made ${saves} saving ${saves > 1 ? 'throws' : 'throw'}`;
-  const saved = hits.length === 1 ? 'made the saving throw' : some;
-  const fallen = hero ? 'went down' : 'was brought down';
-  const end = kill && hero ? 'was killed' : kill || toZero ? fallen : '';
+  const throws = (n: number) => (n > 1 ? 'throws' : 'throw');
+  const saved =
+    hits.length === 1 ? 'made the saving throw' : `made ${saves} saving ${throws(saves)}`;
   return [
     saves ? saved : '',
-    failed ? `failed ${failed} death saving ${failed > 1 ? 'throws' : 'throw'}` : '',
-    end,
+    failed ? `failed ${failed} death saving ${throws(failed)}` : '',
+    endSaid(hits, hero),
   ].filter(Boolean);
 }
 
@@ -106,7 +110,8 @@ function hurtSaid(on: Named, hits: readonly Hit[], several: boolean): string {
   if (!landed.length) return whom;
   const done = landedSaid(on, landed);
   if (!missed) return done;
-  return `${done}; ${several ? whom : `${missed} missed`}`;
+  const rest = several ? whom : `${missed} missed`;
+  return `${done}; ${rest}`;
 }
 
 function healedSaid(deeds: readonly FightDeed[], names: Names): string[] {
@@ -138,7 +143,8 @@ function effects(deeds: readonly FightDeed[], names: Names): string {
 
 const usedSaid = (deeds: readonly FightDeed[], names: Names) => {
   const done = effects(deeds, names);
-  return `used ${deeds[0].name}${times(deeds.length)}${done ? `: ${done}` : ''}.`;
+  const what = `${deeds[0].name}${times(deeds.length)}`;
+  return done ? `used ${what}: ${done}.` : `used ${what}.`;
 };
 
 // What nobody chose: what it did, and what it is called. Nothing where it did nothing.
@@ -164,13 +170,13 @@ function besideSaid(deeds: readonly FightDeed[], turn: Turn, names: Names): stri
 // Why a turn was lost. A hold of one's own side is not something "to" an enemy.
 function lostSaid(turn: Turn, names: Names): string {
   const { subject, hero } = names.get(turn.id)!;
-  const lost = `${subject} lost ${hero ? 'their' : 'its'} turn`;
+  const their = hero ? 'their' : 'its';
+  const lost = `${subject} lost ${their} turn`;
   if (!turn.lostTo) return `${lost}.`;
   const { by, with: what } = turn.lostTo;
   const holder = names.get(by)!;
   const its = what ? `’s ${what}` : '';
-  if (by === turn.id)
-    return what ? `${lost} because of ${hero ? 'their' : 'its'} own ${what}.` : `${lost}.`;
+  if (by === turn.id) return what ? `${lost} because of ${their} own ${what}.` : `${lost}.`;
   const own = holder.hero === hero;
   return `${lost} ${own ? 'because of' : 'to'} ${holder.who}${its}.`;
 }

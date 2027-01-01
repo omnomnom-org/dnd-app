@@ -199,16 +199,21 @@ function creaturesOf(raw: Json): Creature[] | null {
   return list.every((creature) => creature !== null) ? list : null;
 }
 
+// The same names as often, in any order.
+function sameNames(a: readonly string[], b: readonly string[]): boolean {
+  const listed = (names: readonly string[]) =>
+    JSON.stringify([...names].sort((one, other) => one.localeCompare(other)));
+  return listed(a) === listed(b);
+}
+
 // The heroes and as many monsters of each kind as were fought, and nobody else.
 function areThose(creatures: readonly Creature[], { heroes, enemies }: Counted): boolean {
   const named = (side: Creature['side']) =>
-    creatures
-      .filter((creature) => creature.side === side)
-      .map((creature) => creature.node)
-      .sort();
-  const foes = enemies.flatMap((enemy) => Array<string>(enemy.count).fill(enemy.monsterSlug));
-  const same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
-  return same(named('party'), [...heroes].sort()) && same(named('enemy'), foes.sort());
+    creatures.filter((creature) => creature.side === side).map((creature) => creature.node);
+  const foes = enemies.flatMap((enemy) =>
+    Array.from({ length: enemy.count }, () => enemy.monsterSlug),
+  );
+  return sameNames(named('party'), heroes) && sameNames(named('enemy'), foes);
 }
 
 // A lost fight in which the last of both sides fell at once is won by nobody, as told.

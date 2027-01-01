@@ -13,8 +13,9 @@ export const ROUNDS_WIDE = 12;
 /** "Best and most common ending" */
 export function tabName(step: number, ladder: readonly number[]): string {
   const { usual, best, worst, wonNone } = marks(ladder);
+  const top = wonNone ? 'least bad' : 'best';
   const roles = [
-    step === best ? (wonNone ? 'least bad' : 'best') : '',
+    step === best ? top : '',
     step === worst && worst !== best ? 'worst' : '',
     usual.includes(step) ? 'most common' : '',
   ];
