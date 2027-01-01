@@ -128,7 +128,7 @@ export interface Story {
   examples?: Example[];
 }
 
-const count = (value: unknown): value is number =>
+export const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 const isObject = (value: unknown) => typeof value === 'object' && value !== null;
