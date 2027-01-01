@@ -10,6 +10,8 @@
 
 // The rounds scroll sideways in this box alone; the names stay where they are.
 .map {
+  // Holds the words that are only heard, so that they cannot widen the page.
+  position: relative;
   overflow-x: auto;
 }
 table {
@@ -41,8 +43,6 @@ tbody th {
   overflow-wrap: anywhere;
 }
 tbody td {
-  // Room for the words that are only heard, so that they cannot widen the page.
-  position: relative;
   width: 3.25rem;
   min-width: 2rem;
   padding: 2px 1px;
