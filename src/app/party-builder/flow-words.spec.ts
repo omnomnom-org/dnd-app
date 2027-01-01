@@ -138,8 +138,10 @@ describe('castOf', () => {
       'Ash, Fighter 5. At the end standing in 75% of fights, down at 0 Hit Points in 15%, killed in 10%.',
     );
     const dragon = closeCast.cards[4];
-    expect([dragon.title, dragon.sub]).toEqual(['Young Black Dragon', '0.6 of 1 brought down']);
-    expect(dragon.label).toBe('Young Black Dragon. 0.6 of 1 brought down per fight.');
+    expect([dragon.title, dragon.sub]).toEqual(['1 × Young Black Dragon', '0.6 of 1 brought down']);
+    // A card counts even one, as the page does further down; a sentence does not.
+    expect(dragon.who).toBe('the Young Black Dragon');
+    expect(dragon.label).toBe('1 × Young Black Dragon. 0.6 of 1 brought down per fight.');
   });
 
   it('names somebody without a name by their class, and nobody twice alike', () => {
@@ -196,7 +198,7 @@ describe('castOf', () => {
     ]);
     expect(cast.all).toHaveLength(13);
     // The table still names each of them, and the card's words say who they are.
-    expect(tableRows(cast, story.flows.links).map((row) => row.whom)).toContain('Kind0');
+    expect(tableRows(cast, story.flows.links).map((row) => row.whom)).toContain('1 × Kind0');
     const lines = cardStory(cast, cast.cards.at(-1)!, story.told, story.flows).lines;
     expect(lines[0]).toBe('These are Kind0, Kind1, Kind2, Kind3 and Kind4.');
     expect(lines).toContain('They took 15.0 damage per fight, all of it from H1.');
@@ -446,9 +448,9 @@ describe('tableRows', () => {
       link('hero', 'hero-2', { kills: 3 }),
     ]);
     expect(tableRows(castFor(story), story.flows.links)).toEqual([
-      { who: 'H1', whom: 'Ogre', cells: ['10.0', '0.4', '0', '0', '0'] },
+      { who: 'H1', whom: '1 × Ogre', cells: ['10.0', '0.4', '0', '0', '0'] },
       { who: 'H2', whom: 'H2', cells: ['0', '0', '4.0', '0', '0'] },
-      { who: 'Ogre', whom: 'H1', cells: ['0.1', '0', '0', '0', '0'] },
+      { who: '1 × Ogre', whom: 'H1', cells: ['0.1', '0', '0', '0', '0'] },
     ]);
   });
 });

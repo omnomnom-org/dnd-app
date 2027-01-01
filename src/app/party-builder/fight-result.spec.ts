@@ -688,8 +688,8 @@ describe('FightResult', () => {
           'Bo, Fighter 5',
           'Cy, Fighter 5',
           'Di, Fighter 5',
-          'Young Black Dragon',
-          'Wyvern',
+          '1 × Young Black Dragon',
+          '1 × Wyvern',
         ]);
       });
 
@@ -721,7 +721,7 @@ describe('FightResult', () => {
         expect(chosen.length).toBeGreaterThan(0);
         expect(chosen.every((g) => g.getAttribute('data-flow')!.includes('hero-2'))).toBe(true);
         press(cards()[4]);
-        expect(detail()).toBe('Young Black Dragon');
+        expect(detail()).toBe('1 × Young Black Dragon');
         press(cards()[4]);
         expect(detail()).toBe('The widest bands');
         expect(page.querySelectorAll('.flow--on')).toHaveLength(0);
@@ -766,7 +766,7 @@ describe('FightResult', () => {
         const first = page.querySelector('app-story-who tbody tr')!;
         expect([...first.children].map((cell) => cell.textContent!.trim())).toEqual([
           'Ash',
-          'Young Black Dragon',
+          '1 × Young Black Dragon',
           '21.9',
           '0.1',
           '0',

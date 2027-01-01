@@ -86,6 +86,8 @@ function heroCard(hero: Fighter, title: string, i: number, runs: number): Card {
 function monsterCard(
   id: string,
   title: string,
+  /** What a sentence calls them. */
+  who: string,
   ids: string[],
   count: number,
   fallen: number,
@@ -104,7 +106,7 @@ function monsterCard(
     count,
     title,
     sub,
-    who: `the ${title}`,
+    who,
     ends: ends.filter((end) => end.share > 0),
     label: `${title}. ${sub} per fight.`,
   };
@@ -120,9 +122,11 @@ export function castOf(told: Told, heroes: readonly Fighter[], flows: Flows): Ca
   const { links } = flows;
   const names = titles(heroes);
   const heroCards = heroes.map((hero, i) => heroCard(hero, names[i], i, runs));
-  const kinds = monsters.map(({ slug, name, count, node }) =>
-    monsterCard(slug, count > 1 ? `${count} × ${name}` : name, [slug], count, node.fallen, runs),
-  );
+  const kinds = monsters.map(({ slug, name, count, node }) => {
+    const title = `${count} × ${name}`;
+    const who = `the ${count > 1 ? title : name}`;
+    return monsterCard(slug, title, who, [slug], count, node.fallen, runs);
+  });
   const all = [...heroCards, ...kinds];
   if (!Object.keys(flows.hpLost).every((id) => all.some((card) => card.id === id))) return null;
   if (kinds.length <= KINDS_DRAWN) return { runs, cards: all, all, rest: [] };
@@ -138,6 +142,7 @@ export function castOf(told: Told, heroes: readonly Fighter[], flows: Flows): Ca
   const others = monsterCard(
     REST,
     `${count} other monsters`,
+    `the ${count} other monsters`,
     rest.map(({ slug }) => slug),
     count,
     rest.reduce((sum, monster) => sum + monster.node.fallen, 0),
@@ -464,7 +469,7 @@ export function cardStory(cast: Cast, card: Card, told: Told, flows: Flows): Car
   const rest = card.id === REST;
   const deeds = deedRows(cast, card, flows.deeds);
   const who = card.hero || card.count > 1 ? 'they' : 'it';
-  const members = card.ids.map((id) => said.nodeOf(id).title);
+  const members = card.ids.map((id) => said.nodeOf(id).who.replace(/^the /, ''));
   const [damage, rounded] = damageLines(cast, card, flows.links);
   return {
     heading: card.hero ? `${card.title}, ${card.sub}` : card.title,
