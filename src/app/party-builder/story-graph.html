@@ -1,0 +1,115 @@
+<div class="graph" #graph [style.height.px]="drawing().height">
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    preserveAspectRatio="none"
+    [class.has-selection]="selected() !== null"
+    [attr.viewBox]="'0 0 ' + room().width + ' ' + drawing().height"
+    [style.height.px]="drawing().height"
+  >
+    <defs>
+      <pattern
+        [attr.id]="stripes"
+        width="7"
+        height="7"
+        patternUnits="userSpaceOnUse"
+        patternTransform="rotate(45)"
+      >
+        <rect class="stripes__base" width="7" height="7" />
+        <rect class="stripes__line" width="2.5" height="7" />
+      </pattern>
+    </defs>
+    @for (shape of drawing().shapes; track shape.kind + ' ' + shape.from + ' ' + shape.to) {
+      <g
+        class="flow"
+        [class.flow--party]="shape.party"
+        [class.flow--foe]="!shape.party"
+        [class.flow--on]="selected() === shape.from || selected() === shape.to"
+        [attr.data-flow]="shape.kind + ' ' + shape.from + ' ' + shape.to"
+      >
+        @switch (shape.kind) {
+          @case ('damage') {
+            <g class="band" [attr.fill]="shape.party ? null : 'url(#' + stripes + ')'">
+              <path [attr.d]="shape.path" />
+              <path [attr.d]="shape.tip" />
+            </g>
+          }
+          @case ('heal') {
+            <g class="arc">
+              <path class="arc__line" [attr.d]="shape.path" [attr.stroke-width]="shape.width" />
+              <path class="arc__tip" [attr.d]="shape.tip" />
+            </g>
+          }
+          @default {
+            <g class="turns">
+              <path class="turns__line" [attr.d]="shape.path" />
+              <circle class="turns__end" r="4" [attr.cx]="shape.end.x" [attr.cy]="shape.end.y" />
+            </g>
+          }
+        }
+      </g>
+    }
+    @for (label of drawing().labels; track $index) {
+      <text class="number" text-anchor="middle" [attr.x]="label.x" [attr.y]="label.y" dy="0.35em">
+        {{ label.text }}
+      </text>
+    }
+  </svg>
+  @for (card of cast().cards; track card.id; let i = $index) {
+    @if (drawing().cards[i]; as box) {
+      <button
+        type="button"
+        class="card"
+        [class.card--hero]="card.hero"
+        [class.card--foe]="!card.hero"
+        [style.left.%]="(100 * box.x) / room().width"
+        [style.width.%]="(100 * box.width) / room().width"
+        [style.top.px]="box.y"
+        [style.height.px]="box.height"
+        [attr.aria-pressed]="selected() === card.id"
+        [attr.aria-label]="card.label"
+        (click)="chose.emit(card.id)"
+      >
+        <span class="card__inner">
+          <span class="card__name">{{ card.title }}</span>&ngsp;<span class="card__sub">{{
+            card.sub
+          }}</span>
+          <span class="card__ends" aria-hidden="true">
+            @for (end of card.ends; track end.mark) {
+              <span class="mark" [class]="'mark--' + end.mark" [style.flex-grow]="end.share"></span>
+            }
+          </span>
+        </span>
+      </button>
+    }
+  }
+</div>
+<ul class="legend">
+  <li><span class="key key--party" aria-hidden="true"></span>Damage by the party</li>
+  <li><span class="key key--foe" aria-hidden="true"></span>Damage by the monsters (striped)</li>
+  @if (drawing().gutter) {
+    <li>
+      <span class="key key--heal" aria-hidden="true"></span>Hit Points given back (left of the
+      party)
+    </li>
+  }
+  @if (turns()) {
+    <li>
+      <span class="key key--turns" aria-hidden="true"></span>Turns the other side lost to them
+      (dotted)
+    </li>
+  }
+  <li>
+    <span class="key card__ends" aria-hidden="true">
+      <span class="mark mark--up"></span><span class="mark mark--down"></span
+      ><span class="mark mark--dead"></span>
+    </span>
+    In a card: standing, down at 0 Hit Points, killed or brought down, at the end
+  </li>
+</ul>
+@if (leftOut()) {
+  <p class="hint">
+    Not in the picture: damage and healing within one side, other than healing between heroes. The
+    words beside the picture and the table have them.
+  </p>
+}

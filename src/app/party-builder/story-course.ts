@@ -21,6 +21,7 @@ import { Tile } from './story-words';
         </div>
       }
     </dl>
+    <ng-content />
   `,
   styleUrl: './story-course.scss',
 })

@@ -6,6 +6,7 @@ import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult, announced } from './fight-result';
 import { CLOSE_50 } from '../core/party/party-story.fixture';
+import { CLOSE_500 } from '../core/party/party-flows.fixture';
 import { FEAT_HERO } from '../../dev/party.fixture';
 import { ITEM_HEROES } from '../../dev/party-items.fixture';
 
@@ -638,6 +639,205 @@ describe('FightResult', () => {
       const marks = [...page.querySelectorAll('.mark')];
       expect(marks.length).toBeGreaterThan(20);
       expect(marks.filter((mark) => !mark.closest('[aria-hidden="true"]'))).toEqual([]);
+    });
+
+    describe('who did what to whom', () => {
+      const four: Hero[] = ['Ash', 'Bo', 'Cy', 'Di'].map((name, i) => ({
+        id: i + 1,
+        name,
+        classSlug: 'fighter',
+        role: 'tank',
+        level: 5,
+      }));
+      const flowing = (story: unknown = CLOSE_500) => {
+        const read = readAnswer({
+          runs: 500,
+          winRate: { point: 273 / 500 },
+          members: four.map(() => member()),
+          story,
+        })!;
+        return { ...read, fight: { ...read.fight, enemies } };
+      };
+      const cards = () => [...page.querySelectorAll<HTMLButtonElement>('app-story-graph .card')];
+      const press = (element: HTMLElement) => {
+        element.click();
+        fixture.detectChanges();
+      };
+
+      it('has a part of its own after the usual course, and a link to it', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(headings().slice(3, 8)).toEqual([
+          'How the 500 fights ended',
+          'The usual course of a fight',
+          'Hit Points left, round by round',
+          'Who did what to whom',
+          'The widest bands',
+        ]);
+        expect(links().map((link) => link!.trim())).toEqual([
+          'Against whom',
+          'How they ended',
+          'The usual course',
+          'Who did what to whom',
+          'Each character',
+          'Can I trust it?',
+        ]);
+        expect(page.querySelector('#results-who')!.getAttribute('tabindex')).toBe('-1');
+        expect(all('app-story-who .chip')).toEqual(['Average of 500 fights']);
+        expect(cards().map((card) => card.getAttribute('aria-label')!.split('.')[0])).toEqual([
+          'Ash, Fighter 5',
+          'Bo, Fighter 5',
+          'Cy, Fighter 5',
+          'Di, Fighter 5',
+          '1 × Young Black Dragon',
+          '1 × Wyvern',
+        ]);
+      });
+
+      const beyond = 'Damage here also counts what went beyond the Hit Points a target had left;';
+
+      it('says above the list why its damage is more, only where the graph stands', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(text().split(beyond)).toHaveLength(2);
+        expect(text().indexOf(beyond)).toBeLessThan(text().indexOf(row(0)));
+        show({ result: flowing({ ...CLOSE_500, links: undefined }) }, byDifficulty(0), four);
+        expect(page.querySelector('app-story-who')).toBeNull();
+        expect(text()).not.toContain(beyond);
+      });
+
+      it('says of a card who died from who did not live, not from who did not stand', () => {
+        const result = flowing();
+        const members = result.members.map((each) => ({ ...each, standing: 0.5, alive: 0.9 }));
+        show({ result: { ...result, members } }, byDifficulty(0), four);
+        expect(cards()[0].getAttribute('aria-label')).toBe(
+          'Ash, Fighter 5. At the end standing in 50% of fights, down at 0 Hit Points in 40%, killed in 10%.',
+        );
+      });
+
+      it.each([
+        ['fewer', four.slice(0, 3)],
+        ['more', [...four, { ...four[0], id: 5, name: 'Ed' }]],
+      ])('draws no graph where the fight had %s heroes than were answered', (_, party) => {
+        show({ result: flowing() }, byDifficulty(0), party);
+        expect(page.querySelector('app-story-who')).toBeNull();
+        expect(page.querySelectorAll('.members li')).toHaveLength(4);
+      });
+
+      it('hides the drawing from a screen reader, and leaves the cards to be pressed', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(page.querySelector('app-story-graph svg')!.getAttribute('aria-hidden')).toBe('true');
+        expect(cards().every((card) => !card.closest('[aria-hidden]'))).toBe(true);
+        // What a card shows stands in its name, so the two words of it do not run into one.
+        expect(cards()[0].textContent).toMatch(/Ash\s+Fighter 5/);
+        const marks = [...page.querySelectorAll('.mark')];
+        expect(marks.filter((mark) => !mark.closest('[aria-hidden="true"]'))).toEqual([]);
+      });
+
+      it('tells the story of the card that is pressed, until it is pressed again', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        const detail = () => all('app-story-who .detail h4')[0];
+        // One heading stays and is announced, not the story below it.
+        const live = () => [...page.querySelectorAll('app-story-who [aria-live]')];
+        const [heading] = live();
+        press(cards()[1]);
+        expect(live()).toEqual([heading]);
+        expect(heading.textContent).toBe('Bo, Fighter 5');
+        expect(detail()).toBe('Bo, Fighter 5');
+        expect(cards().map((card) => card.getAttribute('aria-pressed'))).toEqual([
+          'false',
+          'true',
+          'false',
+          'false',
+          'false',
+          'false',
+        ]);
+        expect(all('.detail .lines li')[0]).toMatch(/^Bo dealt [\d.]+ damage per fight/);
+        expect(all('.detail h5')).toEqual(['What did the most damage, per fight']);
+        expect(page.querySelectorAll('.deeds li').length).toBeGreaterThan(0);
+        const chosen = [...page.querySelectorAll('app-story-graph .flow--on')];
+        expect(chosen.length).toBeGreaterThan(0);
+        expect(chosen.every((g) => g.getAttribute('data-flow')!.includes('hero-2'))).toBe(true);
+        press(cards()[4]);
+        expect(detail()).toBe('1 × Young Black Dragon');
+        press(cards()[4]);
+        expect(detail()).toBe('The widest bands');
+        expect(page.querySelectorAll('.flow--on')).toHaveLength(0);
+      });
+
+      it('draws one side’s doing on request', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        const flows = () =>
+          [...page.querySelectorAll('app-story-graph .flow')].map((g) =>
+            g.classList.contains('flow--party') ? 'party' : 'foe',
+          );
+        const radios = [...page.querySelectorAll<HTMLInputElement>('app-story-who input')];
+        expect(all('app-story-who .show label')).toEqual([
+          'Everything',
+          'What the party did',
+          'What the monsters did',
+        ]);
+        expect(new Set(flows())).toEqual(new Set(['party', 'foe']));
+        press(radios[1]);
+        expect(new Set(flows())).toEqual(new Set(['party']));
+        press(radios[2]);
+        expect(new Set(flows())).toEqual(new Set(['foe']));
+        expect(all('.detail .lines li')[0]).toMatch(/^The /);
+      });
+
+      it('repeats everything in a table, and says what the picture leaves out', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(all('app-story-who th[scope="col"]')).toEqual([
+          'Who',
+          'To whom',
+          'Damage',
+          'Brought to 0 Hit Points',
+          'Hit Points given back',
+          'Brought back up from 0',
+          'Turns the other side lost to them',
+        ]);
+        const read = flowing().story!.flows!;
+        const rows = read.links.filter(
+          (l) => l.damage || l.toZero || l.healing || l.raised || l.turnsTaken,
+        );
+        expect(page.querySelectorAll('app-story-who tbody tr')).toHaveLength(rows.length);
+        const table = [...page.querySelectorAll('app-story-who tbody tr')].map((row) =>
+          [...row.children].map((cell) => cell.textContent!.trim()),
+        );
+        // Card by card: what a hero did to themselves stands first, then to the monsters.
+        expect(table.slice(0, 2)).toEqual([
+          ['Ash', 'Ash', '0', '0', 'under 0.1', 'under 0.1', '0'],
+          ['Ash', '1 × Young Black Dragon', '21.9', '0.1', '0', '0', '0'],
+        ]);
+        expect(all('app-story-graph .hint')[0]).toContain('Not in the picture');
+      });
+
+      it('names the heroes as they fought, whoever is in the party now', () => {
+        fixture.componentRef.setInput('party', []);
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(cards()[3].textContent).toContain('Di');
+      });
+
+      it('adds the Hit Points of both sides to the usual course', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(all('.tile dt').slice(4)).toEqual([
+          'Hit Points the party lost',
+          'Hit Points the monsters lost',
+        ]);
+        expect(all('.tile')[4]).toBe(
+          'Hit Points the party lost 127 84% of the 152 they have together',
+        );
+        expect(all('app-story-course app-story-hp h5')).toEqual([
+          'Fights won (273)',
+          'Fights lost (227)',
+        ]);
+      });
+
+      it('leaves the part out where the story does not say who did what', () => {
+        show({ result: flowing({ ...CLOSE_500, links: undefined }) }, byDifficulty(0), four);
+        expect(headings()).toContain('The usual course of a fight');
+        expect(page.querySelector('app-story-who, app-story-hp')).toBeNull();
+        expect(all('.tile dt')).toHaveLength(4);
+        expect(links().join()).not.toContain('Who did what');
+      });
     });
 
     it('shows the results as before where the simulator tells no story', () => {

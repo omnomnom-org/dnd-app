@@ -133,7 +133,16 @@
       <app-story-ladder [ladder]="told.ladder" [runs]="told.runs" />
     </section>
     <section class="panel">
-      <app-story-course [tiles]="tiles()" [runs]="told.runs" />
+      <app-story-course [tiles]="tiles()" [runs]="told.runs">
+        @if (course(); as by) {
+          <app-story-hp [flows]="by.flows" [endedIn]="by.endedIn" />
+        }
+      </app-story-course>
+    </section>
+  }
+  @if (who(); as story) {
+    <section class="panel">
+      <app-story-who [cast]="story.cast" [told]="story.told" [flows]="story.flows" />
     </section>
   }
 
@@ -150,6 +159,12 @@
     @if (hasSheet()) {
       <p class="hint">
         Compare Hit Points and Armor Class with your sheet; they cannot be typed in yet.
+      </p>
+    }
+    @if (who()) {
+      <p class="hint">
+        Damage here also counts what went beyond the Hit Points a target had left; the picture above
+        does not.
       </p>
     }
     <ul class="members">

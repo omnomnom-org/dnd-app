@@ -1,0 +1,73 @@
+// A table that repeats a picture, folded away until it is asked for. It never scrolls sideways.
+
+@mixin folded($narrow) {
+  summary {
+    min-height: 2.75rem;
+    align-content: center;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .box {
+    container-type: inline-size;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+  th,
+  td {
+    padding: 0.3rem 0.4rem;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  thead th {
+    vertical-align: bottom;
+    overflow-wrap: normal;
+  }
+  // Where the columns do not fit side by side, each row is a block of its own, each number with its
+  // head beside it.
+  @container (width < #{$narrow}) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    table,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+    tr {
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    th,
+    td {
+      border: 0;
+      padding: 0.05rem 0;
+    }
+    // A number with no room beside its head goes below it, whole.
+    td {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      column-gap: var(--space-2);
+      text-align: right;
+
+      &::before {
+        content: attr(data-label);
+        margin-right: auto;
+        color: var(--text-muted);
+        text-align: left;
+      }
+    }
+  }
+}
