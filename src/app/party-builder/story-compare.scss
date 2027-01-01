@@ -1,0 +1,8 @@
+@use 'story-marks';
+
+@include story-marks.part;
+
+h5 {
+  margin: 0;
+  font-size: var(--text-sm);
+}

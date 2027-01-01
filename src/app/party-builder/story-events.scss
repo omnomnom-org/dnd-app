@@ -1,0 +1,20 @@
+@use 'story-marks';
+
+@include story-marks.part;
+
+.round {
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+summary {
+  min-height: 2.75rem;
+  align-content: center;
+  cursor: pointer;
+}
+.round > summary {
+  font-weight: 600;
+}
+.round[open] {
+  padding-bottom: var(--space-3);
+}

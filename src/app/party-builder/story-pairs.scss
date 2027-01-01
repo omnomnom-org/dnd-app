@@ -1,0 +1,60 @@
+@use 'story-marks';
+
+@include story-marks.mark;
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
+p {
+  margin: 0;
+}
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.lines li {
+  break-inside: avoid;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) 9.5rem;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.pair__group {
+  color: var(--text-muted);
+}
+.pair__track {
+  display: flex;
+  height: 0.75rem;
+
+  .mark {
+    // A share of nothing has no mark; a small one still shows.
+    min-width: 0;
+  }
+}
+.pair__count {
+  font-variant-numeric: tabular-nums;
+}
+.mark--better {
+  @include story-marks.solid(--chart-party);
+}
+.mark--worse {
+  @include story-marks.stripes(--chart-neutral, 135deg);
+}
+// On a narrow screen, and with large text, the bar takes a row of its own.
+@container (width < 32rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-2);
+  }
+  .pair__track {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
