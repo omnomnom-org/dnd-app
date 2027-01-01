@@ -63,7 +63,7 @@ export interface Ending {
 }
 
 /** The best and the worst ending that happened, and the most common ones. */
-function marks(ladder: readonly number[]) {
+export function marks(ladder: readonly number[]) {
   const happened = [...ladder.keys()].filter((i) => ladder[i] > 0);
   const most = Math.max(...ladder);
   return {
