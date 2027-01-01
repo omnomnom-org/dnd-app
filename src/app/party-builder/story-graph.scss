@@ -158,7 +158,7 @@
   @include story-marks.stripes(--chart-neutral, 135deg);
 }
 .mark--dead {
-  @include story-marks.solid(--chart-dead);
+  @include story-marks.cross(--chart-dead);
 }
 
 .legend {
