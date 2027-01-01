@@ -1,0 +1,49 @@
+<div #box class="box" tabindex="-1" [style.min-height.px]="told() === null ? height() : null">
+  <p role="status" class="hint said">{{ said() }}</p>
+  @if (told() === null) {
+    <p class="hint on-paper">Print again to have them.</p>
+  }
+  @if (failed()) {
+    <button type="button" class="btn" (click)="again()">Try again</button>
+  }
+
+  @if (tabs().length > 1) {
+    <div #list role="tablist" aria-label="Which fight to show" class="tabs">
+      @for (tab of tabs(); track tab.step) {
+        <button
+          type="button"
+          role="tab"
+          [id]="'fight-tab-' + tab.step"
+          [attr.aria-selected]="$index === at()"
+          [attr.aria-controls]="'fight-panel-' + tab.step"
+          [tabindex]="$index === at() ? 0 : -1"
+          (click)="at.set($index)"
+          (keydown)="key($event, list)"
+        >
+          {{ tab.name }}
+        </button>
+      }
+    </div>
+    @for (tab of tabs(); track tab.step) {
+      <div
+        role="tabpanel"
+        tabindex="0"
+        class="shown"
+        [id]="'fight-panel-' + tab.step"
+        [attr.aria-labelledby]="'fight-tab-' + tab.step"
+        [hidden]="$index !== at()"
+      >
+        <app-story-fight
+          [fight]="tab.fight"
+          [cards]="cards()"
+          [about]="tab.about"
+          [runs]="runs()"
+        />
+      </div>
+    }
+  } @else {
+    @for (tab of tabs(); track tab.step) {
+      <app-story-fight [fight]="tab.fight" [cards]="cards()" [about]="tab.about" [runs]="runs()" />
+    }
+  }
+</div>

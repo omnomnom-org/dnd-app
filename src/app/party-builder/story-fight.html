@@ -1,0 +1,104 @@
+<p>
+  <span class="chip one">One fight: number {{ fight().example.number }} of {{ runs() }}</span>
+</p>
+<p>{{ about() }}</p>
+
+@for (table of tables(); track table.title) {
+  <div
+    class="map"
+    tabindex="0"
+    role="region"
+    [attr.aria-label]="'Fight number ' + fight().example.number + ': ' + table.title"
+  >
+    <table>
+      <caption class="visually-hidden">
+        Fight number
+        {{
+          fight().example.number
+        }}:
+        {{
+          table.title
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <td></td>
+          @for (round of table.rounds; track round) {
+            <th scope="col">
+              @if (round) {
+                <span class="visually-hidden">Round </span>{{ round }}
+              } @else {
+                Start
+              }
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of table.rows; track $index) {
+          <tr [class]="row.hero ? 'hero' : 'foe'">
+            <th scope="row">{{ row.name }}</th>
+            @for (cell of row.cells; track $index) {
+              <td>
+                <span class="signs" aria-hidden="true">
+                  @if (cell.sign) {
+                    <app-fight-sign [sign]="cell.sign" />
+                  } @else {
+                    <span class="no-sign"></span>
+                  }
+                  @if (cell.standing !== null) {
+                    <span class="count">{{ cell.standing }}</span>
+                  } @else if (cell.end) {
+                    <app-fight-sign [sign]="cell.end" />
+                  }
+                </span>
+                <span class="hp" aria-hidden="true">
+                  <span [class]="row.hero ? 'hp__party' : 'hp__foe'" [style.width.%]="cell.left">
+                  </span>
+                </span>
+                <span class="visually-hidden">{{ cell.said }}</span>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+<ul class="key" aria-label="What the signs mean">
+  @for (entry of signs; track entry[0]) {
+    <li><app-fight-sign [sign]="entry[0]" />{{ entry[1] }}</li>
+  }
+  <li>
+    <span class="hp" aria-hidden="true"><span class="hp__party"></span></span>
+    Hit Points left at the end of the round
+  </li>
+  @if (grouped()) {
+    <li><span class="count" aria-hidden="true">3</span>how many of a kind still stand</li>
+  }
+</ul>
+<p class="hint">
+  The first sign says what they did on their turn. A second sign says how the round ended for them,
+  if they no longer stood. A field without a sign means that the fight was over before their turn
+  came.
+  @if (grouped()) {
+    In a row of several, the sign is the first of this list that goes for any of them.
+  }
+</p>
+
+<details class="round" [appFold]="fight()" foldKey="words">
+  <summary>This fight round by round, in words</summary>
+  <ol>
+    @for (round of tale(); track round.round) {
+      <li>
+        <strong>Round {{ round.round }}</strong>
+        <ul>
+          @for (line of round.lines; track $index) {
+            <li>{{ line }}</li>
+          }
+        </ul>
+      </li>
+    }
+  </ol>
+</details>

@@ -1,0 +1,40 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+
+svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke: none;
+}
+
+// Each sign has a shape of its own; the colour only helps.
+.attacked {
+  color: var(--chart-party);
+}
+.helped {
+  color: var(--chart-help);
+}
+.other,
+.lost,
+.down {
+  color: var(--chart-neutral);
+}
+.dead {
+  color: var(--chart-dead);
+}
+.other,
+.lost,
+.dead {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+@media (forced-colors: active) {
+  svg {
+    color: CanvasText;
+  }
+}

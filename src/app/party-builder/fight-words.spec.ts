@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { Example } from '../core/party/party-story';
 import { cardsFor, readTold } from '../../dev/fight.harness';
-import { aboutSaid, mapOf, picksFor, tabName } from './fight-words';
+import { picksFor } from './fight-picks';
+import { aboutSaid, mapOf, tabName } from './fight-words';
 
 const pick = (step: number, run = 0, fights = 1): Example => ({
   step,

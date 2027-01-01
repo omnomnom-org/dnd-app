@@ -1,27 +1,14 @@
-// The single fights of "Fights to look at": which to show, who is who in them, and the road
-// map of one of them. What happened in it, in words, stands in fight-tale.ts.
+// The words and the road map of one fight of "Fights to look at": what it is, who is who in it
+// and what each creature did in each round. What happened in it, in words, stands in
+// fight-tale.ts.
 
 import { Creature, Round, ToldFight, TurnKind } from '../core/party/party-fights';
-import { wasCounted } from '../core/party/party-steps';
-import { Example, Story, heroNode } from '../core/party/party-story';
+import { Example, heroNode } from '../core/party/party-story';
 import { Card, capital } from './story-say';
 import { ENDINGS, marks } from './story-words';
 
 /** The rounds one table of the road map holds; a longer fight goes on in the next one. */
 export const ROUNDS_WIDE = 12;
-
-/**
- * The fights to show: one of the most common ending, of the best and of the worst that there
- * was. Only a fight that was counted is shown.
- */
-export function picksFor({ ladder, examples }: Pick<Story, 'ladder' | 'examples'>): Example[] {
-  const { usual, best, worst } = marks(ladder);
-  const steps = [...new Set([usual[0], best, worst])];
-  return steps.flatMap((step) => {
-    const found = examples?.find((example) => example.step === step);
-    return found && wasCounted(found) ? [found] : [];
-  });
-}
 
 /** "Best and most common ending" */
 export function tabName(step: number, ladder: readonly number[]): string {
