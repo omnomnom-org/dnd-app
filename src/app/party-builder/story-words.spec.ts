@@ -5,7 +5,6 @@ import { CLOSE_150, CLOSE_300, CLOSE_50 } from '../core/party/party-story.fixtur
 import {
   Monster,
   courseTiles,
-  decimal,
   endings,
   endingsSaid,
   fateSaid,
@@ -14,6 +13,7 @@ import {
   turnBar,
   turnsSaid,
 } from './story-words';
+import { decimal } from './story-say';
 
 /** The 500 fights of a real play: four heroes against a Young Black Dragon and a Wyvern. */
 const close = mergeStories(

@@ -3,6 +3,7 @@ import { FightSettings, Hero, crText, fightOf, DIFFICULTIES } from '../core/part
 import { uncounted } from './bar-text';
 import { counted } from './encounter-words';
 import { Change } from './party-editing';
+import { listed } from './story-say';
 
 /** The form as it was when a result was asked for. */
 export interface Asked {
@@ -28,9 +29,7 @@ export const called = (hero: Hero) => hero.name.trim() || 'A character';
 /** A change of one character, said with their name where its own words leave it out. */
 export const namedChange = ({ text, whose }: Change) => (whose ? `${whose}: ${text}` : text);
 
-/** "Wren", "Wren and Odile", "Wren, Odile and Mira". */
-export const listed = (words: readonly string[]) =>
-  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+export { listed };
 
 /**
  * The newest of the changes after `then`, said; none where the steps no longer tell them,

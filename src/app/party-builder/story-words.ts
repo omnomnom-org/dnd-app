@@ -2,15 +2,8 @@
 // from. "Per fight" is the sum over all fights divided by their number; heroes
 // are "they", and no plural is built from a monster's name.
 
-import { shareSaid } from '../core/party/party-result';
 import { LADDER_STEPS, Story, StoryNode } from '../core/party/party-story';
-import { listed } from './old-result';
-
-/** A mean as it is said: one decimal, and what is not quite nothing is never 0.0. */
-export function decimal(value: number): string {
-  if (value > 0 && value < 0.05) return 'under 0.1';
-  return value >= 100 ? String(Math.round(value)) : value.toFixed(1);
-}
+import { decimal, heroNode, inFights, listed, shareSaid } from './story-say';
 
 export interface Foe {
   slug: string;
@@ -32,9 +25,6 @@ export interface Told {
   /** One entry for each kind. */
   monsters: Monster[];
 }
-
-/** The simulator numbers the heroes by their place: see party-request.ts. */
-export const heroNode = (i: number) => (i ? `hero-${i + 1}` : 'hero');
 
 /** `null` unless the story has counts for every hero and every kind of monster. */
 export function tellStory(
@@ -244,9 +234,6 @@ export function monsterSaid({ count, node }: Monster, runs: number): string {
     : `${none} never acted${lost}.`;
   return `${turns} ${broughtDown(count, node, runs)}`;
 }
-
-export const inFights = (fights: number, runs: number) =>
-  fights === runs ? 'every fight' : `${fights} of ${runs} fights`;
 
 // One monster is brought down in a number of fights; of several, a number are.
 export function broughtDown(count: number, node: StoryNode, runs: number): string {

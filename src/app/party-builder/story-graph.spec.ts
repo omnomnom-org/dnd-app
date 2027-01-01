@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Band, Card, Cast } from './flow-words';
+import { Band } from './flow-words';
+import { Card, Cast } from './story-say';
 import { StoryGraph } from './story-graph';
 
 const card = (id: string, hero: boolean, title: string): Card => ({

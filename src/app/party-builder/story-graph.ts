@@ -9,7 +9,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Room, TURNS_DRAWN, drawFlows } from './flow-layout';
-import { Band, Cast, Show } from './flow-words';
+import { Band, Show } from './flow-words';
+import { Cast } from './story-say';
 import { textZoom, watchSizes } from './watch-sizes';
 
 /** What a card's words take before they are measured, and where nothing is laid out. */

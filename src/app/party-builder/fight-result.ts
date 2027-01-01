@@ -34,7 +34,7 @@ import { StoryTurnsKey } from './story-turns-key';
 import { StoryWho } from './story-who';
 import { StoryHp } from './story-hp';
 import { hpTiles } from './hp-words';
-import { castOf } from './flow-words';
+import { castOf } from './story-say';
 import { courseTiles, tellStory } from './story-words';
 import { XpBar } from './xp-bar';
 
