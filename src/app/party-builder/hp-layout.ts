@@ -44,7 +44,8 @@ export function chartOf(lines: readonly [Line, Line], width: number, zoom: numbe
   const rounds = lines[0].at.length - 1;
   const total = Math.max(NARROWEST, Math.min(width, WIDEST * zoom));
   const height = 170 * zoom;
-  const left = 38 * zoom;
+  // "100%" stands left of the lines, and in the page's font it is 35 px wide.
+  const left = 44 * zoom;
   const beside = (Math.max(...lines.map((line) => line.end.length)) * LETTER + 14) * zoom;
   const named = total - left - beside >= 110 * zoom;
   const right = total - (named ? beside : 10 * zoom);

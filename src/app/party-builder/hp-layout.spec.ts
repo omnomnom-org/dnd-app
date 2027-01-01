@@ -12,9 +12,18 @@ describe('chartOf', () => {
     expect(first.points[0]).toEqual({ x: chart.left, y: 12 });
     expect(first.points.at(-1)!.x).toBeCloseTo(chart.right);
     expect(second.points.at(-1)!.y).toBe(chart.bottom);
-    expect(first.path).toMatch(/^M38\.0 12\.0L/);
+    expect(first.path).toMatch(/^M44\.0 12\.0L/);
     expect(chart.grid.map((each) => each.text)).toEqual(['0%', '50%', '100%']);
     expect(chart.grid[1].y).toBe((12 + chart.bottom) / 2);
+  });
+
+  it('leaves room for its widest share, whatever the size of the text', () => {
+    // A share ends 6 px left of the lines; "100%" was measured as 35 px of the page's font.
+    for (const zoom of [1, 2]) {
+      expect(chartOf([party, monsters], 400 * zoom, zoom).left - 6).toBeGreaterThanOrEqual(
+        35 * zoom,
+      );
+    }
   });
 
   it('is as wide as its room, within bounds', () => {
