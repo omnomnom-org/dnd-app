@@ -133,7 +133,11 @@
       <app-story-ladder [ladder]="told.ladder" [runs]="told.runs" />
     </section>
     <section class="panel">
-      <app-story-course [tiles]="tiles()" [runs]="told.runs" />
+      <app-story-course [tiles]="tiles()" [runs]="told.runs">
+        @if (course(); as by) {
+          <app-story-hp [flows]="by.flows" [endedIn]="by.endedIn" />
+        }
+      </app-story-course>
     </section>
   }
   @if (who(); as story) {

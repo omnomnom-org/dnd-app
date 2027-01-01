@@ -32,6 +32,8 @@ import { StoryMonsters } from './story-monsters';
 import { StoryTurns } from './story-turns';
 import { StoryTurnsKey } from './story-turns-key';
 import { StoryWho } from './story-who';
+import { StoryHp } from './story-hp';
+import { hpTiles } from './hp-words';
 import { castOf } from './flow-words';
 import { courseTiles, tellStory } from './story-words';
 import { XpBar } from './xp-bar';
@@ -68,6 +70,7 @@ function classLevel(hero?: Hero): string {
     PageLinks,
     RouterLink,
     StoryCourse,
+    StoryHp,
     StoryLadder,
     StoryMonsters,
     StoryTurns,
@@ -158,7 +161,16 @@ export class FightResult {
 
   protected readonly tiles = computed(() => {
     const story = this.story();
-    return story ? courseTiles(story) : [];
+    if (!story) return [];
+    const flows = this.course()?.flows;
+    return [...courseTiles(story), ...(flows ? hpTiles(story, flows) : [])];
+  });
+
+  /** The Hit Points of each side, where the story tells them. */
+  protected readonly course = computed(() => {
+    const story = this.result()?.story;
+    const flows = story?.flows;
+    return this.story() && story && flows ? { flows, endedIn: story.endedIn } : null;
   });
 
   /**
@@ -168,10 +180,10 @@ export class FightResult {
   protected readonly who = computed(() => {
     const told = this.story();
     const result = this.result();
-    const flows = result?.story?.flows;
+    const flows = this.course()?.flows;
     const heroes = this.standing()?.played.heroes ?? [];
-    if (!told || !flows || heroes.length !== result.members.length) return null;
-    const fighters = result.members.map((member, i) => ({
+    if (!told || !flows || heroes.length !== result!.members.length) return null;
+    const fighters = result!.members.map((member, i) => ({
       name: heroes[i].name.trim(),
       className: classOf(heroes[i].classSlug).name,
       level: heroes[i].level,

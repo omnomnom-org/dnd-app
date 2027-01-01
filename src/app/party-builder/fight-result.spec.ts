@@ -666,9 +666,10 @@ describe('FightResult', () => {
 
       it('has a part of its own after the usual course, and a link to it', () => {
         show({ result: flowing() }, byDifficulty(0), four);
-        expect(headings().slice(3, 7)).toEqual([
+        expect(headings().slice(3, 8)).toEqual([
           'How the 500 fights ended',
           'The usual course of a fight',
+          'Hit Points left, round by round',
           'Who did what to whom',
           'The widest bands',
         ]);
@@ -781,10 +782,26 @@ describe('FightResult', () => {
         expect(cards()[3].textContent).toContain('Di');
       });
 
+      it('adds the Hit Points of both sides to the usual course', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(all('.tile dt').slice(4)).toEqual([
+          'Hit Points the party lost',
+          'Hit Points the monsters lost',
+        ]);
+        expect(all('.tile')[4]).toBe(
+          'Hit Points the party lost 127 84% of the 152 they have together',
+        );
+        expect(all('app-story-course app-story-hp h5')).toEqual([
+          'Fights won (273)',
+          'Fights lost (227)',
+        ]);
+      });
+
       it('leaves the part out where the story does not say who did what', () => {
         show({ result: flowing({ ...CLOSE_500, links: undefined }) }, byDifficulty(0), four);
         expect(headings()).toContain('The usual course of a fight');
-        expect(page.querySelector('app-story-who')).toBeNull();
+        expect(page.querySelector('app-story-who, app-story-hp')).toBeNull();
+        expect(all('.tile dt')).toHaveLength(4);
         expect(links().join()).not.toContain('Who did what');
       });
     });
