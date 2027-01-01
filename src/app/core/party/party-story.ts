@@ -35,7 +35,7 @@ const ENDING_ROWS: Record<(typeof ENDINGS)[number], [number, number]> = {
   lost: [4, LADDER_STEPS],
 };
 const LINK_FIELDS = ['damage', 'toZero', 'kills', 'healing', 'raised', 'turnsTaken'] as const;
-const DEED_FIELDS = ['uses', 'damage', 'big'] as const;
+const DEED_FIELDS = ['uses', 'damage'] as const;
 /** The start of a fight and the ends of its first twelve rounds. */
 const COURSE_LENGTH = 13;
 
@@ -176,7 +176,8 @@ function agree(links: Link[], deeds: Deed[], hpLost: Flows['hpLost'], nodes: Sto
 function flowsOf(raw: Json, ladder: number[], nodes: Story['nodes']): Flows | null {
   const links = rows(raw['links'], ['from', 'to'], LINK_FIELDS);
   const deeds = rows(raw['deeds'], ['by', 'name'], DEED_FIELDS);
-  const [party, monsters] = [obj(raw['hpMax'])['party'], obj(raw['hpMax'])['monsters']];
+  const most = obj(obj(raw['hp'])['hpMax']);
+  const [party, monsters] = [most['party'], most['monsters']];
   if (!links || !deeds || !count(party) || !count(monsters) || !party || !monsters) return null;
   const lost = Object.keys(nodes).map((id) => [id, obj(obj(raw['nodes'])[id])['hpLost']] as const);
   if (!lost.every(([, hp]) => count(hp))) return null;

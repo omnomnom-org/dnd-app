@@ -268,6 +268,8 @@ describe('overview', () => {
       'Di dealt 41.9 damage per fight to the Wyvern and brought it down in 126 of 500 fights.',
       'The Young Black Dragon dealt 37.6 damage per fight to Ash and brought them to 0 Hit Points 1.3 times.',
       'Di dealt 35.2 damage per fight to the Young Black Dragon and brought it down in 123 of 500 fights.',
+      // A spell of the wizard caught a companion now and then.
+      'The party also dealt under 0.1 damage per fight to its own side.',
     ]);
   });
 
@@ -411,7 +413,6 @@ describe('cardStory', () => {
       name,
       uses,
       damage,
-      big: 0,
     });
     const story = made([], {
       deeds: [

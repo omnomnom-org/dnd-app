@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readAnswer } from './party-result';
 import { mergeResults } from './party-steps';
-import { BIG_500, CLOSE_500 } from './party-flows.fixture';
+import { BIG_500, CLOSE_500, CLOSE_STEPS } from './party-flows.fixture';
 import { Flows, Story, StoryNode, mergeStories, readStory } from './party-story';
 import { CLOSE_150, CLOSE_300, CLOSE_50 } from './party-story.fixture';
 
@@ -158,7 +158,10 @@ describe('mergeStories', () => {
 
 /** The story as the simulator sends it with who did what to whom. */
 type Sent = Omit<Story, 'flows' | 'nodes'> &
-  Omit<Flows, 'hpLost'> & { nodes: Record<string, StoryNode & { hpLost: number }> };
+  Pick<Flows, 'links' | 'deeds'> & {
+    nodes: Record<string, StoryNode & { hpLost: number }>;
+    hp: Flows['hp'] & { hpMax: Flows['hpMax'] };
+  };
 
 const sent = (change: (story: Sent) => void = () => undefined) => {
   const story = structuredClone(CLOSE_500) as unknown as Sent;
@@ -166,7 +169,7 @@ const sent = (change: (story: Sent) => void = () => undefined) => {
   return story;
 };
 const readClose = (story: Sent) => read(story, 500, 273)!;
-const noDeed = { uses: 1, damage: 0, big: 0 };
+const noDeed = { uses: 1, damage: 0 };
 const noLink = { damage: 0, toZero: 0, kills: 0, healing: 0, raised: 0, turnsTaken: 0 };
 
 describe('readStory, who did what to whom', () => {
@@ -177,14 +180,17 @@ describe('readStory, who did what to whom', () => {
     const flows = read(raw, 500, wins)!.flows!;
     expect(flows.links).toEqual(raw.links);
     expect(flows.deeds).toEqual(raw.deeds);
-    expect(flows.hp).toEqual(raw.hp);
-    expect(flows.hpMax).toEqual(raw.hpMax);
+    const { hpMax, ...groups } = raw.hp as Sent['hp'];
+    expect(flows.hp).toEqual(groups);
+    expect(flows.hpMax).toEqual(hpMax);
     expect(flows.hpLost['hero']).toBe((raw.nodes as Sent['nodes'])['hero'].hpLost);
   });
 
   it('leaves out what it does not read', () => {
     const story = sent((s) => {
       Object.assign(s.links[0], { buffs: 3 });
+      // The simulator says of each deed whether it is a big one; nothing here shows that.
+      Object.assign(s.deeds[0], { big: true });
       Object.assign(s.hp.won, { up: [1] });
     });
     expect(readClose(story).flows).toEqual(readClose(sent()).flows);
@@ -204,12 +210,14 @@ describe('readStory, who did what to whom', () => {
     ['no links', (s) => delete (s as Partial<Sent>).links],
     ['no deeds', (s) => delete (s as Partial<Sent>).deeds],
     ['no Hit Points round by round', (s) => delete (s as Partial<Sent>).hp],
-    ['no most Hit Points', (s) => delete (s as Partial<Sent>).hpMax],
+    ['no most Hit Points', (s) => delete (s.hp as Partial<Sent['hp']>).hpMax],
     [
       'a side with no Hit Points at all',
       (s) => {
-        s.hpMax.party = 0;
-        for (const group of Object.values(s.hp)) group.party = group.party.map(() => 0);
+        s.hp.hpMax.party = 0;
+        for (const group of [s.hp.won, s.hp.lost, s.hp.undecided]) {
+          group.party = group.party.map(() => 0);
+        }
       },
     ],
     [
@@ -264,15 +272,30 @@ describe('mergeStories, who did what to whom', () => {
       turnsTaken: flows.links[0].turnsTaken * 2,
     });
     const deed = flows.deeds[0];
-    expect(twice.deeds[0]).toEqual({
-      ...deed,
-      uses: deed.uses * 2,
-      damage: deed.damage * 2,
-      big: deed.big * 2,
-    });
+    expect(twice.deeds[0]).toEqual({ ...deed, uses: deed.uses * 2, damage: deed.damage * 2 });
     expect(twice.hpLost['hero']).toBe(flows.hpLost['hero'] * 2);
     expect(twice.hpMax).toEqual(flows.hpMax);
     expect(twice.hp.won.fights).toBe(flows.hp.won.fights * 2);
+  });
+
+  it('makes of the three steps of a play what their sum is', () => {
+    const [five, fifteen, three] = [CLOSE_50, CLOSE_150, CLOSE_300].map((part, i) => {
+      const step = { ...part, ...CLOSE_STEPS[i](part.nodes) };
+      const wins = step.ladder.slice(0, 3).reduce((total, fights) => total + fights, 0);
+      return read(step, [50, 150, 300][i], wins)!;
+    });
+    const merged = mergeStories(mergeStories(five, fifteen), three)!;
+    const whole = read(CLOSE_500, 500, 273)!;
+    // The order of the rows is that of the step that counted them first.
+    const inOrder = (list: object[]) =>
+      list.map((row) => JSON.stringify(row)).sort((a, b) => a.localeCompare(b));
+    const { links, deeds, ...rest } = merged.flows!;
+    expect(inOrder(links)).toEqual(inOrder(whole.flows!.links));
+    expect(inOrder(deeds)).toEqual(inOrder(whole.flows!.deeds));
+    expect({ ...merged, flows: rest }).toEqual({
+      ...whole,
+      flows: { hp: whole.flows!.hp, hpMax: whole.flows!.hpMax, hpLost: whole.flows!.hpLost },
+    });
   });
 
   it('keeps what only one step saw, apart by both of its names', () => {

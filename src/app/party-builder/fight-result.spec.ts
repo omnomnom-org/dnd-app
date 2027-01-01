@@ -765,15 +765,13 @@ describe('FightResult', () => {
           (l) => l.damage || l.toZero || l.healing || l.raised || l.turnsTaken,
         );
         expect(page.querySelectorAll('app-story-who tbody tr')).toHaveLength(rows.length);
-        const first = page.querySelector('app-story-who tbody tr')!;
-        expect([...first.children].map((cell) => cell.textContent!.trim())).toEqual([
-          'Ash',
-          '1 × Young Black Dragon',
-          '21.9',
-          '0.1',
-          '0',
-          '0',
-          '0',
+        const table = [...page.querySelectorAll('app-story-who tbody tr')].map((row) =>
+          [...row.children].map((cell) => cell.textContent!.trim()),
+        );
+        // Card by card: what a hero did to themselves stands first, then to the monsters.
+        expect(table.slice(0, 2)).toEqual([
+          ['Ash', 'Ash', '0', '0', 'under 0.1', 'under 0.1', '0'],
+          ['Ash', '1 × Young Black Dragon', '21.9', '0.1', '0', '0', '0'],
         ]);
         expect(all('app-story-graph .hint')[0]).toContain('Not in the picture');
       });
