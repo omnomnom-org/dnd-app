@@ -143,7 +143,7 @@
           <app-story-hp [flows]="by.flows" [endedIn]="by.endedIn" />
         }
         @if (events(); as view) {
-          <app-story-events [view]="view" />
+          <app-story-events [view]="view" [of]="result()!" />
         }
       </app-story-course>
     </section>

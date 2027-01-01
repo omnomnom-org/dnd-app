@@ -900,6 +900,22 @@ describe('FightResult', () => {
         expect(order.indexOf('Better and worse fights')).toBe(order.indexOf('How they ended') + 1);
       });
 
+      it('keeps a round open that somebody opened, across a look at another step', () => {
+        const result = answered();
+        const look = (of: PartyResult | null) =>
+          show({ result: of }, byDifficulty(0), party(CLOSE_SIDES));
+        const rounds = () => [...events()!.querySelectorAll<HTMLDetailsElement>('details.round')];
+
+        look(result);
+        const closed = rounds().findIndex((round) => !round.open);
+        rounds()[closed].open = true;
+        rounds()[closed].dispatchEvent(new Event('toggle'));
+        look(null);
+        expect(events()).toBeNull();
+        look(result);
+        expect(rounds()[closed].open).toBe(true);
+      });
+
       it('names the two groups, and gives each sentence two bars with their counts', () => {
         see();
         expect(compared()!.textContent).toContain(
