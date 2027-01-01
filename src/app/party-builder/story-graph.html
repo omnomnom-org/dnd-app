@@ -56,30 +56,31 @@
     }
   </svg>
   @for (card of cast().cards; track card.id; let i = $index) {
-    @let box = drawing().cards[i];
-    <button
-      type="button"
-      class="card"
-      [class.card--hero]="card.hero"
-      [class.card--foe]="!card.hero"
-      [style.left.%]="(100 * box.x) / room().width"
-      [style.width.%]="(100 * box.width) / room().width"
-      [style.top.px]="box.y"
-      [style.height.px]="box.height"
-      [attr.aria-pressed]="selected() === card.id"
-      [attr.aria-label]="card.label"
-      (click)="chose.emit(card.id)"
-    >
-      <span class="card__inner">
-        <span class="card__name">{{ card.title }}</span>
-        <span class="card__sub">{{ card.sub }}</span>
-        <span class="card__ends" aria-hidden="true">
-          @for (end of card.ends; track end.mark) {
-            <span class="mark" [class]="'mark--' + end.mark" [style.flex-grow]="end.share"></span>
-          }
+    @if (drawing().cards[i]; as box) {
+      <button
+        type="button"
+        class="card"
+        [class.card--hero]="card.hero"
+        [class.card--foe]="!card.hero"
+        [style.left.%]="(100 * box.x) / room().width"
+        [style.width.%]="(100 * box.width) / room().width"
+        [style.top.px]="box.y"
+        [style.height.px]="box.height"
+        [attr.aria-pressed]="selected() === card.id"
+        [attr.aria-label]="card.label"
+        (click)="chose.emit(card.id)"
+      >
+        <span class="card__inner">
+          <span class="card__name">{{ card.title }}</span>
+          <span class="card__sub">{{ card.sub }}</span>
+          <span class="card__ends" aria-hidden="true">
+            @for (end of card.ends; track end.mark) {
+              <span class="mark" [class]="'mark--' + end.mark" [style.flex-grow]="end.share"></span>
+            }
+          </span>
         </span>
-      </span>
-    </button>
+      </button>
+    }
   }
 </div>
 <ul class="legend">
