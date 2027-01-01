@@ -1,0 +1,29 @@
+name: Standard builds
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - src/app/core/party/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Not a required check: a change in the simulator must not stop a deployment or an unrelated pull request
+jobs:
+  check:
+    name: Standard builds match the simulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare the copy with the simulator's main
+        run: scripts/sync-standard-builds.sh --check

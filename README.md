@@ -60,6 +60,11 @@ fight, when Play is pressed.
    `played` (`core/party/party-draft.ts`) makes an older result say that it is older.
    `party-draft.spec.ts` does not type-check until the new field of `Hero` is named there.
 
+**The standard characters** in `CLASSES` (`core/party/party.model.ts`) are the simulator's
+too. `scripts/sync-standard-builds.sh` keeps its record of them in
+`core/party/standard-builds.json`, `standard-builds.spec.ts` compares the two, and the
+`Standard builds` workflow says when the record is old.
+
 ## Building
 
 ```bash

@@ -5,3 +5,6 @@ package-lock.json
 public
 
 src/**/*.generated.ts
+
+# The simulator's file, byte for byte: scripts/sync-standard-builds.sh
+src/app/core/party/standard-builds.json
