@@ -1,0 +1,122 @@
+<h4>Hit Points left, round by round</h4>
+<ul class="legend" aria-hidden="true">
+  <li>
+    <svg width="30" height="12">
+      <path class="line line--party" d="M1 6H29" />
+      <circle class="point point--party" cx="15" cy="6" r="4.5" />
+    </svg>
+    The party
+  </li>
+  <li>
+    <svg width="30" height="12">
+      <path class="line line--monsters" d="M1 6H29" />
+      <rect class="point point--monsters" x="11" y="2" width="8" height="8" />
+    </svg>
+    The monsters
+  </li>
+</ul>
+<p class="hint">
+  Each line is the share of all Hit Points of that side, averaged over the fights named above it. A
+  fight that is over keeps its last value.
+</p>
+
+<div class="panels" #list>
+  @for (panel of pictures(); track panel.key) {
+    <div class="one">
+      <h5>{{ panel.title }} ({{ panel.fights }})</h5>
+      @let chart = panel.chart;
+      <div class="one__chart">
+        <svg
+          class="chart"
+          aria-hidden="true"
+          [attr.width]="chart.width"
+          [attr.height]="chart.height"
+          [attr.viewBox]="'0 0 ' + chart.width + ' ' + chart.height"
+        >
+          @for (line of chart.grid; track line.text) {
+            <line
+              [class]="$first ? 'axis' : 'grid'"
+              [attr.x1]="chart.left"
+              [attr.x2]="chart.right"
+              [attr.y1]="line.y"
+              [attr.y2]="line.y"
+            />
+            <text class="of" [attr.x]="chart.left - 6" [attr.y]="line.y + 4">{{ line.text }}</text>
+          }
+          @for (tick of chart.ticks; track tick.text) {
+            <text
+              [class]="$first ? 'start' : 'round'"
+              [attr.x]="tick.x"
+              [attr.y]="chart.bottom + chart.height * 0.095"
+            >
+              {{ tick.text }}
+            </text>
+          }
+          <text class="round" [attr.x]="(chart.left + chart.right) / 2" [attr.y]="chart.height - 4">
+            End of round
+          </text>
+          <!-- The party's line lies over the monsters'. -->
+          <path class="line line--monsters" [attr.d]="chart.lines[1].path" />
+          <path class="line line--party" [attr.d]="chart.lines[0].path" />
+          @for (point of chart.lines[1].points; track $index) {
+            <rect
+              class="point point--monsters"
+              [attr.x]="point.x - 4"
+              [attr.y]="point.y - 4"
+              width="8"
+              height="8"
+            >
+              <title>{{ panel.tips[1][$index] }}</title>
+            </rect>
+          }
+          @for (point of chart.lines[0].points; track $index) {
+            <circle class="point point--party" [attr.cx]="point.x" [attr.cy]="point.y" r="4.5">
+              <title>{{ panel.tips[0][$index] }}</title>
+            </circle>
+          }
+          @for (end of chart.ends; track $index) {
+            <text class="end" [attr.x]="end.x" [attr.y]="end.y">{{ end.text }}</text>
+          }
+        </svg>
+      </div>
+      @if (!chart.ends) {
+        <p class="hint">
+          At the end of round {{ panel.rounds }}: {{ panel.last[0].toLowerCase() }},
+          {{ panel.last[1].toLowerCase() }}.
+        </p>
+      }
+      @if (panel.half) {
+        <p class="hint">{{ panel.half }}</p>
+      }
+    </div>
+  }
+</div>
+
+<details>
+  <summary>The same numbers as a table</summary>
+  <div class="box">
+    <table>
+      <caption class="visually-hidden">
+        Share of Hit Points left at the end of each round
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">End of round</th>
+          @for (head of table().heads; track head) {
+            <th scope="col">{{ head }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of table().rows; track row.round) {
+          <tr>
+            <th scope="row">{{ row.round }}</th>
+            @for (cell of row.cells; track $index) {
+              <td [attr.data-label]="table().heads[$index]">{{ cell }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>

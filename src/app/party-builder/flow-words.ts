@@ -5,7 +5,7 @@
 import { shareSaid } from '../core/party/party-result';
 import { Deed, Flows, Link } from '../core/party/party-story';
 import { listed } from './old-result';
-import { Told, broughtDown, decimal, fateSaid } from './story-words';
+import { Told, broughtDown, decimal, fateSaid, heroNode } from './story-words';
 
 /** A hero as they went into the fight that was counted, and how they came out of it. */
 export interface Fighter {
@@ -71,9 +71,9 @@ function heroCard(hero: Fighter, title: string, i: number, runs: number): Card {
   ] as const;
   const sub = hero.name ? `${hero.className} ${hero.level}` : `level ${hero.level}`;
   return {
-    id: i ? `hero-${i + 1}` : 'hero',
+    id: heroNode(i),
     hero: true,
-    ids: [i ? `hero-${i + 1}` : 'hero'],
+    ids: [heroNode(i)],
     count: 1,
     title,
     sub,

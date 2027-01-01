@@ -27,7 +27,7 @@ const NODE_FIELDS = [
 ] as const;
 /** The kinds a turn can be: every turn that came is one of them. */
 const KINDS = ['attacked', 'helpedOnly', 'other', 'lost', 'down', 'dead'] as const;
-const ENDINGS = ['won', 'lost', 'undecided'] as const;
+export const ENDINGS = ['won', 'lost', 'undecided'] as const;
 /** The rows of the ladder that each of the three endings is made of. */
 const ENDING_ROWS: Record<(typeof ENDINGS)[number], [number, number]> = {
   won: [0, 3],
