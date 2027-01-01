@@ -7,6 +7,8 @@ import { Json, arr, obj, str } from './read-json';
 
 /** The ways a fight can end, from the best for the party to the worst. */
 export const LADDER_STEPS = 6;
+/** The id of the hero at a place in the party, as the simulator gives them out. */
+export const heroNode = (i: number) => (i ? `hero-${i + 1}` : 'hero');
 
 const NODE_FIELDS = [
   'came',
