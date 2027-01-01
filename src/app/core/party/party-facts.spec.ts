@@ -167,7 +167,7 @@ describe('facts and course of two steps', () => {
   it('takes a fact that one answer lacks as 0 there', () => {
     const [first, second] = [beforeFact, CLOSE_STEPS[1].facts];
     const { kind, a, b } = first as Fact;
-    const one = changed(() => {});
+    const one = read(CLOSE_STEPS[0])!;
     const two = changed((s) => without(s, kind, a, b), 1);
     expect(second.some((f) => f.kind === kind && f.a === a && f.b === b)).toBe(true);
     expect(factIn(mergeStories(one, two)!, kind, a, b)).toEqual(first.n);
@@ -176,7 +176,7 @@ describe('facts and course of two steps', () => {
 
   it('does not know a fact that a full list lacks', () => {
     const { kind, a, b } = beforeFact;
-    const one = changed(() => {});
+    const one = read(CLOSE_STEPS[0])!;
     const two = changed((s) => {
       without(s, kind, a, b);
       fill(s);
@@ -186,10 +186,7 @@ describe('facts and course of two steps', () => {
       expect(both.facts!.full).toBe(true);
     }
     // And it stays unknown with a third step that has it.
-    const three = mergeStories(
-      mergeStories(one, two),
-      changed(() => {}, 2),
-    )!;
+    const three = mergeStories(mergeStories(one, two), read(CLOSE_STEPS[2], 2)!)!;
     expect(factIn(three, kind, a, b)).toBeUndefined();
   });
 
@@ -213,7 +210,7 @@ describe('facts and course of two steps', () => {
   });
 
   it('has each part only where both steps have it', () => {
-    const one = changed(() => {});
+    const one = read(CLOSE_STEPS[0])!;
     const noFacts = changed((s) => delete (s as Partial<Step>).facts, 1);
     const noCourse = changed((s) => delete (s as Partial<Step>).course, 1);
     expect(Object.keys(mergeStories(one, noFacts)!)).not.toContain('facts');

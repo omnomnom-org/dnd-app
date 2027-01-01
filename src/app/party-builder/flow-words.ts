@@ -2,7 +2,7 @@
 // over all fights divided by their number; the bands of the picture and the
 // sentences beside it are made from the same sums.
 
-import { Deed, Flows, Link, StoryNode } from '../core/party/party-story';
+import { Deed, Flows, Link } from '../core/party/party-story';
 import {
   Card,
   Cast,
@@ -10,7 +10,6 @@ import {
   REST,
   capital,
   decimal,
-  heroNode,
   inFights,
   listed,
   teller,
