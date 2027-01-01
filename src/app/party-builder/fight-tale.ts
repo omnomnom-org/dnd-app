@@ -47,14 +47,17 @@ function withStrikes(deeds: readonly FightDeed[]): FightDeed[] {
   return list.filter((_, i) => !said.has(i));
 }
 
-/** The deeds of one name by one creature in one turn, which are told as one. */
+/** The deeds of one name by one creature that came one after another, which are told as one. */
 function grouped(deeds: readonly FightDeed[]): FightDeed[][] {
-  const groups = new Map<string, FightDeed[]>();
+  const groups: FightDeed[][] = [];
   for (const deed of deeds) {
-    const key = [deed.by, deed.name, deed.used, deed.outOfTurn].join('|');
-    groups.set(key, [...(groups.get(key) ?? []), deed]);
+    const last = groups.at(-1);
+    const alike =
+      last && sameHand(last[0], deed) && last[0].name === deed.name && last[0].used === deed.used;
+    if (alike) last.push(deed);
+    else groups.push([deed]);
   }
-  return [...groups.values()];
+  return groups;
 }
 
 /** By the creature it happened to, in the order they come. */
@@ -85,15 +88,25 @@ function fateOf(hits: readonly Hit[], hero: boolean): string[] {
 
 // The damage to one creature. Where it lost nothing, that and no reason for it: temporary
 // Hit Points, a kind of damage it takes in and one already at 0 all read the same here.
-function hurtSaid(on: Named, hits: readonly Hit[]): string {
-  const missed = hits.filter((hit) => hit.missed).length;
-  if (missed === hits.length) return `missed ${on.who}${times(missed)}`;
-  const landed = hits.filter((hit) => !hit.missed);
+function landedSaid(on: Named, landed: readonly Hit[]): string {
   const taken = landed.reduce((sum, hit) => sum + hit.taken, 0);
-  const what = taken ? `${taken} damage to ${on.who}` : `no Hit Points lost by ${on.who}`;
   const fate = fateOf(landed, on.hero);
-  const so = fate.length ? `, who ${listed(fate)}` : '';
-  return `${what}${so}${missed ? `; ${missed} missed` : ''}`;
+  // A save that is all there is to tell: many such deeds never take Hit Points.
+  if (!taken && fate.length === 1 && landed.every((hit) => hit.saved))
+    return `${on.who} ${fate[0]}`;
+  const what = taken ? `${taken} damage to ${on.who}` : `no Hit Points lost by ${on.who}`;
+  return fate.length ? `${what}, who ${listed(fate)}` : what;
+}
+
+// With several targets, a miss says whom it missed.
+function hurtSaid(on: Named, hits: readonly Hit[], several: boolean): string {
+  const landed = hits.filter((hit) => !hit.missed);
+  const missed = hits.length - landed.length;
+  const whom = `missed ${on.who}${times(missed)}`;
+  if (!landed.length) return whom;
+  const done = landedSaid(on, landed);
+  if (!missed) return done;
+  return `${done}; ${several ? whom : `${missed} missed`}`;
 }
 
 function healedSaid(deeds: readonly FightDeed[], names: Names): string[] {
@@ -118,9 +131,8 @@ function conditionsSaid(deeds: readonly FightDeed[], names: Names): string[] {
 }
 
 function effects(deeds: readonly FightDeed[], names: Names): string {
-  const hurt = byTarget(deeds.flatMap((deed) => deed.hits)).map(([on, hits]) =>
-    hurtSaid(names.get(on)!, hits),
-  );
+  const targets = byTarget(deeds.flatMap((deed) => deed.hits));
+  const hurt = targets.map(([on, hits]) => hurtSaid(names.get(on)!, hits, targets.length > 1));
   return [...hurt, ...healedSaid(deeds, names), ...conditionsSaid(deeds, names)].join('; ');
 }
 
@@ -174,17 +186,18 @@ function ownSaid(turn: Turn, own: readonly FightDeed[][], names: Names): string 
 }
 
 function turnSaid(turn: Turn, names: Names): string[] {
-  const groups = grouped(withStrikes(turn.deeds));
+  const deeds = withStrikes(turn.deeds);
   // One who was not standing had no turn of their own to do anything in.
   const acts = turn.kind !== 'down' && turn.kind !== 'dead';
-  const isOwn = ([deed]: FightDeed[]) =>
+  const isOwn = (deed: FightDeed) =>
     acts && deed.by === turn.id && !deed.outOfTurn && deed.used && !unnamed(deed);
-  const own = groups.filter(isOwn);
+  // Parted first, so that what else happened between two of one's own does not part those.
+  const own = grouped(deeds.filter(isOwn));
   const lost = turn.kind === 'lost' ? lostSaid(turn, names) : '';
   const did = ownSaid(turn, own, names);
-  const beside = groups
-    .filter((group) => !isOwn(group))
-    .map((group) => besideSaid(group, turn, names));
+  const beside = grouped(deeds.filter((deed) => !isOwn(deed))).map((group) =>
+    besideSaid(group, turn, names),
+  );
   // A death that no hit of this turn tells.
   const killed = turn.deeds.some((deed) => deed.hits.some((hit) => hit.kill && hit.on === turn.id));
   const died = turn.died && !killed ? `${names.get(turn.id)!.subject} died.` : '';

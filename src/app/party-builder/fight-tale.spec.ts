@@ -69,8 +69,47 @@ hero attacked
 `);
 
     expect(lines).toEqual([
-      'Wren used Longsword 4 times: 13 damage to the first Ogre, who was brought down; 1 missed; ' +
-        'missed the second Ogre.',
+      'Wren used Longsword 4 times: 13 damage to the first Ogre, who was brought down; ' +
+        'missed the first Ogre; missed the second Ogre.',
+    ]);
+  });
+
+  it('only counts the misses where all went at one', () => {
+    const lines = linesOf(`
+hero attacked
+  Longsword: enemy-2 -8
+  Longsword: enemy-2 -0 missed
+`);
+
+    expect(lines).toEqual(['Wren used Longsword 2 times: 8 damage to the Troll; 1 missed.']);
+  });
+
+  it('tells deeds in their order, joining only those that came one after another', () => {
+    const lines = linesOf(`
+hero attacked
+  Longsword: enemy-2 -8
+  Longsword: enemy-2 -5
+  Action Surge
+  Longsword: enemy-2 -7
+  Longsword: enemy-2 -2
+`);
+
+    expect(lines).toEqual([
+      'Wren used Longsword 2 times: 13 damage to the Troll. Then they used Action Surge. ' +
+        'Then they used Longsword 2 times: 9 damage to the Troll.',
+    ]);
+  });
+
+  it('keeps a strike out of turn apart from those of the turn', () => {
+    const lines = linesOf(`
+hero attacked
+  Longsword: enemy-2 -9
+  ^Longsword: enemy-2 -4
+`);
+
+    expect(lines).toEqual([
+      'Wren used Longsword: 9 damage to the Troll.',
+      'Wren also used Longsword: 4 damage to the Troll.',
     ]);
   });
 
@@ -126,6 +165,30 @@ enemy-2 attacked
     ]);
   });
 
+  it('says a Divine Smite with the last strike that hit before it', () => {
+    const last = linesOf(`
+hero attacked
+  Longsword: enemy-0 -5
+  Longsword: enemy-2 -9
+  Divine Smite
+`);
+    const hit = linesOf(`
+hero attacked
+  Longsword: enemy-2 -9
+  Longsword: enemy-0 -0 missed
+  Divine Smite
+`);
+
+    expect(last).toEqual([
+      'Wren used Longsword: 5 damage to the first Ogre. Then they used Longsword with Divine ' +
+        'Smite: 9 damage to the Troll.',
+    ]);
+    expect(hit).toEqual([
+      'Wren used Longsword with Divine Smite: 9 damage to the Troll. Then they used Longsword: ' +
+        'missed the first Ogre.',
+    ]);
+  });
+
   it('says a Divine Smite by itself where there is no strike to hold it', () => {
     expect(linesOf('hero other\n  Divine Smite\n')).toEqual(['Wren used Divine Smite.']);
   });
@@ -157,7 +220,7 @@ hero attacked
 
     expect(lines).toEqual([
       'Wren used Longsword: no Hit Points lost by the Troll. Then they used Fire Bolt: ' +
-        'no Hit Points lost by the first Ogre, who made the saving throw. Then they used Mace: ' +
+        'the first Ogre made the saving throw. Then they used Mace: ' +
         'no Hit Points lost by Tam, who failed 2 death saving throws and was killed.',
     ]);
     expect(lines.join(' ')).not.toMatch(/absorbed|blocked|nothing/);
@@ -182,6 +245,32 @@ enemy-2 attacked
 
     expect(lines[0]).toContain('30 damage to Wren, who went down.');
     expect(lines[0]).toContain('30 damage to Tam, who was killed.');
+  });
+
+  it('counts the saving throws where that is all there is to tell', () => {
+    const lines = linesOf(`
+hero attacked
+  Toll the Dead: enemy-0 -0 saved
+  Toll the Dead: enemy-0 -0 saved
+`);
+
+    expect(lines).toEqual([
+      'Wren used Toll the Dead 2 times: the first Ogre made 2 saving throws.',
+    ]);
+  });
+
+  it('calls a monster that was killed brought down, whether or not at 0 Hit Points', () => {
+    const lines = linesOf('hero attacked\n  Disintegrate: enemy-2 -30 kill\n');
+
+    expect(lines).toEqual([
+      'Wren used Disintegrate: 30 damage to the Troll, who was brought down.',
+    ]);
+  });
+
+  it('says that one got up again where any of the healing raised them', () => {
+    const lines = linesOf('hero-2 helpedOnly\n  Healing Word: hero +1 raised, hero +5\n');
+
+    expect(lines).toEqual(['Tam used Healing Word: 6 Hit Points back to Wren, who got up again.']);
   });
 
   it('tells a death that no hit of the turn tells', () => {
