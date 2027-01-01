@@ -279,12 +279,21 @@ interface Part {
   sum: number;
 }
 
-/** One field of the links, gathered by the node at the other end, the most first. */
-function parts(links: readonly Link[], other: 'from' | 'to', field: keyof Link): Part[] {
+/**
+ * One field of the links, gathered by the node at the other end, the most first. The kinds that
+ * stand on the card itself count as one: the words call all of them "one another".
+ */
+function parts(
+  links: readonly Link[],
+  card: Card,
+  other: 'from' | 'to',
+  field: keyof Link,
+): Part[] {
   const sums = new Map<string, number>();
   for (const link of links) {
     const value = link[field] as number;
-    if (value) sums.set(link[other], (sums.get(link[other]) ?? 0) + value);
+    const id = card.ids.includes(link[other]) ? card.ids[0] : link[other];
+    if (value) sums.set(id, (sums.get(id) ?? 0) + value);
   }
   return [...sums].map(([id, sum]) => ({ id, sum })).sort((a, b) => b.sum - a.sum);
 }
@@ -339,6 +348,7 @@ function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[],
   const sameSide = (id: string) => said.nodeOf(id).hero === card.hero;
   const dealt = parts(
     links.filter((link) => card.ids.includes(link.from)),
+    card,
     'to',
     'damage',
   );
@@ -346,6 +356,7 @@ function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[],
   const amongThem = dealt.filter((part) => sameSide(part.id));
   const took = parts(
     links.filter((link) => card.ids.includes(link.to)),
+    card,
     'from',
     'damage',
   );
@@ -378,29 +389,29 @@ function healLines(cast: Cast, card: Card, links: readonly Link[]): string[] {
   const self = links.filter((link) => mine(link.from) && mine(link.to));
   const got = links.filter((link) => !mine(link.from) && mine(link.to));
   const lines: string[] = [];
-  const given = parts(gave, 'to', 'healing');
+  const given = parts(gave, card, 'to', 'healing');
   if (given.length) {
     lines.push(`${said.They} gave back Hit Points: ${said.spread(given, 'to')} per fight.`);
   }
-  const raised = totalOf(parts(gave, 'to', 'raised'));
+  const raised = totalOf(parts(gave, card, 'to', 'raised'));
   if (raised) {
     lines.push(
       `${said.They} brought companions back up from 0 Hit Points ${said.each(raised)} times per fight.`,
     );
   }
-  const healed = totalOf(parts(self, 'to', 'healing'));
+  const healed = totalOf(parts(self, card, 'to', 'healing'));
   if (healed) {
     lines.push(
       `${said.They} healed ${said.themselves} for ${said.each(healed)} Hit Points per fight.`,
     );
   }
-  const rose = totalOf(parts(self, 'to', 'raised'));
+  const rose = totalOf(parts(self, card, 'to', 'raised'));
   if (rose) {
     lines.push(
       `${said.They} got back up from 0 Hit Points by ${said.themselves === 'itself' ? 'its' : 'their'} own means ${said.each(rose)} times per fight.`,
     );
   }
-  const received = parts(got, 'from', 'healing');
+  const received = parts(got, card, 'from', 'healing');
   if (received.length) {
     const from = listed(received.map((part) => said.name(part.id)));
     lines.push(
@@ -414,11 +425,13 @@ function turnLines(cast: Cast, card: Card, links: readonly Link[]): string[] {
   const said = teller(cast, card);
   const took = parts(
     links.filter((link) => card.ids.includes(link.from)),
+    card,
     'to',
     'turnsTaken',
   );
   const lost = parts(
     links.filter((link) => card.ids.includes(link.to)),
+    card,
     'from',
     'turnsTaken',
   );

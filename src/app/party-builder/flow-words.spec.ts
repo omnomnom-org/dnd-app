@@ -205,6 +205,26 @@ describe('castOf', () => {
     const eight = kinds.slice(0, 8);
     expect(castFor(made([], { kinds: eight })).rest).toEqual([]);
   });
+
+  it('counts what the other monsters did to each other once, as done to one another', () => {
+    const kinds = Array.from({ length: 12 }, (_, i): [string, number] => [`kind${i}`, 1]);
+    const story = made(
+      [
+        ...kinds.map(([slug], i) => link('hero', slug, { damage: (i + 1) * 10 })),
+        link('kind0', 'kind1', { damage: 20 }),
+        link('kind2', 'kind3', { damage: 10 }),
+      ],
+      { heroes: 1, kinds },
+    );
+    const cast = castFor(story);
+    const { lines } = cardStory(cast, cast.cards.at(-1)!, story.told, story.flows);
+    expect(lines).toContain(
+      'They also dealt 3.0 damage per fight to their own side: 3.0 to one another.',
+    );
+    expect(lines).toContain(
+      'They took 18.0 damage per fight: 15.0 from H1 and 3.0 from one another.',
+    );
+  });
 });
 
 describe('bandsOf', () => {
