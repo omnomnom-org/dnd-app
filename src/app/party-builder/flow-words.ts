@@ -378,10 +378,11 @@ function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[],
     'from',
     'damage',
   );
+  const otherSide = card.hero ? 'monsters' : 'party';
   const lines = [
     across.length
       ? `${Who} dealt ${said.total(across, 'damage', 'to')}`
-      : `${Who} dealt no damage to the ${card.hero ? 'monsters' : 'party'}.`,
+      : `${Who} dealt no damage to the ${otherSide}.`,
   ];
   if (amongThem.length) {
     const also = `${said.They} also dealt ${said.each(totalOf(amongThem))} damage per fight to`;

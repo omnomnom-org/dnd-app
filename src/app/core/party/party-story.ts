@@ -135,7 +135,7 @@ function hpOf(value: unknown, ladder: number[], max: Flows['hpMax']): Flows['hp'
     const fights = ladder.slice(...ENDING_ROWS[ending]).reduce((total, n) => total + n, 0);
     const party = courseOf(raw['party'], fights, max.party);
     const monsters = courseOf(raw['monsters'], fights, max.monsters);
-    return raw['fights'] === fights && party && monsters && party.length === monsters.length
+    return raw['fights'] === fights && party && party.length === monsters?.length
       ? { fights, party, monsters }
       : null;
   });
