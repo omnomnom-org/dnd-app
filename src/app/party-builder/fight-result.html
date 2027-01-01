@@ -154,6 +154,14 @@
     </section>
   }
 
+  @if (fights(); as view) {
+    <section class="panel">
+      <h3 id="results-fights" tabindex="-1">Fights to look at</h3>
+      <p class="hint">{{ view.intro }}</p>
+      <app-fights-place [view]="view" (gone)="goneFor.set($event)" />
+    </section>
+  }
+
   <section class="panel">
     <h3 id="results-each" tabindex="-1">What each one did, per fight</h3>
     @if (story(); as told) {
