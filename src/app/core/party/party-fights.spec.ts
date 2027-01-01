@@ -113,15 +113,19 @@ describe('reading the fights told round by round', () => {
   });
 
   it('refuses an order of turns that names one twice and leaves one out', () => {
-    // The Wyvern never has a turn here, so that only the order itself can tell.
-    const told: Loose = fight();
-    for (const round of told['rounds']) {
-      round.turns = round.turns.filter((turn: Loose) => turn['id'] !== 'enemy-1');
-    }
-    expect(readFights(answer([told]), [EXAMPLE], COUNTED)).toHaveLength(1);
+    // Two of one kind, the second without a turn: only the order itself can tell.
+    const two = `
+hero     Brakka  hero    44
+enemy-0  Wyvern  wyvern  127
+enemy-1  Wyvern  wyvern  127
+R1
+hero other`;
+    const counted = { heroes: ['hero'], enemies: [{ monsterSlug: 'wyvern', count: 2 }], rules: 7 };
+    const told: Told = toldFight(two, 3, 1, 0);
+    expect(readFights(answer([told]), [exampleFor(told)], counted)).toHaveLength(1);
 
-    told['order'][told['order'].indexOf('enemy-1')] = 'enemy-0';
-    expect(readFights(answer([told]), [EXAMPLE], COUNTED)).toEqual([]);
+    told.order[2] = 'enemy-0';
+    expect(readFights(answer([told]), [exampleFor(told)], counted)).toEqual([]);
   });
 
   it.each<[string, (told: Loose) => void]>([
