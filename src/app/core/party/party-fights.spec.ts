@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { Counted, readFights } from './party-fights';
-import { FIGHT_62, exampleFor, toldFight } from './party-fights.fixture';
+import { Counted, ToldFight, readFights } from './party-fights';
+import { BOTH_FELL, FIGHT_62, exampleFor, toldFight } from './party-fights.fixture';
 
 const COUNTED: Counted = {
   heroes: ['hero', 'hero-2', 'hero-3', 'hero-4'],
@@ -99,11 +99,29 @@ describe('reading the fights told round by round', () => {
     expect(readFights(answer(), [EXAMPLE], { ...COUNTED, rules: null })).toBe('changed');
   });
 
-  it('shows nothing where not every fight asked for is told', () => {
-    expect(readFights(answer([]), [EXAMPLE], COUNTED)).toBe('changed');
-    expect(readFights(answer(), [EXAMPLE, EXAMPLE], COUNTED)).toBe('changed');
-    const both = answer([fight(), { ...fight(), run: 5 }]);
-    expect(readFights(both, [EXAMPLE, EXAMPLE], COUNTED)).toBe('changed');
+  it('leaves out a fight that is not the one counted, and keeps the others', () => {
+    const second: Told = { ...fight(), run: 5 };
+    const picks = [EXAMPLE, exampleFor(second)];
+    const shown = (told: unknown[]) =>
+      (readFights(answer(told), picks, COUNTED) as ToldFight[]).map((one) => one.example.run);
+
+    expect(shown([fight(), second])).toEqual([62, 5]);
+    expect(shown([fight(), { ...second, roundCount: 7 }])).toEqual([62]);
+    expect(shown([{ ...fight(), run: 61 }, second])).toEqual([5]);
+    expect(shown([fight()])).toEqual([62]);
+    expect(shown([])).toEqual([]);
+  });
+
+  it('refuses an order of turns that names one twice and leaves one out', () => {
+    // The Wyvern never has a turn here, so that only the order itself can tell.
+    const told: Loose = fight();
+    for (const round of told['rounds']) {
+      round.turns = round.turns.filter((turn: Loose) => turn['id'] !== 'enemy-1');
+    }
+    expect(readFights(answer([told]), [EXAMPLE], COUNTED)).toHaveLength(1);
+
+    told['order'][told['order'].indexOf('enemy-1')] = 'enemy-0';
+    expect(readFights(answer([told]), [EXAMPLE], COUNTED)).toEqual([]);
   });
 
   it.each<[string, (told: Loose) => void]>([
@@ -146,7 +164,7 @@ describe('reading the fights told round by round', () => {
     ['Hit Points that miss somebody', (told) => delete told['rounds'][0].hpAtEnd['hero']],
     ['a state there is not', (told) => (told['rounds'][0].stateAtEnd['hero'] = 'fled')],
   ])('shows no fight with %s', (_, change) => {
-    expect(broken(change)).toBe('changed');
+    expect(broken(change)).toEqual([]);
   });
 
   it('holds an undecided fight and a lost one to their winners', () => {
@@ -157,7 +175,23 @@ describe('reading the fights told round by round', () => {
       const told: Told = { ...fight(), ending, winner };
       expect(readFights(answer([told]), [exampleFor(told)], COUNTED)).toHaveLength(1);
       const other = { ...told, winner: 'party' };
-      expect(readFights(answer([other]), [exampleFor(told)], COUNTED)).toBe('changed');
+      expect(readFights(answer([other]), [exampleFor(told)], COUNTED)).toEqual([]);
     }
+  });
+
+  it('shows a lost fight that nobody won, both sides having fallen at once', () => {
+    const counted = {
+      heroes: ['hero'],
+      enemies: [{ monsterSlug: 'dust-mephit', count: 1 }],
+      rules: 7,
+    };
+    for (const ending of [4, 5]) {
+      const told: Told = { ...toldFight(BOTH_FELL, 3, 4, ending), winner: null };
+      const [read] = readFights(answer([told]), [exampleFor(told)], counted) as ToldFight[];
+
+      expect(read.rounds.at(-1)!.state).toEqual({ hero: 'down', 'enemy-0': 'dead' });
+    }
+    const won: Told = { ...toldFight(BOTH_FELL, 3, 4, 2), winner: null };
+    expect(readFights(answer([won]), [exampleFor(won)], counted)).toEqual([]);
   });
 });

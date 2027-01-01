@@ -77,7 +77,9 @@ export class StoryFights {
     const told = this.told();
     if (told === null) return 'Fetching the fights…';
     if (told === 'failed') return 'The fights could not be fetched just now.';
-    return told === 'changed' ? 'These fights can no longer be shown. Play again.' : '';
+    // Only where the rules have moved on does playing again help.
+    if (told === 'changed') return 'These fights can no longer be shown. Play again.';
+    return told.length ? '' : 'These fights cannot be shown.';
   });
 
   constructor() {

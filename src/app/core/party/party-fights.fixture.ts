@@ -107,6 +107,40 @@ export function exampleFor(fight: ReturnType<typeof toldFight>): Example {
   return { step, seed, run, rounds, number: run + 1, fights: 1 };
 }
 
+// One fighter of level 1 against one Dust Mephit, as the simulator told it (500
+// fights in three answers, seed 3, run 4): both fell at once, and nobody won.
+export const BOTH_FELL = `
+hero     fighter hero  hero         12
+enemy-0  Dust Mephit   dust-mephit  17
+R1
+hero other
+enemy-0 attacked
+  Claw: hero -0 missed
+end hero 12, enemy-0 17
+R2
+hero attacked
+  Longsword: enemy-0 -11
+enemy-0 attacked
+  Claw: hero -6
+end hero 6, enemy-0 6
+R3
+hero attacked
+  Longsword: enemy-0 -4
+enemy-0 attacked
+  Claw: hero -4
+end hero 2, enemy-0 2
+R4
+hero attacked
+  Longsword: enemy-0 -0 missed
+enemy-0 attacked
+  Claw: hero -0 missed
+end hero 2, enemy-0 2
+R5
+hero attacked
+  Longsword: enemy-0 -2 zero kill
+  enemy-0 ^Death Burst: hero -2 zero
+end hero 0 down, enemy-0 0 dead`;
+
 export const FIGHT_62 = `
 hero-2   Sister Wren         hero-2              38
 hero-4   Nim                 hero-4              38

@@ -288,16 +288,49 @@ describe('Fights to look at', () => {
   });
 
   it.each([
-    ['other rules', { engine: { rulesVersion: 8 }, storyFights: [lost(), won()] }],
-    ['another fight', told(lost(), { ...won(), roundCount: 7 })],
-    ['a fight too few', told(won())],
-  ])('shows no fight where the answer has %s, and says so', async (_, body) => {
+    [
+      'the rules have moved on',
+      { engine: { rulesVersion: 8 }, storyFights: [lost(), won()] },
+      'These fights can no longer be shown. Play again.',
+    ],
+    [
+      'only other fights are told',
+      told({ ...lost(), roundCount: 7 }, { ...won(), roundCount: 7 }),
+      'These fights cannot be shown.',
+    ],
+    ['none is told', told(), 'These fights cannot be shown.'],
+  ])('shows no fight where %s, and says so', async (_, body, words) => {
     show(result());
     answer(await request(), body);
 
-    expect(said()).toBe('These fights can no longer be shown. Play again.');
+    expect(said()).toBe(words);
     expect(page.querySelector('app-story-fight, table, [role="tab"]')).toBeNull();
     expect(button('Try again')).toBeUndefined();
+  });
+
+  it.each([
+    ['another fight', told(lost(), { ...won(), roundCount: 7 })],
+    ['a fight too few', told(lost())],
+  ])('shows the fight it can where the answer has %s, without a tab', async (_, body) => {
+    show(result());
+    answer(await request(), body);
+
+    expect(said()).toBe('');
+    expect(page.querySelectorAll('app-story-fight')).toHaveLength(1);
+    expect(page.querySelector('app-story-fights [role="tab"]')).toBeNull();
+  });
+
+  it('shows the first tab again for another result', async () => {
+    await opened();
+    const tabs = () => [...page.querySelectorAll<HTMLElement>('app-story-fights [role="tab"]')];
+    const selected = () => tabs().map((tab) => tab.getAttribute('aria-selected'));
+    tabs()[1].click();
+    fixture.detectChanges();
+    expect(selected()).toEqual(['false', 'true']);
+
+    await opened();
+
+    expect(selected()).toEqual(['true', 'false']);
   });
 
   it('is not there at all where the simulator tells no fights', async () => {

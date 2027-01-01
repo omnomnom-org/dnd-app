@@ -211,9 +211,10 @@ function areThose(creatures: readonly Creature[], { heroes, enemies }: Counted):
   return same(named('party'), [...heroes].sort()) && same(named('enemy'), foes.sort());
 }
 
-const winnerOf = (ending: number) => {
-  if (ending === UNDECIDED) return null;
-  return ending < UNDECIDED ? 'party' : 'enemy';
+// A lost fight in which the last of both sides fell at once is won by nobody, as told.
+const winnersOf = (ending: number) => {
+  if (ending === UNDECIDED) return [null];
+  return ending < UNDECIDED ? ['party'] : ['enemy', null];
 };
 
 // The fight that was asked for, by all that both sides say of it.
@@ -222,7 +223,7 @@ function isAsked(raw: Json, rounds: number, { seed, run, step, rounds: counted }
     raw['seed'] === seed &&
     raw['run'] === run &&
     raw['ending'] === step &&
-    raw['winner'] === winnerOf(step) &&
+    winnersOf(step).includes(raw['winner'] as string | null) &&
     raw['roundCount'] === rounds &&
     rounds === counted
   );
@@ -239,9 +240,9 @@ function fightOf(raw: Json, example: Example, counted: Counted): ToldFight | nul
 }
 
 /**
- * The fights asked for, in the order asked. `absent` where the answer tells none
- * at all, from a simulator that does not know the question; `changed` where one
- * of them is not the fight that was counted.
+ * Those of the fights asked for that are the fight counted, in the order asked.
+ * `absent` where the answer tells none at all, from a simulator that does not know
+ * the question; `changed` where the rules are no longer those played with.
  */
 export function readFights(
   body: unknown,
@@ -253,7 +254,6 @@ export function readFights(
   if (!Array.isArray(told)) return 'absent';
   const version = obj(answer['engine'])['rulesVersion'];
   const rules = typeof version === 'number' ? version : null;
-  if (rules !== counted.rules || told.length !== picks.length) return 'changed';
-  const fights = picks.map((example, i) => fightOf(obj(told[i]), example, counted));
-  return fights.every((fight) => fight !== null) ? fights : 'changed';
+  if (rules !== counted.rules) return 'changed';
+  return picks.flatMap((example, i) => fightOf(obj(told[i]), example, counted) ?? []);
 }

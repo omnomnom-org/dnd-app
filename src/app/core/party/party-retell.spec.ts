@@ -87,8 +87,8 @@ describe('RetellService', () => {
   it.each<[number, object, Retold]>([
     [422, { code: 'unknown-field' }, 'absent'],
     [400, { code: 'not-a-field' }, 'absent'],
-    [422, { code: 'limit-exceeded' }, 'changed'],
-    [400, { code: 'invalid-request' }, 'changed'],
+    [422, { code: 'limit-exceeded' }, []],
+    [400, { code: 'invalid-request' }, []],
     [429, { code: 'busy' }, 'failed'],
     [503, { code: 'closed' }, 'failed'],
     [502, {}, 'failed'],

@@ -12,9 +12,9 @@ import { Example, heroNode } from './party-story';
 import { Fight, Hero } from './party.model';
 
 /**
- * The fights; or `absent` where the simulator does not know the question,
- * `changed` where it no longer plays the fights that were counted, and `failed`
- * where asking again may help.
+ * The fights that can be shown, none where it refuses or tells others; or `absent`
+ * where the simulator does not know the question, `changed` where its rules have
+ * moved on, so that playing again helps, and `failed` where asking again may.
  */
 export type Retold = ToldFight[] | 'absent' | 'changed' | 'failed';
 
@@ -32,7 +32,7 @@ const UNKNOWN = ['unknown-field', 'not-a-field'];
 function refusal(error: unknown): Retold {
   const code = (error as { error?: { code?: unknown } | null }).error?.code;
   if (UNKNOWN.includes(code as string)) return 'absent';
-  return readProblem(error).kind === 'refused' ? 'changed' : 'failed';
+  return readProblem(error).kind === 'refused' ? [] : 'failed';
 }
 
 @Injectable({ providedIn: 'root' })
