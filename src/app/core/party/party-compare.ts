@@ -1,6 +1,10 @@
 // The better fights set against the worse ones, by what the simulator counts of
-// them (`facts`). A difference is kept only where it is large, and larger than
-// chance alone would give among all that were looked at.
+// them (`facts`). Compared is only what nobody chose: who acted first (`before`),
+// and of the fights with an opening whether it worked (`landed`, `caught2`). Which
+// opening somebody chose (`open`) depends on how the fight stands, so it is not
+// compared: it is only what those two are a share of. A difference is kept only
+// where it is large, and larger than chance alone would give among all that were
+// looked at.
 
 import { Fact, Facts, LADDER_STEPS } from './party-story';
 
@@ -11,7 +15,7 @@ const MIN_POINTS = 15;
 const ALPHA = 0.05;
 /** The first row of the ladder that the party did not win. */
 const NOT_WON = 3;
-/** What is shown at most: sides of "who acted first", creatures, openings of each. */
+/** What is shown at most: lines of one side of "who acted first", creatures, openings of each. */
 const MOST_FIRST = 3;
 const MOST_CREATURES = 4;
 const MOST_OPENINGS = 2;
@@ -80,19 +84,19 @@ const byDifference = (a: Contrast, b: Contrast) =>
 
 const keyOf = ({ a, b }: Fact) => JSON.stringify([a, b]);
 
-/** What each kind of fact is a share of, row by row of the ladder. */
-function wholes({ list, firstTurn }: Facts, ladder: readonly number[]) {
+/** What a compared fact is a share of, row by row of the ladder. */
+function wholes({ list }: Facts, ladder: readonly number[]) {
   const openings = new Map(list.filter((f) => f.kind === 'open').map((f) => [keyOf(f), f.n]));
-  return (fact: Fact): readonly number[] => {
-    if (fact.kind === 'before') return ladder;
-    return fact.kind === 'open' ? firstTurn[fact.a] : openings.get(keyOf(fact))!;
-  };
+  return (fact: Fact): readonly number[] =>
+    fact.kind === 'before' ? ladder : openings.get(keyOf(fact))!;
 }
 
 /** The facts that set the two groups apart, the furthest apart first. */
 export function contrasts(facts: Facts, ladder: readonly number[], cut: number): Contrast[] {
   const wholeOf = wholes(facts, ladder);
-  const tested = facts.list.flatMap((fact) => {
+  // What is not compared is not tested either, so Holm does not pay for `open`.
+  const compared = facts.list.filter((fact) => fact.kind !== 'open');
+  const tested = compared.flatMap((fact) => {
     const whole = wholeOf(fact);
     const better = { n: total(fact.n.slice(0, cut)), of: total(whole.slice(0, cut)) };
     const worse = { n: total(fact.n.slice(cut)), of: total(whole.slice(cut)) };
@@ -111,14 +115,6 @@ export function contrasts(facts: Facts, ladder: readonly number[], cut: number):
     .sort(byDifference);
 }
 
-/** An opening of a creature: how often it was taken, and what it did then. */
-export interface Opening {
-  deed: string;
-  open?: Contrast;
-  /** `landed` or `caught2` of the fights with this opening, whichever differs more. */
-  outcome?: Contrast;
-}
-
 export interface Comparison {
   cut: number;
   /** Fights in each group. */
@@ -126,35 +122,11 @@ export interface Comparison {
   worse: number;
   /** Who acted first: what was seen more often in the better, and in the worse fights. */
   first: { better: Contrast[]; worse: Contrast[] };
-  openings: { node: string; list: Opening[] }[];
-}
-
-const same = (a: Share, b: Share) => a.n === b.n && a.of === b.of;
-const rest = (a: Share, b: Share) => a.n + b.n === a.of && a.of === b.of;
-/** Whether the second says nothing that the first did not: it, or all but it. */
-const saysTheSame = (a: Contrast, b: Contrast) =>
-  (same(a.better, b.better) && same(a.worse, b.worse)) ||
-  (rest(a.better, b.better) && rest(a.worse, b.worse));
-
-// Openings that both differ by 15 points and leave out at most one fight in
-// twenty between them are one thing said forwards and backwards.
-const nearlyAll = (a: Share, b: Share) => a.of === b.of && (a.n + b.n) * 20 >= a.of * 19;
-const filled = (a: Contrast, b: Contrast) =>
-  nearlyAll(a.better, b.better) && nearlyAll(a.worse, b.worse);
-
-const held = ({ better, worse }: Contrast) => better.n + worse.n;
-
-const commoner = (a: Contrast, b: Contrast) =>
-  held(a) > held(b) || (held(a) === held(b) && a.fact.b < b.fact.b);
-
-// Who acted first is settled before an opening is, and stays. Of two openings of
-// one creature that are each other's complement, the more common one stays.
-function openingsLeft(kept: readonly Contrast[], first: readonly Contrast[]): Contrast[] {
-  const open = kept.filter((c) => c.fact.kind === 'open');
-  const twice = (c: Contrast) =>
-    first.some((shown) => saysTheSame(shown, c)) ||
-    open.some((other) => other.fact.a === c.fact.a && commoner(other, c) && filled(other, c));
-  return open.filter((c) => !twice(c));
+  /**
+   * By creature, of each of its openings `landed` or `caught2` of the fights with that
+   * opening, whichever differs more.
+   */
+  worked: { node: string; list: Contrast[] }[];
 }
 
 /** One for each hero, and a few for each side. */
@@ -165,20 +137,13 @@ function firstOf(kept: readonly Contrast[]): Comparison['first'] {
   return { better: side(1), worse: side(-1) };
 }
 
-function creaturesOf(
-  kept: readonly Contrast[],
-  first: Comparison['first'],
-): Comparison['openings'] {
-  const open = openingsLeft(kept, [...first.better, ...first.worse]);
-  const told = [...open, ...kept.filter((c) => c.fact.kind !== 'before' && c.fact.kind !== 'open')];
-  // The furthest apart first: so come the creatures, and each one's openings.
-  const creatures = new Map<string, Map<string, Opening>>();
-  for (const contrast of [...told].sort(byDifference)) {
-    const { a, b, kind } = contrast.fact;
-    const deeds = creatures.get(a) ?? new Map<string, Opening>();
-    const opening = deeds.get(b) ?? { deed: b };
-    const part = kind === 'open' ? 'open' : 'outcome';
-    creatures.set(a, deeds.set(b, { ...opening, [part]: opening[part] ?? contrast }));
+function workedOf(kept: readonly Contrast[]): Comparison['worked'] {
+  // `kept` has the furthest apart first: so come the creatures, and each one's openings.
+  const creatures = new Map<string, Map<string, Contrast>>();
+  for (const contrast of kept.filter((c) => c.fact.kind !== 'before')) {
+    const { a, b } = contrast.fact;
+    const deeds = creatures.get(a) ?? new Map<string, Contrast>();
+    creatures.set(a, deeds.set(b, deeds.get(b) ?? contrast));
   }
   return [...creatures]
     .slice(0, MOST_CREATURES)
@@ -190,12 +155,11 @@ export function compare(facts: Facts, ladder: readonly number[]): Comparison | n
   const cut = cutOf(ladder);
   if (cut === null) return null;
   const kept = contrasts(facts, ladder, cut);
-  const first = firstOf(kept);
   return {
     cut,
     better: total(ladder.slice(0, cut)),
     worse: total(ladder.slice(cut)),
-    first,
-    openings: creaturesOf(kept, first),
+    first: firstOf(kept),
+    worked: workedOf(kept),
   };
 }

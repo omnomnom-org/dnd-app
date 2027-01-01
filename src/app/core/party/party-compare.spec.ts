@@ -18,14 +18,10 @@ const fact = (kind: Fact['kind'], a: string, b: string, better: number, worse: n
   b,
   n: [better, 0, 0, 0, worse, 0],
 });
-const facts = (list: Fact[], better = 100, worse = 100): Facts => ({
-  list,
-  full: false,
-  firstTurn: Object.fromEntries(list.map((f) => [f.a, [better, 0, 0, 0, worse, 0]])),
-});
+const facts = (list: Fact[]): Facts => ({ list, full: false });
 const ladder = (better = 100, worse = 100) => [better, 0, 0, 0, worse, 0];
 const kept = (list: Fact[], better = 100, worse = 100) =>
-  contrasts(facts(list, better, worse), ladder(better, worse), 3).map(
+  contrasts(facts(list), ladder(better, worse), 3).map(
     (c) => `${c.fact.kind} ${c.fact.a} ${c.fact.b}`,
   );
 
@@ -74,10 +70,17 @@ describe('the cut of the ladder', () => {
 
 describe('which facts set the two groups apart', () => {
   it('asks for 30 fights of each group in which the thing could happen', () => {
-    const one = [fact('open', 'hero', 'Javelin', 29, 0)];
-    expect(kept(one, 29, 100)).toEqual([]);
-    expect(kept(one, 30, 100)).toEqual(['open hero Javelin']);
-    expect(kept([fact('open', 'hero', 'Javelin', 100, 0)], 100, 29)).toEqual([]);
+    const first = [fact('before', 'hero', 'wyvern', 29, 0)];
+    expect(kept(first, 29, 100)).toEqual([]);
+    expect(kept(first, 30, 100)).toEqual(['before hero wyvern']);
+    expect(kept([fact('before', 'hero', 'wyvern', 100, 0)], 100, 29)).toEqual([]);
+    // For what an opening did, only the fights with that opening count.
+    const hit = (better: number) => [
+      fact('open', 'hero', 'Javelin', better, 100),
+      fact('landed', 'hero', 'Javelin', better, 0),
+    ];
+    expect(kept(hit(29))).toEqual([]);
+    expect(kept(hit(30))).toEqual(['landed hero Javelin']);
   });
 
   it('asks for 15 points, counted in whole fights', () => {
@@ -94,16 +97,39 @@ describe('which facts set the two groups apart', () => {
     expect(kept([slight, fact('before', 'hero-2', 'wyvern', 50, 50)])).toEqual([]);
   });
 
-  it('counts an opening of the fights the creature could act in, and what it did of those', () => {
-    const counted: Facts = {
-      list: [fact('open', 'hero', 'Javelin', 40, 40), fact('landed', 'hero', 'Javelin', 40, 10)],
-      full: false,
-      firstTurn: { hero: [50, 0, 0, 0, 80, 0] },
-    };
-    const found = contrasts(counted, ladder(), 3);
-    expect(found.map((c) => [c.fact.kind, c.better, c.worse])).toEqual([
-      ['landed', { n: 40, of: 40 }, { n: 10, of: 40 }],
-      ['open', { n: 40, of: 50 }, { n: 40, of: 80 }],
+  it('does not compare which opening was chosen, since nobody chooses it by chance', () => {
+    // Far apart: taken in nine of ten of the better fights and one of ten of the worse.
+    const chosen = fact('open', 'hero', 'Javelin', 90, 10);
+    expect(kept([chosen])).toEqual([]);
+    expect(compare(facts([chosen]), ladder())).toMatchObject({
+      first: { better: [], worse: [] },
+      worked: [],
+    });
+    for (const steps of [CLOSE_STEPS, BIG_STEPS]) {
+      const story = sample(steps);
+      expect(story.facts!.list.some((f) => f.kind === 'open')).toBe(true);
+      const found = contrasts(story.facts!, story.ladder, cutOf(story.ladder)!);
+      expect(found.map((c) => c.fact.kind)).not.toContain('open');
+    }
+  });
+
+  it('makes no opening that was chosen pay in Holm, since none is tested', () => {
+    const slight = fact('before', 'hero', 'wyvern', 50, 35);
+    expect(kept([slight, fact('open', 'hero-2', 'Javelin', 50, 50)])).toEqual([
+      'before hero wyvern',
+    ]);
+  });
+
+  it('counts what an opening did as a share of the fights with that opening', () => {
+    const list = [
+      fact('open', 'hero', 'Javelin', 50, 80),
+      fact('landed', 'hero', 'Javelin', 40, 10),
+    ];
+    expect(contrasts(facts(list), ladder(), 3).map((c) => [c.better, c.worse])).toEqual([
+      [
+        { n: 40, of: 50 },
+        { n: 10, of: 80 },
+      ],
     ]);
   });
 
@@ -125,60 +151,33 @@ describe('which facts set the two groups apart', () => {
     expect(first.worse.map((c) => c.fact.a)).toEqual(['hero-5']);
   });
 
-  it('shows at most four creatures and two openings of each', () => {
+  /** An opening taken in every fight, and in how many of each group it worked. */
+  const opening = (node: string, deed: string, better: number, worse: number) => [
+    fact('open', node, deed, 100, 100),
+    fact('landed', node, deed, better, worse),
+  ];
+
+  it('shows at most four creatures and two openings of each, the furthest apart first', () => {
     const list = [1, 2, 3, 4, 5].flatMap((hero) => [
-      fact('open', `hero-${hero}`, 'Fireball', 60 + hero, 20),
-      fact('open', `hero-${hero}`, 'Sleep', 35, 5),
-      fact('open', `hero-${hero}`, 'Dash', 30, 5),
+      ...opening(`hero-${hero}`, 'Dash', 30, 5),
+      ...opening(`hero-${hero}`, 'Fireball', 60 + hero, 20),
+      ...opening(`hero-${hero}`, 'Sleep', 35, 5),
     ]);
-    const { openings } = compare(facts(list), ladder())!;
-    expect(openings.map((c) => c.node)).toEqual(['hero-5', 'hero-4', 'hero-3', 'hero-2']);
-    expect(openings[0].list.map((o) => o.deed)).toEqual(['Fireball', 'Sleep']);
+    const { worked } = compare(facts(list), ladder())!;
+    expect(worked.map((c) => c.node)).toEqual(['hero-5', 'hero-4', 'hero-3', 'hero-2']);
+    expect(worked[0].list.map((c) => c.fact.b)).toEqual(['Fireball', 'Sleep']);
   });
 
-  const openingsOf = (list: Fact[], better = 100, worse = 100) =>
-    compare(facts(list, better, worse), ladder(better, worse))!.openings.flatMap((c) =>
-      c.list.map((o) => `${c.node} ${o.deed}${o.open ? '' : ' (outcome only)'}`),
-    );
-
-  it('tells one of two openings that are each other’s complement, the more common', () => {
-    const pair = (better: number, worse: number) => [
-      fact('open', 'hero', 'Bolt', 70, 30),
-      fact('open', 'hero', 'Flame', better, worse),
-    ];
-    expect(openingsOf(pair(30, 70))).toEqual(['hero Bolt']);
-    // One fight in twenty with neither is still the same thing said twice.
-    expect(openingsOf(pair(25, 65))).toEqual(['hero Bolt']);
-    expect(openingsOf(pair(24, 64))).toHaveLength(2);
-    // Both groups must be filled so.
-    expect(openingsOf(pair(30, 50))).toHaveLength(2);
-    // Of two as common as each other the choice is by name, so that it does not move.
-    const even = [fact('open', 'hero', 'Flame', 30, 70), fact('open', 'hero', 'Bolt', 70, 30)];
-    expect(openingsOf(even)).toEqual(['hero Bolt']);
-  });
-
-  it('does not say again as an opening what is said of who acted first', () => {
-    const before = fact('before', 'hero', 'ogre', 80, 30);
-    expect(openingsOf([before, fact('open', 'hero', 'Bolt', 80, 30)])).toEqual([]);
-    expect(openingsOf([before, fact('open', 'hero', 'Bolt', 20, 70)])).toEqual([]);
-    expect(openingsOf([before, fact('open', 'hero', 'Bolt', 79, 30)])).toEqual(['hero Bolt']);
-    // What the opening did is another thing, and stays.
-    const landed = fact('landed', 'hero', 'Bolt', 60, 5);
-    expect(openingsOf([before, fact('open', 'hero', 'Bolt', 80, 30), landed])).toEqual([
-      'hero Bolt (outcome only)',
-    ]);
-  });
-
-  it('puts what an opening did under it, the one of the two that differs more', () => {
+  it('tells of one opening only the outcome that differs more', () => {
     const list = [
       fact('open', 'hero', 'Sleep', 80, 40),
       fact('landed', 'hero', 'Sleep', 60, 20),
       fact('caught2', 'hero', 'Sleep', 70, 5),
     ];
-    const [{ list: openings }] = compare(facts(list), ladder())!.openings;
-    expect(openings).toHaveLength(1);
-    expect(openings[0].open!.fact.kind).toBe('open');
-    expect(openings[0].outcome!.fact.kind).toBe('caught2');
+    for (const inOrder of [list, [...list].reverse()]) {
+      const [{ list: told }] = compare(facts(inOrder), ladder())!.worked;
+      expect(told.map((c) => c.fact.kind)).toEqual(['caught2']);
+    }
   });
 
   // Ten numbers of each sample, added up from the three raw answers outside the page.
@@ -189,10 +188,14 @@ describe('which facts set the two groups apart', () => {
     expect([found.cut, found.better, found.worse]).toEqual([3, 273, 227]);
     expect(found.first.better.map((c) => c.fact.a)).toEqual(['hero', 'hero-3', 'hero-4']);
     expect(line(found.first.better[0])).toEqual([212, 68]);
-    const opening = (node: string) => found.openings.find((c) => c.node === node)!.list[0];
-    expect(line(opening('young-black-dragon').open!)).toEqual([213, 72]);
-    expect(line(opening('hero').open!)).toEqual([74, 165]);
-    expect(line(opening('hero-3').open!)).toEqual([240, 128]);
+    // Two or more caught: 115 of the 240 won fights with that opening, 30 of the 128 lost ones.
+    expect(found.worked.map((c) => c.node)).toEqual(['hero-3']);
+    const [pattern] = found.worked[0].list;
+    expect([pattern.fact.kind, pattern.fact.b]).toEqual(['caught2', 'Hypnotic Pattern']);
+    expect([pattern.better, pattern.worse]).toEqual([
+      { n: 115, of: 240 },
+      { n: 30, of: 128 },
+    ]);
   });
 
   it('finds in the big fight what its numbers say', () => {
@@ -202,11 +205,8 @@ describe('which facts set the two groups apart', () => {
     const first = found.first.better.map((c) => [c.fact.a, c.better.n, c.worse.n]);
     expect(first).toContainEqual(['hero-2', 187, 19]);
     expect(first).toContainEqual(['hero-4', 173, 20]);
-    const opened = found.openings
-      .flatMap((c) => c.list)
-      .flatMap((o) => (o.open ? [[o.deed, o.open.better.n, o.open.worse.n]] : []));
-    expect(opened).toContainEqual(['Hypnotic Pattern', 234, 21]);
-    expect(opened).toContainEqual(['Vicious Mockery', 113, 70]);
+    // Of the openings far apart by who chose them, none had 30 lost fights to count in.
+    expect(found.worked).toEqual([]);
   });
 
   it('compares nothing where the fight is lost 471 times in 500', () => {

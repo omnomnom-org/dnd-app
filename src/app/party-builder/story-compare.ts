@@ -42,7 +42,7 @@ export class StoryPairs {
   readonly lines = input.required<readonly Line[]>();
 }
 
-/** The better fights set against the worse: who acted first, and how each one opened. */
+/** The better fights set against the worse: who acted first, and whether openings worked. */
 @Component({
   selector: 'app-story-compare',
   imports: [StoryPairs],
@@ -65,14 +65,14 @@ export class StoryPairs {
         }
       </div>
 
-      <h4>How they opened</h4>
+      <h4>Whether their opening worked</h4>
       <p>
-        Everybody chooses how to open when their turn comes, after what the others have done. So
-        this shows what was done, not why a fight went the way it did or what would have done
-        better.
+        An opening is the first thing somebody aimed at the other side, in the first turn they could
+        act in. What they pick depends on how the fight stands, so only whether it worked is
+        compared.
       </p>
       <div class="columns">
-        @for (creature of lists.openings; track $index) {
+        @for (creature of lists.worked; track $index) {
           <div>
             <h5>{{ creature.title }}</h5>
             <app-story-pairs [lines]="creature.lines" />
@@ -83,11 +83,11 @@ export class StoryPairs {
       </div>
 
       <p class="hint">
-        These things went together with the better or the worse fights. Counting cannot say that
-        they caused them. An opening is the first thing somebody aimed at the other side in the
-        first turn they could act in. Shown are only differences of 15 points or more that chance
-        alone would seldom give, and only the largest of them. A share counts only the fights in
-        which the thing could happen at all, which is why the numbers after “of” differ.
+        These things went together with the better or the worse fights; counting cannot say why.
+        Shown are only differences of 15 points or more that chance alone would seldom give, and
+        only the largest of them. The number after “of” counts the fights in which the thing could
+        happen: every fight of that group for who acted first, and for an opening the fights in
+        which they opened with it.
       </p>
     } @else {
       <p>{{ view().nothing }}</p>

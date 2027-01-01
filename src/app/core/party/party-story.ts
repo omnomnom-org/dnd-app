@@ -87,8 +87,6 @@ export interface Facts {
   list: Fact[];
   /** A list had no room for more: a fact that is not in it is unknown, not 0. */
   full: boolean;
-  /** By node: the fights of each row of the ladder in which it had a turn to act in. */
-  firstTurn: Record<string, number[]>;
 }
 
 /** What happened in one round, and in how many fights. */
@@ -245,7 +243,7 @@ function factOf(value: unknown, ladder: number[], nodes: Story['nodes']): Fact |
 function checked(
   fact: Fact,
   opens: Map<string, Fact>,
-  firstTurn: Facts['firstTurn'],
+  firstTurn: Record<string, number[]>,
   full: boolean,
 ): Fact | null | undefined {
   if (fact.kind === 'before') return fact;
@@ -264,7 +262,7 @@ function factsOf(raw: Json, ladder: number[], nodes: Story['nodes']): Facts | nu
     (id) => [id, perRow(obj(obj(raw['nodes'])[id])['firstTurn'], ladder)] as const,
   );
   if (!Array.isArray(rawList) || !turns.every(([, n]) => n)) return null;
-  const firstTurn = Object.fromEntries(turns) as Facts['firstTurn'];
+  const firstTurn = Object.fromEntries(turns) as Record<string, number[]>;
   // A kind of fact that this page does not know says nothing about the others.
   const known: readonly string[] = FACT_KINDS;
   const read = rawList
@@ -275,7 +273,7 @@ function factsOf(raw: Json, ladder: number[], nodes: Story['nodes']): Facts | nu
   const full = rawList.length >= FACTS_MOST;
   const list = read.map((fact) => checked(fact, byKey, firstTurn, full));
   if (byKey.size !== read.length || list.includes(undefined)) return null;
-  return { list: list.filter((fact) => !!fact), full, firstTurn };
+  return { list: list.filter((fact) => !!fact), full };
 }
 
 /** The fights that were still going when each round began. */
@@ -437,13 +435,7 @@ function addFacts(a: Facts, b: Facts): Facts {
     const missing = one ? b : a;
     return missing.full ? [] : [(one ?? two)!];
   });
-  const firstTurn = Object.fromEntries(
-    Object.entries(a.firstTurn).map(([id, turns]) => [
-      id,
-      turns.map((n, i) => n + b.firstTurn[id][i]),
-    ]),
-  );
-  return { list, full: a.full || b.full, firstTurn };
+  return { list, full: a.full || b.full };
 }
 
 // An answer leaves out what was so in few of its fights: a row that one of them

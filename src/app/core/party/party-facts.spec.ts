@@ -35,7 +35,6 @@ describe('the facts of the story', () => {
         const story = read(raw, i)!;
         expect(story.facts!.list).toEqual(raw.facts);
         expect(story.facts!.full).toBe(false);
-        expect(Object.keys(story.facts!.firstTurn)).toEqual(Object.keys(raw.nodes));
         expect(story.course!.length).toBe(raw.course.length);
       });
     }
@@ -160,7 +159,6 @@ describe('facts and course of two steps', () => {
     );
     const sum = [0, 1, 2, 3, 4, 5].map((i) => raw[0].n[i] + raw[1].n[i] + raw[2].n[i]);
     expect(factIn(story, 'before', 'hero', raw[0].b)).toEqual(sum);
-    expect(story.facts!.firstTurn['hero']).toEqual([175, 68, 30, 0, 227, 0]);
     expect(story.facts!.full).toBe(false);
   });
 

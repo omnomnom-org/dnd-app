@@ -1,9 +1,9 @@
-// The words of the better fights set against the worse. Only who acted first is
-// settled when a fight starts. How somebody opened is chosen when their turn
-// comes, after what the others have done: it is said as what was done, never as
-// the reason a fight went one way or the other.
+// The words of the better fights set against the worse. Which opening somebody
+// chose is not among them (see `party-compare.ts`): only who acted first, and of
+// an opening whether it worked. Neither is said as the reason a fight went one
+// way or the other.
 
-import { Comparison, Contrast, Opening, Share, compare } from '../core/party/party-compare';
+import { Comparison, Contrast, Share, compare } from '../core/party/party-compare';
 import { Facts } from '../core/party/party-story';
 import { Card, capital, shareSaid } from './story-say';
 
@@ -30,8 +30,8 @@ export interface Side {
 export interface CompareView {
   /** The two groups and their numbers; empty where there are none. */
   lead: string;
-  /** Who acted first and how they opened; `null` where nothing is to be listed. */
-  lists: { first: Side[]; openings: { title: string; lines: Line[] }[] } | null;
+  /** Who acted first and whether openings worked; `null` where nothing is to be listed. */
+  lists: { first: Side[]; worked: { title: string; lines: Line[] }[] } | null;
   /** In place of the lists where there are none. */
   nothing: string;
 }
@@ -116,22 +116,14 @@ function lineOf(said: string, names: readonly [string, string], of: Contrast): L
   return { said, bars: [bar(of.better, names[0]), bar(of.worse, names[1])] };
 }
 
-function openingLines(
-  who: Who,
-  { deed, open, outcome }: Opening,
-  names: readonly [string, string],
-) {
-  const lines: Line[] = [];
-  if (open) lines.push(lineOf(`${capital(who.opener)} opened with ${deed}.`, names, open));
-  if (outcome) {
-    const [one, several] = who.others;
-    const did =
-      outcome.fact.kind === 'caught2'
-        ? `it caught two or more ${several}`
-        : `it took effect on at least one ${one}`;
-    lines.push(lineOf(`When ${who.opener} opened with ${deed}, ${did}.`, names, outcome));
-  }
-  return lines;
+function workedLine(who: Who, contrast: Contrast, names: readonly [string, string]): Line {
+  const { kind, b: deed } = contrast.fact;
+  const [one, several] = who.others;
+  const did =
+    kind === 'caught2'
+      ? `it caught two or more ${several}`
+      : `it took effect on at least one ${one}`;
+  return lineOf(`When ${who.opener} opened with ${deed}, ${did}.`, names, contrast);
 }
 
 /** `runs` fights and their facts, said; `told` is whether what happened most often follows. */
@@ -166,16 +158,16 @@ export function compareView(
     side('Seen more often in the better fights', better),
     side('Seen more often in the worse fights', worse),
   ];
-  const openings = found.openings.map(({ node, list }) => ({
+  const worked = found.worked.map(({ node, list }) => ({
     title: who.get(node)!.title,
-    lines: list.flatMap((opening) => openingLines(who.get(node)!, opening, names)),
+    lines: list.map((contrast) => workedLine(who.get(node)!, contrast, names)),
   }));
-  const some = better.length + worse.length + openings.length > 0;
+  const some = better.length + worse.length + worked.length > 0;
   return {
     lead,
-    lists: some ? { first: better.length + worse.length ? first : [], openings } : null,
+    lists: some ? { first: better.length + worse.length ? first : [], worked } : null,
     nothing: some
       ? ''
-      : 'Nothing stood out: nothing counted in at least 30 fights of each group differs by 15 points or more and by more than chance would give.',
+      : 'Nothing stood out: nothing compared in at least 30 fights of each group differs by 15 points or more and by more than chance would give.',
   };
 }

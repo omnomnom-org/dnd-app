@@ -922,17 +922,19 @@ describe('FightResult', () => {
         expect(bar.closest('[aria-hidden="true"]')).not.toBeNull();
       });
 
-      it('says in view, above the openings, that they are what was done and not why', () => {
+      it('says in view that of an opening only whether it worked is compared, and why', () => {
         see();
         const why =
-          'Everybody chooses how to open when their turn comes, after what the others have done. So this shows what was done, not why a fight went the way it did or what would have done better.';
+          'An opening is the first thing somebody aimed at the other side, in the first turn they could act in. What they pick depends on how the fight stands, so only whether it worked is compared.';
         const parts = all('app-story-compare h4, app-story-compare h4 + p');
-        expect(parts[parts.indexOf('How they opened') + 1]).toBe(why);
+        expect(parts[parts.indexOf('Whether their opening worked') + 1]).toBe(why);
         expect(compared()!.querySelector('details')).toBeNull();
-        // No opening stands among what set the fights apart from the start.
+        // Nowhere is it said how often somebody chose to open with anything.
+        const openings = all('app-story-compare li p').filter((line) => line!.includes('opened'));
+        expect(openings.length).toBeGreaterThan(0);
+        for (const line of openings) expect(line).toMatch(/^When .+ opened with .+, it /);
         const text = compared()!.textContent!;
-        expect(text.slice(0, text.indexOf('How they opened'))).not.toContain('opened with');
-        expect(text).toContain('Counting cannot say that they caused them.');
+        expect(text).toContain('counting cannot say why.');
         expect(text).not.toMatch(/should|better to|advice|recommend|mistake/i);
       });
 

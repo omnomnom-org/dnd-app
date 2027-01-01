@@ -29,18 +29,17 @@ const fact = (kind: Fact['kind'], a: string, b: string, better: number, worse: n
   b,
   n: [better, 0, 0, 0, worse, 0],
 });
-const facts = (list: Fact[], better = 400, worse = 100): Facts => ({
-  list,
-  full: false,
-  firstTurn: Object.fromEntries(
-    ['hero', 'hero-2', 'hero-3', 'ogre', 'wyvern'].map((id) => [id, [better, 0, 0, 0, worse, 0]]),
-  ),
-});
+const facts = (list: Fact[]): Facts => ({ list, full: false });
+/** An opening taken in every fight, and in how many of the won and the lost ones it worked. */
+const opening = (a: string, b: string, better: number, worse: number) => [
+  fact('open', a, b, 400, 100),
+  fact('landed', a, b, better, worse),
+];
 const ladder = [400, 0, 0, 0, 100, 0];
 const view = (list: Fact[]) => compareView(facts(list), ladder, cards, true);
 const said = ({ lists }: CompareView) => [
   ...lists!.first.flatMap((side) => side.lines.map((line) => line.said)),
-  ...lists!.openings.flatMap((creature) => creature.lines.map((line) => line.said)),
+  ...lists!.worked.flatMap((creature) => creature.lines.map((line) => line.said)),
 ];
 
 describe('the better fights set against the worse, in words', () => {
@@ -85,15 +84,13 @@ describe('the better fights set against the worse, in words', () => {
     // The same fact in the group before the cut and after it, whatever the cut.
     const cut = steps.findIndex((_, i) => steps.slice(0, i).reduce((a, b) => a + b, 0) === 400);
     const n = steps.map((fights, i) => (i < cut ? Math.floor(fights * 0.8) : 0));
-    const firstTurn = { hero: steps };
-    const counted: Facts = {
-      list: [{ kind: 'open', a: 'hero', b: 'Dash', n }],
-      full: false,
-      firstTurn,
-    };
+    const counted = facts([
+      { kind: 'open', a: 'hero', b: 'Dash', n: steps },
+      { kind: 'landed', a: 'hero', b: 'Dash', n },
+    ]);
     const found = compareView(counted, steps, cards, true);
     expect(found.lead).toBe(lead);
-    expect(found.lists!.openings[0].lines[0].bars.map((bar) => bar.group)).toEqual([better, worse]);
+    expect(found.lists!.worked[0].lines[0].bars.map((bar) => bar.group)).toEqual([better, worse]);
   });
 
   it('says who acted first, by the side it was seen more often on', () => {
@@ -115,17 +112,35 @@ describe('the better fights set against the worse, in words', () => {
     ]);
   });
 
-  it('says an opening as what was done, by creature', () => {
+  it('says nothing of which opening was chosen: that hangs on how the fight stands', () => {
     const found = view([
       fact('open', 'hero-3', 'Bless', 300, 20),
       fact('open', 'ogre', 'Greatclub', 280, 20),
       fact('open', 'wyvern', 'Sting', 260, 20),
     ]);
+    expect(found.lists).toBeNull();
+    expect(found.nothing).toContain('Nothing stood out');
+  });
+
+  it('says whether openings worked, by creature, and only that of them', () => {
+    const found = view([
+      ...opening('hero-3', 'Bless', 300, 20),
+      ...opening('ogre', 'Greatclub', 280, 20),
+      ...opening('wyvern', 'Sting', 260, 20),
+    ]);
     expect(found.lists!.first).toEqual([]);
-    expect(found.lists!.openings.map((c) => [c.title, c.lines[0].said])).toEqual([
-      ['Bo (Cleric)', 'Bo (Cleric) opened with Bless.'],
-      ['4 × Ogre', 'The first of the 4 × Ogre to act opened with Greatclub.'],
-      ['Wyvern', 'The Wyvern opened with Sting.'],
+    expect(found.lists!.worked.map((c) => [c.title, c.lines.map((line) => line.said)])).toEqual([
+      [
+        'Bo (Cleric)',
+        ['When Bo (Cleric) opened with Bless, it took effect on at least one monster.'],
+      ],
+      [
+        '4 × Ogre',
+        [
+          'When the first of the 4 × Ogre to act opened with Greatclub, it took effect on at least one hero.',
+        ],
+      ],
+      ['Wyvern', ['When the Wyvern opened with Sting, it took effect on at least one hero.']],
     ]);
   });
 
@@ -148,20 +163,21 @@ describe('the better fights set against the worse, in words', () => {
         'When the Wyvern opened with Roar, it caught two or more heroes.',
       ]),
     );
-    const sleep = found.lists!.openings.find((c) => c.title === 'Wizard')!.lines[0];
+    const sleep = found.lists!.worked.find((c) => c.title === 'Wizard')!.lines[0];
     expect(sleep.bars.map((bar) => bar.count)).toEqual(['150 of 200', '10 of 50']);
   });
 
   it('says none and next to none as the rest of the page does', () => {
-    const counted = facts([fact('open', 'hero', 'Dash', 300, 0)], 400, 400);
-    const bars = compareView(counted, [400, 0, 0, 0, 400, 0], cards, true).lists!.openings[0]
-      .lines[0].bars;
-    expect(bars[1]).toEqual({ group: 'Fights lost', share: '0%', count: '0 of 400', width: 0 });
-    const few = facts([fact('open', 'hero', 'Dash', 300, 1)], 400, 400);
-    expect(
-      compareView(few, [400, 0, 0, 0, 400, 0], cards, true).lists!.openings[0].lines[0].bars[1]
-        .share,
-    ).toBe('less than 1%');
+    const lost = (worse: number) => {
+      const counted = facts([
+        fact('open', 'hero', 'Dash', 400, 400),
+        fact('landed', 'hero', 'Dash', 300, worse),
+      ]);
+      const found = compareView(counted, [400, 0, 0, 0, 400, 0], cards, true);
+      return found.lists!.worked[0].lines[0].bars[1];
+    };
+    expect(lost(0)).toEqual({ group: 'Fights lost', share: '0%', count: '0 of 400', width: 0 });
+    expect(lost(1).share).toBe('less than 1%');
   });
 
   it('says that nothing stood out, and shows no empty lists', () => {
@@ -169,7 +185,7 @@ describe('the better fights set against the worse, in words', () => {
     expect(found.lists).toBeNull();
     expect(found.lead).toBe('The 400 fights the party won, set against the 100 fights it lost.');
     expect(found.nothing).toBe(
-      'Nothing stood out: nothing counted in at least 30 fights of each group differs by 15 points or more and by more than chance would give.',
+      'Nothing stood out: nothing compared in at least 30 fights of each group differs by 15 points or more and by more than chance would give.',
     );
   });
 
