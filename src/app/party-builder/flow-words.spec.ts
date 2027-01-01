@@ -332,11 +332,11 @@ describe('cardStory', () => {
     expect(linesOf(story, 'hero')).toEqual([
       'H1 dealt 9.0 damage per fight, all of it to the Ogre.',
       'They took 4.0 damage per fight, all of it from the Ogre.',
-      'They gave back Hit Points: 7.0 to H2 (a companion) per fight.',
+      'They gave back Hit Points: 7.0 to H2 per fight.',
       'They brought companions back up from 0 Hit Points 0.2 times per fight.',
       'They healed themselves for 1.5 Hit Points per fight.',
       'They got back up from 0 Hit Points by their own means 0.1 times per fight.',
-      'They got back 0.8 Hit Points per fight from H2 (a companion).',
+      'They got back 0.8 Hit Points per fight from H2.',
       'They lost 0.3 turns per fight to the Ogre.',
       'They never went down. They brought down 0.5 monsters in a fight.',
     ]);

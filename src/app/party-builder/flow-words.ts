@@ -291,8 +291,11 @@ function parts(links: readonly Link[], other: 'from' | 'to', field: keyof Link):
 
 const totalOf = (list: readonly Part[]) => list.reduce((sum, part) => sum + part.sum, 0);
 
-/** The sentences about one card, and whether any of them adds rounded numbers up. */
-function teller(cast: Cast, card: Card) {
+/**
+ * The sentences about one card, and whether any of them adds rounded numbers up.
+ * `amongThem` is said after a companion, where that they are one needs saying.
+ */
+function teller(cast: Cast, card: Card, amongThem = '') {
   const many = card.count > 1;
   const single = card.hero || !many;
   const They = card.hero || many ? 'They' : 'It';
@@ -302,7 +305,7 @@ function teller(cast: Cast, card: Card) {
   const name = (id: string) => {
     if (card.ids.includes(id)) return own;
     const other = nodeOf(id);
-    return other.hero === card.hero && card.hero ? `${other.who} (a companion)` : other.who;
+    return other.hero === card.hero && card.hero ? other.who + amongThem : other.who;
   };
   const each = (value: number) => decimal(value / cast.runs);
   const spread = (list: Part[], word: string) => {
@@ -330,7 +333,8 @@ function teller(cast: Cast, card: Card) {
 
 /** With it, whether a total stands beside its parts. */
 function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[], boolean] {
-  const said = teller(cast, card);
+  // Who hit a companion did not mean to; who healed one did.
+  const said = teller(cast, card, ' (a companion)');
   const Who = capital(card.who);
   const sameSide = (id: string) => said.nodeOf(id).hero === card.hero;
   const dealt = parts(
