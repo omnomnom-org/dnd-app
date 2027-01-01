@@ -125,8 +125,8 @@ describe('what happened most often, in words', () => {
     expect(said(found, 2)).toEqual(['The fight was stopped, still undecided.']);
     expect(found.rounds.map((round) => round.title)).toEqual([
       'Round 1',
-      'Round 2 · 70 of 100 fights got this far',
-      'Round 3 · 45 of 100 fights got this far',
+      'Round 2 · 70 of 100 fights',
+      'Round 3 · 45 of 100 fights',
     ]);
     expect(found.after).toBe('');
   });

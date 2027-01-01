@@ -134,7 +134,7 @@ export function courseView(
   const told = Array.from({ length: last }, (_, i) => i + 1).map((round) => {
     const rows = course.filter((row) => row.round === round && !atStart(row));
     const went = reached(endedIn, runs, round);
-    const far = round > 1 && runs > 1 ? ` · ${went} of ${runs} fights got this far` : '';
+    const far = round > 1 && runs > 1 ? ` · ${went} of ${runs} fights` : '';
     return block(`Round ${round}${far}`, round === 1, [...linesOf(rows), ...endings(round)]);
   });
   const all = [...(start.length ? [block('At the start', true, start)] : []), ...told];
