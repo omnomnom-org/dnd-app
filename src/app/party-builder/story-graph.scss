@@ -126,15 +126,18 @@
   gap: 2px;
   min-width: 0;
 }
+// A word too long for the card is hyphenated where the browser can, and broken anywhere if not.
 .card__name {
   font-weight: 600;
   font-size: var(--text-sm);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .card__sub {
   font-size: var(--text-xs);
   color: var(--text-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .card__ends {
   display: flex;

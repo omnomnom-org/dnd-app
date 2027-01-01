@@ -30,9 +30,10 @@
     [leftOut]="leftOut()"
     (chose)="choose($event)"
   />
-  <div class="detail" aria-live="polite">
+  <div class="detail">
+    <!-- The heading alone is announced: a card's whole story is long. -->
+    <h4 aria-live="polite">{{ story()?.heading ?? 'The widest bands' }}</h4>
     @if (story(); as said) {
-      <h4>{{ said.heading }}</h4>
       <ul class="lines">
         @for (line of said.lines; track $index) {
           <li>{{ line }}</li>
@@ -62,7 +63,6 @@
         </ul>
       }
     } @else {
-      <h4>The widest bands</h4>
       <ul class="lines">
         @for (line of widest(); track $index) {
           <li>{{ line }}</li>

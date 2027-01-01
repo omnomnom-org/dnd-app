@@ -43,6 +43,8 @@ ul {
     border-color: var(--text);
     background: var(--text);
     color: var(--surface);
+    // On paper too, or the words are pale on white.
+    print-color-adjust: exact;
   }
   &:has(:focus-visible) {
     outline: 3px solid var(--focus-ring);

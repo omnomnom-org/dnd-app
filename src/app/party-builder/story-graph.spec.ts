@@ -80,6 +80,14 @@ describe('StoryGraph', () => {
     expect(graph.style.height).toBe('210px');
   });
 
+  it('gives the padding of a card more room where the text is larger', () => {
+    document.documentElement.style.fontSize = '32px';
+    show();
+    laidOut(900, 200);
+    document.documentElement.style.fontSize = '';
+    expect(cardsNow().map((each) => each.style.height)).toEqual(['220px', '220px']);
+  });
+
   it('keeps what it had while it is not shown', () => {
     show();
     laidOut(900, 200);

@@ -288,6 +288,9 @@ describe('bandsOf', () => {
     expect(leftOut(cast, [flows.links[3], link('hero', 'hero-2', { healing: 5 })])).toBe(false);
     expect(leftOut(cast, [flows.links[1]])).toBe(true);
     expect(leftOut(cast, [link('hero', 'ogre', { healing: 1 })])).toBe(true);
+    // Turns lost within one side have no line either, and those across have one.
+    expect(leftOut(cast, [link('hero', 'hero-2', { turnsTaken: 1 })])).toBe(true);
+    expect(leftOut(cast, [link('hero', 'ogre', { turnsTaken: 1 })])).toBe(false);
   });
 
   it('adds up the kinds on the card of the rest', () => {
@@ -523,6 +526,19 @@ describe('tableRows', () => {
       { who: 'H1', whom: '1 × Ogre', cells: ['10.0', '0.4', '0', '0', '0'] },
       { who: 'H2', whom: 'H2', cells: ['0', '0', '4.0', '0', '0'] },
       { who: '1 × Ogre', whom: 'H1', cells: ['0.1', '0', '0', '0', '0'] },
+    ]);
+  });
+
+  it('orders the rows of one actor by to whom, however the links come', () => {
+    const story = made([
+      link('hero', 'ogre', { damage: 10 }),
+      link('hero', 'hero-2', { damage: 10 }),
+      link('hero', 'hero', { damage: 10 }),
+    ]);
+    expect(tableRows(castFor(story), story.flows.links).map((row) => row.whom)).toEqual([
+      'H1',
+      'H2',
+      '1 × Ogre',
     ]);
   });
 });

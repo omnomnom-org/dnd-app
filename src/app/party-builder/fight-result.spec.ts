@@ -735,7 +735,12 @@ describe('FightResult', () => {
       it('tells the story of the card that is pressed, until it is pressed again', () => {
         show({ result: flowing() }, byDifficulty(0), four);
         const detail = () => all('app-story-who .detail h4')[0];
+        // One heading stays and is announced, not the story below it.
+        const live = () => [...page.querySelectorAll('app-story-who [aria-live]')];
+        const [heading] = live();
         press(cards()[1]);
+        expect(live()).toEqual([heading]);
+        expect(heading.textContent).toBe('Bo, Fighter 5');
         expect(detail()).toBe('Bo, Fighter 5');
         expect(cards().map((card) => card.getAttribute('aria-pressed'))).toEqual([
           'false',
