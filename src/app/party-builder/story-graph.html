@@ -71,8 +71,9 @@
         (click)="chose.emit(card.id)"
       >
         <span class="card__inner">
-          <span class="card__name">{{ card.title }}</span>
-          <span class="card__sub">{{ card.sub }}</span>
+          <span class="card__name">{{ card.title }}</span>&ngsp;<span class="card__sub">{{
+            card.sub
+          }}</span>
           <span class="card__ends" aria-hidden="true">
             @for (end of card.ends; track end.mark) {
               <span class="mark" [class]="'mark--' + end.mark" [style.flex-grow]="end.share"></span>

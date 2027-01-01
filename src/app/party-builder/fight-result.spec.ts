@@ -697,6 +697,8 @@ describe('FightResult', () => {
         show({ result: flowing() }, byDifficulty(0), four);
         expect(page.querySelector('app-story-graph svg')!.getAttribute('aria-hidden')).toBe('true');
         expect(cards().every((card) => !card.closest('[aria-hidden]'))).toBe(true);
+        // What a card shows stands in its name, so the two words of it do not run into one.
+        expect(cards()[0].textContent).toMatch(/Ash\s+Fighter 5/);
         const marks = [...page.querySelectorAll('.mark')];
         expect(marks.filter((mark) => !mark.closest('[aria-hidden="true"]'))).toEqual([]);
       });
