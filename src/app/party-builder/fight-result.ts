@@ -140,9 +140,10 @@ export class FightResult {
 
   /** The monsters that were fought: those the answer found, or those picked. */
   private readonly foes = computed(() => {
-    const fight = this.standing()?.played.fight;
     const found = this.result()?.fight.enemies ?? [];
-    return found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
+    if (found.length) return found;
+    const fight = this.standing()?.played.fight;
+    return fight?.kind === 'monsters' ? fight.picks : [];
   });
 
   protected readonly opponents = computed(() =>

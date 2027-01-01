@@ -93,6 +93,11 @@ h3 {
   top: 0;
   bottom: 0;
 }
+// A printer leaves backgrounds out unless it is told not to.
+.range__fill,
+.range__mark {
+  print-color-adjust: exact;
+}
 .range__fill {
   background: color-mix(in srgb, var(--accent-emerald) 45%, transparent);
 }
