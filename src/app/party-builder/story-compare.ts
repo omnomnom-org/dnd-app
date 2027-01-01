@@ -54,24 +54,33 @@ export class StoryPairs {
     }
     @if (view().lists; as lists) {
       <h4>Who acted first</h4>
-      @for (side of lists.first; track side.title) {
-        <h5>{{ side.title }}</h5>
-        <app-story-pairs [lines]="side.lines" />
-      } @empty {
-        <p class="hint">Nothing stood out here.</p>
-      }
+      <div class="columns">
+        @for (side of lists.first; track side.title) {
+          <div>
+            <h5>{{ side.title }}</h5>
+            <app-story-pairs [lines]="side.lines" />
+          </div>
+        } @empty {
+          <p class="hint">Nothing stood out here.</p>
+        }
+      </div>
 
       <h4>How they opened</h4>
       <p>
         Everybody chooses how to open when their turn comes, after what the others have done. So
-        this shows what was done, not why a fight went the way it did.
+        this shows what was done, not why a fight went the way it did or what would have done
+        better.
       </p>
-      @for (creature of lists.openings; track $index) {
-        <h5>{{ creature.title }}</h5>
-        <app-story-pairs [lines]="creature.lines" />
-      } @empty {
-        <p class="hint">Nothing stood out here.</p>
-      }
+      <div class="columns">
+        @for (creature of lists.openings; track $index) {
+          <div>
+            <h5>{{ creature.title }}</h5>
+            <app-story-pairs [lines]="creature.lines" />
+          </div>
+        } @empty {
+          <p class="hint">Nothing stood out here.</p>
+        }
+      </div>
 
       <p class="hint">
         These things went together with the better or the worse fights. Counting cannot say that

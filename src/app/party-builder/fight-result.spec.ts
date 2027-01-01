@@ -925,7 +925,7 @@ describe('FightResult', () => {
       it('says in view, above the openings, that they are what was done and not why', () => {
         see();
         const why =
-          'Everybody chooses how to open when their turn comes, after what the others have done. So this shows what was done, not why a fight went the way it did.';
+          'Everybody chooses how to open when their turn comes, after what the others have done. So this shows what was done, not why a fight went the way it did or what would have done better.';
         const parts = all('app-story-compare h4, app-story-compare h4 + p');
         expect(parts[parts.indexOf('How they opened') + 1]).toBe(why);
         expect(compared()!.querySelector('details')).toBeNull();

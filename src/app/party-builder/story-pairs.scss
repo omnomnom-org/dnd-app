@@ -1,4 +1,5 @@
 @use 'story-marks';
+@use 'party-parts';
 
 @include story-marks.mark;
 
@@ -21,7 +22,7 @@ p {
 }
 .pair {
   display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr) 9.5rem;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 8.5rem;
   gap: var(--space-2);
   align-items: center;
   font-size: var(--text-sm);
@@ -47,14 +48,17 @@ p {
 .mark--worse {
   @include story-marks.stripes(--chart-neutral, 135deg);
 }
-// On a narrow screen, and with large text, the bar takes a row of its own.
-@container (width < 32rem) {
+// On a narrow screen the bar takes a row of its own, and with large text the
+// count does too.
+@container (width < 24rem) {
   .pair {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 0 var(--space-2);
   }
   .pair__track {
-    grid-column: 1 / -1;
+    flex-basis: 100%;
     order: 1;
   }
 }
