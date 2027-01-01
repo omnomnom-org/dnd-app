@@ -787,7 +787,7 @@ describe('FightResult', () => {
           'Brought to 0 Hit Points',
           'Hit Points given back',
           'Brought back up from 0',
-          'Turns taken away',
+          'Turns the other side lost to them',
         ]);
         const read = flowing().story!.flows!;
         const rows = read.links.filter(

@@ -245,11 +245,14 @@ export function monsterSaid({ count, node }: Monster, runs: number): string {
   return `${turns} ${broughtDown(count, node, runs)}`;
 }
 
+export const inFights = (fights: number, runs: number) =>
+  fights === runs ? 'every fight' : `${fights} of ${runs} fights`;
+
 // One monster is brought down in a number of fights; of several, a number are.
 export function broughtDown(count: number, node: StoryNode, runs: number): string {
   if (count === 1) {
     return node.wentDownFights
-      ? `It was brought down in ${node.wentDownFights} of ${runs} fights.`
+      ? `It was brought down in ${inFights(node.wentDownFights, runs)}.`
       : 'It was never brought down.';
   }
   if (!node.fallen) return `None of the ${count} was brought down in any fight.`;

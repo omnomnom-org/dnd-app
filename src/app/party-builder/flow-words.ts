@@ -3,9 +3,9 @@
 // sentences beside it are made from the same sums.
 
 import { shareSaid } from '../core/party/party-result';
-import { Deed, Flows, Link } from '../core/party/party-story';
+import { Deed, Flows, Link, StoryNode } from '../core/party/party-story';
 import { listed } from './old-result';
-import { Told, broughtDown, decimal, fateSaid, heroNode } from './story-words';
+import { Told, broughtDown, decimal, fateSaid, heroNode, inFights } from './story-words';
 
 /** A hero as they went into the fight that was counted, and how they came out of it. */
 export interface Fighter {
@@ -60,6 +60,8 @@ function titles(heroes: readonly Fighter[]): string[] {
   return classed.map((title, i) => (once(classed, i) ? title : `${bases[i]} (hero ${i + 1})`));
 }
 
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 function heroCard(hero: Fighter, title: string, i: number, runs: number): Card {
   const share = (part: number) => shareSaid(Math.round(part * runs), runs);
   const dead = 1 - hero.alive;
@@ -83,6 +85,22 @@ function heroCard(hero: Fighter, title: string, i: number, runs: number): Card {
   };
 }
 
+type Fallen = Pick<StoryNode, 'fallen' | 'wentDownFights'>;
+
+/** How many of a card's monsters were brought down, in a few words; `often` where that says when. */
+function downSaid(count: number, { fallen, wentDownFights }: Fallen, runs: number) {
+  if (count === 1) {
+    const said = wentDownFights
+      ? `brought down in ${inFights(wentDownFights, runs)}`
+      : 'never brought down';
+    return { said, often: true };
+  }
+  if (!fallen) return { said: 'none brought down', often: false };
+  return fallen === count * runs
+    ? { said: `all ${count} brought down in every fight`, often: true }
+    : { said: `${decimal(fallen / runs)} of ${count} brought down`, often: false };
+}
+
 function monsterCard(
   id: string,
   title: string,
@@ -90,11 +108,11 @@ function monsterCard(
   who: string,
   ids: string[],
   count: number,
-  fallen: number,
+  node: Fallen,
   runs: number,
 ): Card {
-  const share = Math.min(1, fallen / (runs * count));
-  const sub = fallen ? `${decimal(fallen / runs)} of ${count} brought down` : 'none brought down';
+  const share = Math.min(1, node.fallen / (runs * count));
+  const { said: sub, often } = downSaid(count, node, runs);
   const ends = [
     { mark: 'up', share: 1 - share },
     { mark: 'dead', share },
@@ -108,7 +126,7 @@ function monsterCard(
     sub,
     who,
     ends: ends.filter((end) => end.share > 0),
-    label: `${title}. ${sub} per fight.`,
+    label: often ? `${title}. ${capital(sub)}.` : `${title}. ${sub} per fight.`,
   };
 }
 
@@ -125,7 +143,7 @@ export function castOf(told: Told, heroes: readonly Fighter[], flows: Flows): Ca
   const kinds = monsters.map(({ slug, name, count, node }) => {
     const title = `${count} × ${name}`;
     const who = `the ${count > 1 ? title : name}`;
-    return monsterCard(slug, title, who, [slug], count, node.fallen, runs);
+    return monsterCard(slug, title, who, [slug], count, node, runs);
   });
   const all = [...heroCards, ...kinds];
   if (!Object.keys(flows.hpLost).every((id) => all.some((card) => card.id === id))) return null;
@@ -145,7 +163,7 @@ export function castOf(told: Told, heroes: readonly Fighter[], flows: Flows): Ca
     `the ${count} other monsters`,
     rest.map(({ slug }) => slug),
     count,
-    rest.reduce((sum, monster) => sum + monster.node.fallen, 0),
+    { ...rest[0].node, fallen: rest.reduce((sum, monster) => sum + monster.node.fallen, 0) },
     runs,
   );
   const drawn = kinds.filter((kind) => busiest.has(kind.id));
@@ -211,8 +229,6 @@ export function leftOut(cast: Cast, links: readonly Link[]): boolean {
 
 export type Show = 'all' | 'party' | 'monsters';
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
-
 export const shown = (show: Show, party: boolean) => show === 'all' || (show === 'party') === party;
 
 function widest(cast: Cast, band: Band): string {
@@ -224,7 +240,7 @@ function widest(cast: Cast, band: Band): string {
   if (to.count > 1) return `${said} and brought down ${decimal(band.zero)} of them.`;
   return times > cast.runs
     ? `${said} and brought it down ${decimal(band.zero)} times.`
-    : `${said} and brought it down in ${times} of ${cast.runs} fights.`;
+    : `${said} and brought it down in ${inFights(times, cast.runs)}.`;
 }
 
 /** What is said while no card is chosen: the widest bands, and what the picture cannot show. */
@@ -302,23 +318,25 @@ const totalOf = (list: readonly Part[]) => list.reduce((sum, part) => sum + part
 
 /**
  * The sentences about one card, and whether any of them adds rounded numbers up.
- * `amongThem` is said after a companion, where that they are one needs saying.
+ * With `sayCompanion`, that a hero is one is said with their name.
  */
-function teller(cast: Cast, card: Card, amongThem = '') {
+export function teller(cast: Cast, card: Card, sayCompanion = false) {
   const many = card.count > 1;
-  const single = card.hero || !many;
   const They = card.hero || many ? 'They' : 'It';
-  const own = many ? 'one another' : card.hero ? 'themselves' : 'itself';
+  const alone = card.hero ? 'themselves' : 'itself';
+  const own = many ? 'one another' : alone;
   let rounded = false;
   const nodeOf = (id: string) => cast.all.find((each) => each.ids[0] === id)!;
   const name = (id: string) => {
     if (card.ids.includes(id)) return own;
     const other = nodeOf(id);
-    return other.hero === card.hero && card.hero ? other.who + amongThem : other.who;
+    if (!sayCompanion || !card.hero || !other.hero) return other.who;
+    // No second pair of brackets after a name that has one.
+    return other.who.endsWith(')') ? `their companion ${other.who}` : `${other.who} (a companion)`;
   };
   const each = (value: number) => decimal(value / cast.runs);
   const spread = (list: Part[], word: string) => {
-    rounded ||= list.length > 1;
+    rounded = true;
     return listed(list.map((part) => `${each(part.sum)} ${word} ${name(part.id)}`));
   };
   /** "90.0 damage per fight, all of it to X." or "…: 50.0 to X and 40.0 to Y." */
@@ -330,7 +348,7 @@ function teller(cast: Cast, card: Card, amongThem = '') {
   };
   return {
     They,
-    themselves: single && !card.hero ? 'itself' : 'themselves',
+    themselves: many ? 'themselves' : alone,
     each,
     spread,
     total,
@@ -343,7 +361,7 @@ function teller(cast: Cast, card: Card, amongThem = '') {
 /** With it, whether a total stands beside its parts. */
 function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[], boolean] {
   // Who hit a companion did not mean to; who healed one did.
-  const said = teller(cast, card, ' (a companion)');
+  const said = teller(cast, card, true);
   const Who = capital(card.who);
   const sameSide = (id: string) => said.nodeOf(id).hero === card.hero;
   const dealt = parts(
@@ -366,9 +384,12 @@ function damageLines(cast: Cast, card: Card, links: readonly Link[]): [string[],
       : `${Who} dealt no damage to the ${card.hero ? 'monsters' : 'party'}.`,
   ];
   if (amongThem.length) {
+    const also = `${said.They} also dealt ${said.each(totalOf(amongThem))} damage per fight to`;
     const side = card.hero || card.count > 1 ? 'their' : 'its';
     lines.push(
-      `${said.They} also dealt ${said.each(totalOf(amongThem))} damage per fight to ${side} own side: ${said.spread(amongThem, 'to')}.`,
+      amongThem.length === 1
+        ? `${also} ${said.name(amongThem[0].id)}.`
+        : `${also} ${side} own side: ${said.spread(amongThem, 'to')}.`,
     );
   }
   lines.push(
@@ -437,7 +458,8 @@ function turnLines(cast: Cast, card: Card, links: readonly Link[]): string[] {
   );
   const lines: string[] = [];
   if (took.length) {
-    lines.push(`${said.They} took turns away: ${said.spread(took, 'from')} per fight.`);
+    const from = took.map((part) => `${said.name(part.id)} lost ${said.each(part.sum)} turns`);
+    lines.push(`${said.They} kept the other side from acting: ${listed(from)} per fight.`);
   }
   if (lost.length) {
     const to = listed(lost.map((part) => said.name(part.id)));
@@ -517,7 +539,7 @@ export const COLUMNS = [
   { field: 'toZero', head: 'Brought to 0 Hit Points' },
   { field: 'healing', head: 'Hit Points given back' },
   { field: 'raised', head: 'Brought back up from 0' },
-  { field: 'turnsTaken', head: 'Turns taken away' },
+  { field: 'turnsTaken', head: 'Turns the other side lost to them' },
 ] as const;
 
 export interface TableRow {

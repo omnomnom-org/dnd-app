@@ -92,14 +92,14 @@ describe('StoryGraph', () => {
     const key = () => fixture.nativeElement.querySelector('.legend').textContent;
     show();
     expect(key()).not.toContain('given back');
-    expect(key()).not.toContain('Turns taken away');
+    expect(key()).not.toContain('Turns the other side lost');
     show([
       band('hero', 'ogre', 'damage', 40),
       band('hero', 'ogre', 'turns', 0.5),
       band('hero', 'hero', 'heal', 20),
     ]);
     expect(key()).toContain('Hit Points given back');
-    expect(key()).toContain('Turns taken away');
+    expect(key()).toContain('Turns the other side lost to them');
     expect(graph.querySelector('.turns__end')).not.toBeNull();
     expect(graph.querySelector('.arc__line')!.getAttribute('stroke-width')).not.toBeNull();
     expect(graph.querySelector('.number')).not.toBeNull();

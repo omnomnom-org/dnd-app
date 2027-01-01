@@ -138,11 +138,32 @@ describe('castOf', () => {
       'Ash, Fighter 5. At the end standing in 75% of fights, down at 0 Hit Points in 15%, killed in 10%.',
     );
     const dragon = closeCast.cards[4];
-    expect([dragon.title, dragon.sub]).toEqual(['1 × Young Black Dragon', '0.6 of 1 brought down']);
+    expect([dragon.title, dragon.sub]).toEqual([
+      '1 × Young Black Dragon',
+      'brought down in 281 of 500 fights',
+    ]);
     // A card counts even one, as the page does further down; a sentence does not.
     expect(dragon.who).toBe('the Young Black Dragon');
-    expect(dragon.label).toBe('1 × Young Black Dragon. 0.6 of 1 brought down per fight.');
+    expect(dragon.label).toBe('1 × Young Black Dragon. Brought down in 281 of 500 fights.');
   });
+
+  it.each([
+    [1, 0, 0, 'never brought down', 'Never brought down.'],
+    [1, 10, 10, 'brought down in every fight', 'Brought down in every fight.'],
+    [3, 0, 0, 'none brought down', 'none brought down per fight.'],
+    [3, 15, 10, '1.5 of 3 brought down', '1.5 of 3 brought down per fight.'],
+    [3, 30, 10, 'all 3 brought down in every fight', 'All 3 brought down in every fight.'],
+  ])(
+    'says of %i, brought down %i times, in %i fights',
+    (count, fallen, wentDownFights, sub, said) => {
+      const story = made([], {
+        kinds: [['ogre', count]],
+        counts: { ogre: { fallen, wentDownFights } },
+      });
+      const card = castFor(story).cards.at(-1)!;
+      expect([card.sub, card.label]).toEqual([sub, `${count} × Ogre. ${said}`]);
+    },
+  );
 
   it('names somebody without a name by their class, and nobody twice alike', () => {
     const story = made([], { heroes: 5 });
@@ -218,9 +239,7 @@ describe('castOf', () => {
     );
     const cast = castFor(story);
     const { lines } = cardStory(cast, cast.cards.at(-1)!, story.told, story.flows);
-    expect(lines).toContain(
-      'They also dealt 3.0 damage per fight to their own side: 3.0 to one another.',
-    );
+    expect(lines).toContain('They also dealt 3.0 damage per fight to one another.');
     expect(lines).toContain(
       'They took 18.0 damage per fight: 15.0 from H1 and 3.0 from one another.',
     );
@@ -301,6 +320,10 @@ describe('overview', () => {
     const often = made([link('hero', 'ogre', { damage: 100, toZero: 12 })], { heroes: 1 });
     expect(overview(castFor(often), often.flows.links, 'all')[0]).toContain(
       'brought it down 1.2 times.',
+    );
+    const always = made([link('hero', 'ogre', { damage: 100, toZero: 10 })], { heroes: 1 });
+    expect(overview(castFor(always), always.flows.links, 'all')[0]).toContain(
+      'and brought it down in every fight.',
     );
     const many = made([link('hero', 'ogre', { damage: 100, toZero: 25 })], {
       heroes: 1,
@@ -416,13 +439,29 @@ describe('cardStory', () => {
     expect(linesOf(story, 'ogre')).not.toContain(ROUNDED);
   });
 
-  it('says turns taken away, from whom', () => {
+  it('says harm to one companion once, and of a name with its class without a second bracket', () => {
+    const story = made([
+      link('hero', 'ogre', { damage: 100 }),
+      link('hero', 'hero-2', { damage: 30 }),
+    ]);
+    const cast = castFor(story, [hero('Ulfgar', 'Fighter'), hero('Ulfgar', 'Ranger')]);
+    const lines = (i: number) => cardStory(cast, cast.cards[i], story.told, story.flows).lines;
+    expect(lines(0)).toContain(
+      'They also dealt 3.0 damage per fight to their companion Ulfgar (Ranger).',
+    );
+    expect(lines(0)).not.toContain(ROUNDED);
+    expect(lines(1)).toContain(
+      'They took 3.0 damage per fight, all of it from their companion Ulfgar (Fighter).',
+    );
+  });
+
+  it('says who lost turns to them', () => {
     const story = made([
       link('ogre', 'hero', { turnsTaken: 4 }),
       link('ogre', 'hero-2', { turnsTaken: 2 }),
     ]);
     expect(linesOf(story, 'ogre')).toContain(
-      'It took turns away: 0.4 from H1 and 0.2 from H2 per fight.',
+      'It kept the other side from acting: H1 lost 0.4 turns and H2 lost 0.2 turns per fight.',
     );
     expect(linesOf(story, 'hero-2')).toContain('They lost 0.2 turns per fight to the Ogre.');
   });

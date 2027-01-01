@@ -330,6 +330,9 @@ describe('a monster’s part', () => {
       'It acted in 1.0 turns in a fight. It was never brought down.',
     );
     expect(monsterSaid(monster(1, {}), 50)).toBe('It never acted. It was never brought down.');
+    expect(monsterSaid(monster(1, { wentDownFights: 50, fallen: 50 }), 50)).toBe(
+      'It never acted. It was brought down in every fight.',
+    );
   });
 
   it('sums several of a kind, and counts each that fell', () => {
