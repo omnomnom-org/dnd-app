@@ -43,6 +43,8 @@ export interface Card {
   /** How many stand behind it in one fight. */
   count: number;
   title: string;
+  /** The title without a count: a hero's, or the kind of monster. */
+  name: string;
   sub: string;
   /** As a sentence names it, in lower case where it starts with "the". */
   who: string;
@@ -94,6 +96,7 @@ function heroCard(hero: Fighter, title: string, i: number, runs: number): Card {
     ids: [heroNode(i)],
     count: 1,
     title,
+    name: title,
     sub,
     who: hero.name ? title : `the ${title}`,
     ends: ends.filter((end) => end.share > 0),
@@ -139,6 +142,7 @@ function monsterCard(
     ids,
     count,
     title,
+    name: title,
     sub,
     who,
     ends: ends.filter((end) => end.share > 0),
@@ -157,7 +161,7 @@ export function cardsOf({ runs, monsters }: Told, heroes: readonly Fighter[]): C
   const kinds = monsters.map(({ slug, name, count, node }) => {
     const title = `${count} × ${name}`;
     const who = `the ${count > 1 ? title : name}`;
-    return monsterCard(slug, title, who, [slug], count, node, runs);
+    return { ...monsterCard(slug, title, who, [slug], count, node, runs), name };
   });
   return [...heroCards, ...kinds];
 }

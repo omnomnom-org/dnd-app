@@ -19,7 +19,7 @@ const foe = (slug: string, name: string, count: number) => ({
 });
 const told = {
   runs: 500,
-  monsters: [foe('ogre', 'Ogre', 4), foe('wyvern', 'Wyvern', 1)],
+  monsters: [foe('ogre', 'Ogre', 4), foe('wyvern', 'Wyvern', 1), foe('worg', 'Worg', 2)],
 } as unknown as Told;
 const cards = cardsOf(told, [hero('Bo'), hero('', 'Wizard'), hero('Bo', 'Cleric')]);
 
@@ -101,9 +101,12 @@ describe('the better fights set against the worse, in words', () => {
     expect(found.lists!.first.map((side) => [side.title, side.lines.map((l) => l.said)])).toEqual([
       [
         'Seen more often in the better fights',
-        ['Bo (Rogue) took their turn before the first Ogre.'],
+        ['Bo (Rogue) was ahead of every Ogre in the turn order.'],
       ],
-      ['Seen more often in the worse fights', ['The Wizard took their turn before the Wyvern.']],
+      [
+        'Seen more often in the worse fights',
+        ['The Wizard was ahead of the Wyvern in the turn order.'],
+      ],
     ]);
     expect(found.nothing).toBe('');
     expect(found.lists!.first[0].lines[0].bars).toEqual([
@@ -125,22 +128,14 @@ describe('the better fights set against the worse, in words', () => {
   it('says whether openings worked, by creature, and only that of them', () => {
     const found = view([
       ...opening('hero-3', 'Bless', 300, 20),
-      ...opening('ogre', 'Greatclub', 280, 20),
-      ...opening('wyvern', 'Sting', 260, 20),
+      ...opening('ogre', 'Greatclub', 80, 70),
+      ...opening('wyvern', 'Sting', 60, 60),
     ]);
     expect(found.lists!.first).toEqual([]);
     expect(found.lists!.worked.map((c) => [c.title, c.lines.map((line) => line.said)])).toEqual([
-      [
-        'Bo (Cleric)',
-        ['When Bo (Cleric) opened with Bless, it took effect on at least one monster.'],
-      ],
-      [
-        '4 × Ogre',
-        [
-          'When the first of the 4 × Ogre to act opened with Greatclub, it took effect on at least one hero.',
-        ],
-      ],
-      ['Wyvern', ['When the Wyvern opened with Sting, it took effect on at least one hero.']],
+      ['Bo (Cleric)', ['When Bo (Cleric) opened with Bless, it damaged or hindered a monster.']],
+      ['4 × Ogre', ['The first Ogre to act opened with Greatclub: it damaged or hindered a hero.']],
+      ['Wyvern', ['When the Wyvern opened with Sting, it damaged or hindered a hero.']],
     ]);
   });
 
@@ -149,22 +144,45 @@ describe('the better fights set against the worse, in words', () => {
       fact('open', 'hero-2', 'Sleep', 200, 50),
       fact('caught2', 'hero-2', 'Sleep', 150, 10),
       fact('open', 'ogre', 'Web', 200, 50),
-      fact('landed', 'ogre', 'Web', 160, 10),
+      fact('landed', 'ogre', 'Web', 40, 40),
       fact('open', 'hero', 'Net', 200, 50),
       fact('landed', 'hero', 'Net', 140, 10),
       fact('open', 'wyvern', 'Roar', 200, 50),
-      fact('caught2', 'wyvern', 'Roar', 120, 10),
+      fact('caught2', 'wyvern', 'Roar', 40, 30),
     ]);
     expect(said(found)).toEqual(
       expect.arrayContaining([
         'When the Wizard opened with Sleep, it caught two or more monsters.',
-        'When the first of the 4 × Ogre to act opened with Web, it took effect on at least one hero.',
-        'When Bo (Rogue) opened with Net, it took effect on at least one monster.',
+        'The first Ogre to act opened with Web: it damaged or hindered a hero.',
+        'When Bo (Rogue) opened with Net, it damaged or hindered a monster.',
         'When the Wyvern opened with Roar, it caught two or more heroes.',
       ]),
     );
     const sleep = found.lists!.worked.find((c) => c.title === 'Wizard')!.lines[0];
     expect(sleep.bars.map((bar) => bar.count)).toEqual(['150 of 200', '10 of 50']);
+  });
+
+  it('speaks of two of a kind as of several', () => {
+    const found = view([
+      fact('before', 'hero', 'worg', 300, 20),
+      ...opening('worg', 'Bite', 80, 70),
+    ]);
+    expect(said(found)).toEqual([
+      'Bo (Rogue) was ahead of every Worg in the turn order.',
+      'The first Worg to act opened with Bite: it damaged or hindered a hero.',
+    ]);
+    expect(found.lists!.worked[0].title).toBe('2 × Worg');
+  });
+
+  it('says why nothing is listed where all that differs runs against its own side', () => {
+    const found = view([
+      ...opening('hero', 'Fireball', 80, 70),
+      ...opening('wyvern', 'Roar', 300, 20),
+    ]);
+    expect(found.lists).toBeNull();
+    expect(found.nothing).toBe(
+      'Nothing is listed: the only openings that differ enough worked more often when their own side did worse, and that says more about how the fight stood than about the opening.',
+    );
   });
 
   it('says none and next to none as the rest of the page does', () => {
@@ -190,14 +208,17 @@ describe('the better fights set against the worse, in words', () => {
   });
 
   it.each([
-    ['one fight', [1, 0, 0, 0, 0, 0]],
-    ['all won alike', [500, 0, 0, 0, 0, 0]],
-    ['29 against the rest', [0, 0, 0, 0, 471, 29]],
-  ])('says that there is nothing to set against each other: %s', (_, steps) => {
+    [[1, 0, 0, 0, 0, 0], 'only one fight is counted'],
+    [[25, 0, 0, 0, 25, 0], 'only 50 fights are counted'],
+    [[30, 0, 0, 0, 29, 0], 'only 59 fights are counted'],
+    [[31, 0, 0, 0, 29, 0], '31 of 60 fights ended the same way'],
+    [[500, 0, 0, 0, 0, 0], 'all 500 fights ended the same way'],
+    [[0, 0, 0, 0, 471, 29], '471 of 500 fights ended the same way'],
+  ])('says why the ladder %j gives nothing to set against each other', (steps, why) => {
     const found = compareView(facts([]), steps, cards, true);
     expect([found.lead, found.lists]).toEqual(['', null]);
     expect(found.nothing).toBe(
-      'There is nothing to set against each other here: that takes two groups of at least 30 fights each, and the fights counted here do not split that way. What happened most often is told below.',
+      `There is nothing to set against each other here: ${why}, and a comparison needs at least 30 fights on each side. What happened most often is told below.`,
     );
     expect(compareView(facts([]), steps, cards, false).nothing).not.toContain('told below');
   });

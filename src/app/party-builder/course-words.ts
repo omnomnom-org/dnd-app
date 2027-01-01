@@ -44,10 +44,10 @@ interface Who {
 }
 
 function whoIs(card: Card): Who {
-  const name = card.hero ? card.title : card.title.slice(card.title.indexOf('×') + 2);
+  const { hero, name } = card;
   const one = card.count === 1;
   const subject = one ? capital(card.who) : `One ${name}`;
-  return { hero: card.hero, one, name, subject };
+  return { hero, one, name, subject };
 }
 
 /** What a row says; `null` for one that this page does not tell, or not of this creature. */
@@ -78,13 +78,10 @@ const ENDED = [
   ['undecided', 'The fight was stopped, still undecided.'],
 ] as const;
 
-const LISTED =
-  'Listed is what at least one fight in four saw: who took the first turn, who went down, was killed or brought back up, which monsters were brought down, lost turns, how fights ended, and the big deeds, that is spells that use a slot and abilities that are no plain weapon attack.';
-
 const introOf = (runs: number) =>
   runs === 1
     ? 'Only one fight is counted, so each line is something that happened in it. Listed are who took the first turn, who went down, was killed or brought back up, which monsters were brought down, lost turns, how it ended, and the big deeds, that is spells that use a slot and abilities that are no plain weapon attack.'
-    : `Each line says in how many of the ${runs} fights it happened, in that round. ${LISTED} Each line is counted on its own: no one fight need have had them all.`;
+    : `Each line says in how many of the ${runs} fights it happened in that round, if that was one in four or more. Plain weapon attacks are not listed. The lines are counted one by one: no one fight need have had them all.`;
 
 function stillGoing(round: number, going: number, runs: number): string {
   if (!going) return '';
@@ -117,7 +114,8 @@ export function courseView(
   const linesOf = (rows: readonly RoundEvent[]) =>
     rows.flatMap((row) => {
       const node = who.get(row.who);
-      const said = node && often(row.fights) ? SAID[row.what]?.(node, row.deed) : null;
+      const told = node && often(row.fights) && Object.hasOwn(SAID, row.what);
+      const said = told ? SAID[row.what](node, row.deed) : null;
       return said ? [line(said, row.fights)] : [];
     });
   const endings = (round: number) =>

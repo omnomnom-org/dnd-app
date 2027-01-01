@@ -71,6 +71,9 @@ describe('what happened most often, in words', () => {
       row('bigDeed', 'hero', 40),
       row('hurtAllStanding', 'wyvern', 40),
       row('later', 'hero', 40),
+      // Names that every object has are no rows either.
+      row('constructor', 'hero', 40),
+      row('toString', 'hero', 40),
       row('killed', 'nobody', 40),
     ];
     expect(said(view(rows), 0)).toEqual(['Bo went down to 0 Hit Points.']);
@@ -165,10 +168,10 @@ describe('what happened most often, in words', () => {
 
   it('says that the lines are counted one by one', () => {
     expect(view([row('killed', 'hero', 40)]).intro).toContain(
-      'in how many of the 100 fights it happened, in that round.',
+      'in how many of the 100 fights it happened in that round, if that was one in four or more.',
     );
     expect(view([row('killed', 'hero', 40)]).intro).toContain(
-      'Each line is counted on its own: no one fight need have had them all.',
+      'The lines are counted one by one: no one fight need have had them all.',
     );
   });
 

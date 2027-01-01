@@ -180,6 +180,46 @@ describe('which facts set the two groups apart', () => {
     }
   });
 
+  const told = (list: Fact[]) =>
+    compare(facts(list), ladder())!.worked.map((c) => [
+      c.node,
+      c.list.map((contrast) => `${contrast.fact.kind} ${contrast.fact.b}`),
+    ]);
+
+  it('shows a hero’s opening only where it worked more often in the better fights', () => {
+    const list = [
+      // Further apart than the two after them, and they take none of the two places.
+      ...opening('hero', 'Fireball', 5, 95),
+      ...opening('hero', 'Web', 10, 90),
+      ...opening('hero', 'Sleep', 60, 20),
+      ...opening('hero', 'Dash', 50, 20),
+    ];
+    expect(told(list)).toEqual([['hero', ['landed Sleep', 'landed Dash']]]);
+    expect(told(opening('hero-2', 'Fireball', 51, 99))).toEqual([]);
+    expect(compare(facts(opening('hero-2', 'Fireball', 51, 99)), ladder())!.backwards).toBe(true);
+    expect(compare(facts(opening('hero-2', 'Fireball', 99, 51)), ladder())!.backwards).toBe(false);
+  });
+
+  it('shows a monster’s opening only where it worked more often in the worse fights', () => {
+    const list = [...opening('wyvern', 'Roar', 51, 21), ...opening('troll', 'Rend', 21, 52)];
+    expect(told(list)).toEqual([['troll', ['landed Rend']]]);
+    expect(compare(facts(list), ladder())!.backwards).toBe(true);
+  });
+
+  it.each([
+    ['hero', [60, 20], [5, 70]],
+    ['wyvern', [20, 60], [70, 5]],
+  ])(
+    'lets what took hold stand in where what caught two runs against its side: %s',
+    (node, [better, worse], [twoBetter, twoWorse]) => {
+      const list = [
+        ...opening(node, 'Sleep', better, worse),
+        fact('caught2', node, 'Sleep', twoBetter, twoWorse),
+      ];
+      expect(told(list)).toEqual([[node, ['landed Sleep']]]);
+    },
+  );
+
   // Ten numbers of each sample, added up from the three raw answers outside the page.
   it('finds in the close fight what its numbers say', () => {
     const story = sample(CLOSE_STEPS);

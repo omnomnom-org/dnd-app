@@ -907,7 +907,7 @@ describe('FightResult', () => {
         );
         const line = compared()!.querySelector('li')!;
         expect(line.querySelector('p')!.textContent).toMatch(
-          / took their turn before the Young Black Dragon\.$/,
+          / was ahead of the Young Black Dragon in the turn order\.$/,
         );
         expect(line.querySelectorAll('.pair')).toHaveLength(2);
         const pairs = all('app-story-compare li:first-child .pair').slice(0, 2);
@@ -917,15 +917,21 @@ describe('FightResult', () => {
           pair.querySelector('.mark')!.classList.contains('mark--better'),
         );
         expect(marks).toEqual([true, false]);
-        const bar = line.querySelector<HTMLElement>('.mark--worse')!;
-        expect(parseFloat(bar.style.width)).toBeGreaterThan(0);
-        expect(bar.closest('[aria-hidden="true"]')).not.toBeNull();
+        // Each bar is as long as the share its count makes.
+        const bars = [...line.querySelectorAll('.pair')];
+        expect(bars).toHaveLength(2);
+        for (const pair of bars) {
+          const [, n, of] = /(\d+) of (\d+)$/.exec(pair.textContent!.trim())!;
+          const mark = pair.querySelector<HTMLElement>('.mark')!;
+          expect(parseFloat(mark.style.width)).toBeCloseTo((100 * Number(n)) / Number(of), 3);
+          expect(mark.closest('[aria-hidden="true"]')).not.toBeNull();
+        }
       });
 
       it('says in view that of an opening only whether it worked is compared, and why', () => {
         see();
         const why =
-          'An opening is the first thing somebody aimed at the other side, in the first turn they could act in. What they pick depends on how the fight stands, so only whether it worked is compared.';
+          'An opening is the first thing somebody aimed at the other side, in the first turn they could act in. What they pick depends on how the fight stands, so only whether it worked is compared. It does not say that another opening would do worse.';
         const parts = all('app-story-compare h4, app-story-compare h4 + p');
         expect(parts[parts.indexOf('Whether their opening worked') + 1]).toBe(why);
         expect(compared()!.querySelector('details')).toBeNull();
@@ -935,6 +941,10 @@ describe('FightResult', () => {
         for (const line of openings) expect(line).toMatch(/^When .+ opened with .+, it /);
         const text = compared()!.textContent!;
         expect(text).toContain('counting cannot say why.');
+        // What is left out is said, with the reason.
+        expect(text.replace(/\s+/g, ' ')).toContain(
+          'Openings that worked more often when their own side did worse are left out: that says more about how the fight stood than about the opening.',
+        );
         expect(text).not.toMatch(/should|better to|advice|recommend|mistake/i);
       });
 
@@ -951,9 +961,19 @@ describe('FightResult', () => {
         expect(compared()!.textContent).toContain('What happened most often is told below.');
         expect(compared()!.querySelector('h4, li')).toBeNull();
         expect(events()!.textContent).toContain('went down to 0 Hit Points.');
-        expect(events()!.textContent).toMatch(/\d+ more that happened in at least one fight/);
+        const folded = [...events()!.querySelectorAll('details.round details')];
+        expect(folded.length).toBeGreaterThan(0);
+        for (const more of folded) {
+          expect(more.querySelector('summary')!.textContent).toMatch(
+            /\d+ more that happened in at least one fight/,
+          );
+          const said = parseInt(more.querySelector('summary')!.textContent!, 10);
+          expect(said).toBe(more.querySelectorAll('li').length);
+        }
         see({ ...LOST_STEPS[2], course: undefined }, LOST_SIDES as unknown as typeof CLOSE_SIDES);
-        expect(compared()!.textContent).toContain('do not split that way.');
+        expect(compared()!.textContent).toContain(
+          'fights ended the same way, and a comparison needs at least 30 fights on each side.',
+        );
         expect(compared()!.textContent).not.toContain('told below');
       });
 
@@ -963,6 +983,12 @@ describe('FightResult', () => {
         expect(links().join()).not.toContain('Better and worse');
         see({ ...CLOSE_STEPS[2], course: undefined });
         expect([compared() !== null, events()]).toEqual([true, null]);
+      });
+
+      it('leaves both out where the story counts a creature that was not among those fought', () => {
+        see(CLOSE_STEPS[2], { ...CLOSE_SIDES, enemies: CLOSE_SIDES.enemies.slice(0, 1) });
+        expect([compared(), events()]).toEqual([null, null]);
+        expect(links().join()).not.toContain('Better and worse');
       });
 
       it('leaves both out where the heroes are not those of the answer', () => {

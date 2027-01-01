@@ -69,7 +69,7 @@ export class StoryPairs {
       <p>
         An opening is the first thing somebody aimed at the other side, in the first turn they could
         act in. What they pick depends on how the fight stands, so only whether it worked is
-        compared.
+        compared. It does not say that another opening would do worse.
       </p>
       <div class="columns">
         @for (creature of lists.worked; track $index) {
@@ -85,9 +85,10 @@ export class StoryPairs {
       <p class="hint">
         These things went together with the better or the worse fights; counting cannot say why.
         Shown are only differences of 15 points or more that chance alone would seldom give, and
-        only the largest of them. The number after “of” counts the fights in which the thing could
-        happen: every fight of that group for who acted first, and for an opening the fights in
-        which they opened with it.
+        only the largest of them. Openings that worked more often when their own side did worse are
+        left out: that says more about how the fight stood than about the opening. The number after
+        “of” counts the fights in which the thing could happen: every fight of that group for who
+        acted first, and for an opening the fights in which they opened with it.
       </p>
     } @else {
       <p>{{ view().nothing }}</p>

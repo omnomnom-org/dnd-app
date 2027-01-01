@@ -10,6 +10,7 @@ const card = (id: string, hero: boolean, title: string): Card => ({
   ids: [id],
   count: 1,
   title,
+  name: title,
   sub: hero ? 'Fighter 5' : '1.0 of 1 brought down',
   who: title,
   ends: [{ mark: 'up', share: 1 }],

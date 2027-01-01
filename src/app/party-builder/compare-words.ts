@@ -3,7 +3,7 @@
 // an opening whether it worked. Neither is said as the reason a fight went one
 // way or the other.
 
-import { Comparison, Contrast, Share, compare } from '../core/party/party-compare';
+import { Comparison, Contrast, LEAST, Share, compare } from '../core/party/party-compare';
 import { Facts } from '../core/party/party-story';
 import { Card, capital, shareSaid } from './story-say';
 
@@ -75,37 +75,6 @@ function groups({ cut, better, worse }: Comparison, undecided: number) {
   return { names: [first, second] as const, lead };
 }
 
-/** Who a sentence about a node speaks of. */
-interface Who {
-  /** As a heading. */
-  title: string;
-  /** What opened: a hero, the monster, or the first of its kind to act. */
-  opener: string;
-  /** What it opened against, one and several. */
-  others: readonly [string, string];
-  /** As one of a kind is named after "before". */
-  first: string;
-}
-
-const MONSTERS = ['monster', 'monsters'] as const;
-const HEROES = ['hero', 'heroes'] as const;
-
-function whoIs(card: Card): Who {
-  if (card.hero) {
-    return { title: card.title, opener: card.who, others: MONSTERS, first: card.who };
-  }
-  // A kind of monster's title is "4 × Ogre".
-  const name = card.title.slice(card.title.indexOf('×') + 2);
-  return card.count > 1
-    ? {
-        title: card.title,
-        opener: `the first of the ${card.title} to act`,
-        others: HEROES,
-        first: `the first ${name}`,
-      }
-    : { title: name, opener: card.who, others: HEROES, first: card.who };
-}
-
 function lineOf(said: string, names: readonly [string, string], of: Contrast): Line {
   const bar = ({ n, of: all }: Share, group: string): Bar => ({
     group,
@@ -116,15 +85,38 @@ function lineOf(said: string, names: readonly [string, string], of: Contrast): L
   return { said, bars: [bar(of.better, names[0]), bar(of.worse, names[1])] };
 }
 
-function workedLine(who: Who, contrast: Contrast, names: readonly [string, string]): Line {
+/** The heading over a creature's openings: "4 × Ogre", but one monster by its name alone. */
+const headingOf = (card: Card) => (card.count > 1 ? card.title : card.name);
+
+function workedLine(card: Card, contrast: Contrast, names: readonly [string, string]): Line {
   const { kind, b: deed } = contrast.fact;
-  const [one, several] = who.others;
+  const [one, several] = card.hero ? ['monster', 'monsters'] : ['hero', 'heroes'];
+  // What `landed` counts: Hit Points lost, or a condition or a hindrance that took hold.
   const did =
-    kind === 'caught2'
-      ? `it caught two or more ${several}`
-      : `it took effect on at least one ${one}`;
-  return lineOf(`When ${who.opener} opened with ${deed}, ${did}.`, names, contrast);
+    kind === 'caught2' ? `it caught two or more ${several}` : `it damaged or hindered a ${one}`;
+  const said =
+    card.count > 1
+      ? `The first ${card.name} to act opened with ${deed}: ${did}.`
+      : `When ${card.who} opened with ${deed}, ${did}.`;
+  return lineOf(said, names, contrast);
 }
+
+/** Why the fights do not split into two groups. */
+function noSplit(ladder: readonly number[]): string {
+  const runs = ladder.reduce((sum, fights) => sum + fights, 0);
+  const need = `a comparison needs at least ${LEAST} fights on each side`;
+  if (runs === 1) return `only one fight is counted, and ${need}`;
+  if (runs < 2 * LEAST) return `only ${runs} fights are counted, and ${need}`;
+  const most = Math.max(...ladder);
+  const same = most === runs ? `all ${runs}` : `${most} of ${runs}`;
+  return `${same} fights ended the same way, and ${need}`;
+}
+
+/** Why no line is listed although there are two groups. */
+const nothingListed = (backwards: boolean) =>
+  backwards
+    ? 'Nothing is listed: the only openings that differ enough worked more often when their own side did worse, and that says more about how the fight stood than about the opening.'
+    : 'Nothing stood out: nothing compared in at least 30 fights of each group differs by 15 points or more and by more than chance would give.';
 
 /** `runs` fights and their facts, said; `told` is whether what happened most often follows. */
 export function compareView(
@@ -139,17 +131,19 @@ export function compareView(
     return {
       lead: '',
       lists: null,
-      nothing: `There is nothing to set against each other here: that takes two groups of at least 30 fights each, and the fights counted here do not split that way.${below}`,
+      nothing: `There is nothing to set against each other here: ${noSplit(ladder)}.${below}`,
     };
   }
   const { names, lead } = groups(found, ladder[3]);
-  const who = new Map(cards.map((card) => [card.id, whoIs(card)]));
+  const cardOf = new Map(cards.map((card) => [card.id, card]));
 
   const side = (title: string, list: readonly Contrast[]): Side => ({
     title,
     lines: list.map((contrast) => {
       const { a, b } = contrast.fact;
-      const said = `${capital(who.get(a)!.opener)} took their turn before ${who.get(b)!.first}.`;
+      const foe = cardOf.get(b)!;
+      const behind = foe.count > 1 ? `every ${foe.name}` : foe.who;
+      const said = `${capital(cardOf.get(a)!.who)} was ahead of ${behind} in the turn order.`;
       return lineOf(said, names, contrast);
     }),
   });
@@ -159,15 +153,13 @@ export function compareView(
     side('Seen more often in the worse fights', worse),
   ];
   const worked = found.worked.map(({ node, list }) => ({
-    title: who.get(node)!.title,
-    lines: list.map((contrast) => workedLine(who.get(node)!, contrast, names)),
+    title: headingOf(cardOf.get(node)!),
+    lines: list.map((contrast) => workedLine(cardOf.get(node)!, contrast, names)),
   }));
   const some = better.length + worse.length + worked.length > 0;
   return {
     lead,
     lists: some ? { first: better.length + worse.length ? first : [], worked } : null,
-    nothing: some
-      ? ''
-      : 'Nothing stood out: nothing compared in at least 30 fights of each group differs by 15 points or more and by more than chance would give.',
+    nothing: some ? '' : nothingListed(found.backwards),
   };
 }

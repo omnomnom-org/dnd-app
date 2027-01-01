@@ -124,9 +124,12 @@ export interface Comparison {
   first: { better: Contrast[]; worse: Contrast[] };
   /**
    * By creature, of each of its openings `landed` or `caught2` of the fights with that
-   * opening, whichever differs more.
+   * opening, whichever differs more; only what worked more often when its own side did
+   * better.
    */
   worked: { node: string; list: Contrast[] }[];
+  /** Whether an opening differed enough and is left out for running against its own side. */
+  backwards: boolean;
 }
 
 /** One for each hero, and a few for each side. */
@@ -137,10 +140,18 @@ function firstOf(kept: readonly Contrast[]): Comparison['first'] {
   return { better: side(1), worse: side(-1) };
 }
 
-function workedOf(kept: readonly Contrast[]): Comparison['worked'] {
-  // `kept` has the furthest apart first: so come the creatures, and each one's openings.
+/** The simulator numbers the heroes' nodes `hero`, `hero-2`, …; a monster's is its slug. */
+const isHero = (node: string) => /^hero(-\d+)?$/.test(node);
+
+/** Whether an opening worked more often when the side of who made it did better. */
+const forItsSide = (c: Contrast) => apart(c) * (isHero(c.fact.a) ? 1 : -1) > 0;
+
+function workedOf(openings: readonly Contrast[]): Comparison['worked'] {
+  // The furthest apart come first: so come the creatures, and each one's openings.
   const creatures = new Map<string, Map<string, Contrast>>();
-  for (const contrast of kept.filter((c) => c.fact.kind !== 'before')) {
+  // How often an opening works depends on how the fight stood (a Fireball catches one foe where
+  // another spell already holds the rest), so one that runs against its own side is not told.
+  for (const contrast of openings.filter(forItsSide)) {
     const { a, b } = contrast.fact;
     const deeds = creatures.get(a) ?? new Map<string, Contrast>();
     creatures.set(a, deeds.set(b, deeds.get(b) ?? contrast));
@@ -155,11 +166,13 @@ export function compare(facts: Facts, ladder: readonly number[]): Comparison | n
   const cut = cutOf(ladder);
   if (cut === null) return null;
   const kept = contrasts(facts, ladder, cut);
+  const openings = kept.filter((c) => c.fact.kind !== 'before');
   return {
     cut,
     better: total(ladder.slice(0, cut)),
     worse: total(ladder.slice(cut)),
     first: firstOf(kept),
-    worked: workedOf(kept),
+    worked: workedOf(openings),
+    backwards: !openings.every(forItsSide),
   };
 }
