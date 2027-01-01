@@ -20,7 +20,11 @@ const UPSTREAM = 'https://dnd-app-sim/api/v1';
 const BODY_LIMIT = 64 * 1024;
 const MAX_RUNS = 300;
 /** What a fight request may hold at the top. The body that goes on is built from these. */
-const FIGHT_FIELDS = ['party', 'enemies', 'challenge', 'runs', 'seed', 'story'];
+const FIGHT_FIELDS = ['party', 'enemies', 'challenge', 'runs', 'seed', 'story', 'storyFights'];
+/** The fights that one request may ask for round by round. */
+const MAX_PICKS = 3;
+/** The simulator's largest seed, and its last run of one. */
+const PICK_MOST = { seed: 4_294_967_295, run: 1999 };
 const LIST_KEYS = ['q', 'limit'];
 /** The page asks for this many monsters at most. */
 const LIST_LIMIT = 20;
@@ -169,6 +173,18 @@ async function textWithinLimit(request: Request): Promise<string | null> {
   return text + decoder.decode();
 }
 
+const isCount = (value: unknown, most: number) =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= most;
+
+// A seed and a run and nothing else: see the simulator's `StoryFightPick`.
+const isPick = (value: unknown) =>
+  isObject(value) &&
+  Object.keys(value).every((key) => Object.hasOwn(PICK_MOST, key)) &&
+  Object.entries(PICK_MOST).every(([key, most]) => isCount(value[key], most));
+
+const arePicks = (value: unknown) =>
+  Array.isArray(value) && value.length > 0 && value.length <= MAX_PICKS && value.every(isPick);
+
 // The body that goes on, or the refusal.
 async function fightBody(request: Request): Promise<string | Response> {
   const notAnObject = () => problem(400, 'not-an-object', 'The body must be a JSON object.');
@@ -187,6 +203,10 @@ async function fightBody(request: Request): Promise<string | Response> {
     if (typeof runs !== 'number' || !Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS) {
       const detail = `runs must be a whole number from 1 to ${MAX_RUNS}.`;
       return problem(400, 'runs-out-of-range', detail);
+    }
+    if (body['storyFights'] !== undefined && !arePicks(body['storyFights'])) {
+      const detail = `storyFights must be 1 to ${MAX_PICKS} fights, each a seed and a run.`;
+      return problem(400, 'story-fights-out-of-range', detail);
     }
     // Writing it out again fails too, for a body nested very deeply.
     return JSON.stringify({ ...body, includeLog: false });

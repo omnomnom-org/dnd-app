@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   MemberResult,
@@ -22,6 +30,8 @@ import { PlayState } from '../core/party/party.service';
 import { SpellLists } from '../core/party/spell-lists';
 import { LoadError } from '../shared/browse/load-error';
 import { raisePhrase } from './feats-part';
+import { picksFor } from './fight-picks';
+import { FightsPlace } from './fights-place';
 import { FightSince } from './fight-since';
 import { Between } from './old-result';
 import { PageLink, PageLinks } from './page-links';
@@ -70,6 +80,7 @@ function classLevel(hero?: Hero): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FightSince,
+    FightsPlace,
     LoadError,
     PageLinks,
     RouterLink,
@@ -136,6 +147,7 @@ export class FightResult {
         ]
       : []),
     ...(this.who() ? [{ id: 'results-who', text: 'Who did what to whom' }] : []),
+    ...(this.fights() ? [{ id: 'results-fights', text: 'Fights to look at' }] : []),
     { id: 'results-each', text: 'Each character' },
     { id: 'results-trust', text: 'Can I trust it?' },
   ]);
@@ -234,6 +246,33 @@ export class FightResult {
     return story?.facts && cards
       ? compareView(story.facts, story.ladder, cards, !!this.events())
       : null;
+  });
+
+  /** A result whose fights the simulator does not tell. */
+  protected readonly goneFor = signal<PartyResult | null>(null);
+
+  /** "Fights to look at"; `null` where there is none to show. */
+  protected readonly fights = computed(() => {
+    const result = this.result();
+    const told = this.story();
+    const cards = this.cards();
+    const played = this.standing()?.played;
+    if (!result?.story || !told || !cards || !played || this.goneFor() === result) return null;
+    const picks = picksFor(result.story);
+    if (!picks.length) return null;
+    const opening =
+      picks.length > 1
+        ? `Real fights out of the ${told.runs}, one for each ending worth a look. Each`
+        : `A real fight out of the ${told.runs}. It`;
+    return {
+      retelling: { heroes: played.heroes, fight: played.fight, result, picks },
+      ladder: told.ladder,
+      runs: told.runs,
+      cards,
+      intro: `${opening} stands for itself: another fight with the same ending went differently in its details.`,
+      // About what it takes, so that little moves when it comes.
+      height: 420 + cards.length * 36,
+    };
   });
 
   /** Sentences about the size of the fight, as far as the answer says it. */

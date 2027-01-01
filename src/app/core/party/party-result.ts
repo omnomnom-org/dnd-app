@@ -111,6 +111,8 @@ export interface PartyResult {
   fight: FightFacts;
   /** How the fights went; `null` where the simulator does not tell. */
   story: Story | null;
+  /** The version of the simulator's rules; `null` where it does not tell. */
+  rules: number | null;
 }
 
 type Json = Record<string, unknown>;
@@ -342,6 +344,7 @@ export function readAnswer(body: unknown): PartyResult | null {
     members: members.map(memberOf),
     fight: fightOf(answer),
     story: readStory(answer['story'], runs, wins),
+    rules: num(obj(answer['engine'])['rulesVersion']),
   };
 }
 

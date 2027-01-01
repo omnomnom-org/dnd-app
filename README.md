@@ -126,7 +126,8 @@ Six Pages Functions (`functions/_lib/party-proxy.ts`) take the page's requests t
 `wrangler.toml`. The simulator adds its own key and keeps the limits per visitor.
 
 - `POST /api/party/simulate` plays a fight: JSON of at most 64 KB, from this site only, with
-  no field but `party`, `enemies`, `challenge`, `runs` (1 to 300) and `seed`.
+  no field but `party`, `enemies`, `challenge`, `runs` (1 to 300), `seed`, `story` and
+  `storyFights` (one to three fights to tell round by round, each a `seed` and a `run`).
 - `GET /api/party/monsters` searches the monster list (`q`, and `limit` up to 20), from this
   site only. Adding the first character asks it for one monster, which wakes the simulator.
 - `GET /api/party/spells` reads the spell list of one class and level (`class` and `level`,

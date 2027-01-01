@@ -1,0 +1,152 @@
+@use 'story-marks';
+
+@include story-marks.part;
+@include story-marks.folds;
+
+.one {
+  border-style: dashed;
+  white-space: normal;
+}
+
+// The rounds scroll sideways in this box alone; the names stay where they are.
+.map {
+  // Holds the words that are only heard, so that they cannot widen the page.
+  position: relative;
+  overflow-x: auto;
+}
+table {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+thead th {
+  color: var(--text-muted);
+  font-weight: 600;
+  text-align: center;
+}
+thead td,
+tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+tbody th {
+  box-sizing: border-box;
+  width: 9rem;
+  min-width: 5.5rem;
+  max-width: 9rem;
+  padding: 0 var(--space-2) 0 0;
+  text-align: left;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+tbody td {
+  width: 3.25rem;
+  min-width: 2rem;
+  padding: 2px 1px;
+  background: var(--surface-2);
+}
+// The heroes above, the monsters below.
+.hero + .foe > * {
+  border-top: 2px solid var(--border-strong);
+}
+.signs {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  min-height: 1rem;
+}
+.no-sign {
+  width: 14px;
+}
+.count {
+  min-width: 0.875rem;
+  padding: 0 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+.hp {
+  display: block;
+  height: 5px;
+  margin: 2px 3px 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+
+  > span {
+    display: block;
+    height: 100%;
+    forced-color-adjust: none;
+    print-color-adjust: exact;
+  }
+}
+.hp__party {
+  background: var(--chart-party);
+}
+// Striped, so that the two sides are not told apart by colour alone.
+.hp__foe {
+  background: repeating-linear-gradient(135deg, var(--chart-foe) 0 3px, transparent 3px 5px);
+}
+@media (forced-colors: active) {
+  .hp__party {
+    background: CanvasText;
+  }
+  .hp__foe {
+    background: repeating-linear-gradient(135deg, CanvasText 0 3px, Canvas 3px 5px);
+  }
+}
+@media (max-width: 38rem) {
+  tbody th {
+    width: 5.5rem;
+    max-width: 5.5rem;
+  }
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .hp {
+    width: 1.875rem;
+    margin: 0;
+  }
+  .hp__party {
+    width: 60%;
+  }
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+
+  ul {
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-4);
+  }
+}
+@media print {
+  .map {
+    overflow: visible;
+  }
+}

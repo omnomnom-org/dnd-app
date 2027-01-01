@@ -7,6 +7,8 @@ import { Json, arr, obj, str } from './read-json';
 
 /** The ways a fight can end, from the best for the party to the worst. */
 export const LADDER_STEPS = 6;
+/** The id of the hero at a place in the party, as the simulator gives them out. */
+export const heroNode = (i: number) => (i ? `hero-${i + 1}` : 'hero');
 
 const NODE_FIELDS = [
   'came',
@@ -99,6 +101,20 @@ export interface RoundEvent {
   fights: number;
 }
 
+/** One fight of an ending that the answer names, so that it can be played again. */
+export interface Example {
+  /** The row of the ladder. */
+  step: number;
+  /** The seed it was counted under, and which of that seed's fights it is, from 0. */
+  seed: number;
+  run: number;
+  rounds: number;
+  /** Which of all the fights counted it is, from 1. */
+  number: number;
+  /** The fights of the answer it comes from that ended this way. */
+  fights: number;
+}
+
 export interface Story {
   /** Fights by how they ended, best first. */
   ladder: number[];
@@ -110,9 +126,11 @@ export interface Story {
   flows?: Flows;
   facts?: Facts;
   course?: RoundEvent[];
+  /** One fight for each ending that one of the answers named one for, in the ladder's order. */
+  examples?: Example[];
 }
 
-const count = (value: unknown): value is number =>
+export const count = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 const isObject = (value: unknown) => typeof value === 'object' && value !== null;
@@ -306,6 +324,28 @@ function eventsOf(value: unknown, story: Story, runs: number): RoundEvent[] | nu
   return read.every((row) => row !== null) ? read : null;
 }
 
+function exampleOf(value: unknown, story: Story, runs: number): Example | null {
+  const raw = obj(value);
+  const { step, seed, run, rounds } = raw;
+  const whole =
+    [step, seed, run, rounds].every(count) &&
+    // No fight of an ending that none had, nor beyond those counted or their length.
+    (story.ladder[step as number] ?? 0) > 0 &&
+    (run as number) < runs &&
+    (rounds as number) >= story.rounds.min &&
+    (rounds as number) <= story.rounds.max;
+  if (!whole) return null;
+  const example = { step, seed, run, rounds } as Record<'step' | 'seed' | 'run' | 'rounds', number>;
+  return { ...example, number: example.run + 1, fights: story.ladder[example.step] };
+}
+
+function examplesOf(value: unknown, story: Story, runs: number): Example[] | null {
+  if (!Array.isArray(value) || !value.length) return null;
+  const read = value.map((item) => exampleOf(item, story, runs));
+  const once = new Set(read.map((example) => example?.step)).size === read.length;
+  return once && read.every((example) => example !== null) ? read : null;
+}
+
 /** `null` where the answer has no story, or one at odds with its `runs` fights and `wins`. */
 export function readStory(value: unknown, runs: number, wins: number): Story | null {
   const raw = obj(value);
@@ -338,13 +378,14 @@ export function readStory(value: unknown, runs: number, wins: number): Story | n
     flows: flowsOf(raw, story.ladder, story.nodes),
     facts: factsOf(raw, story.ladder, story.nodes),
     course: eventsOf(raw['course'], story, runs),
+    examples: examplesOf(raw['examples'], story, runs),
   });
 }
 
 /** The story with those of its later parts that are whole. */
 function withParts(
   story: Story,
-  parts: { [K in 'flows' | 'facts' | 'course']: Story[K] | null | undefined },
+  parts: { [K in 'flows' | 'facts' | 'course' | 'examples']: Story[K] | null | undefined },
 ): Story {
   const whole = Object.entries(parts).filter(([, part]) => part);
   return { ...story, ...Object.fromEntries(whole) };
@@ -449,6 +490,18 @@ function addEvents(a: RoundEvent[], b: RoundEvent[]): RoundEvent[] {
   });
 }
 
+// Of the two fights named for an ending, the one from the answers that had more fights of
+// it; the later one's is numbered after all the fights before it.
+function addExamples(a: Story, b: Story): Example[] | undefined {
+  const before = totalOf(a.ladder, (fights) => fights);
+  const later = (b.examples ?? []).map((each) => ({ ...each, number: each.number + before }));
+  const most = new Map<number, Example>();
+  for (const each of [...(a.examples ?? []), ...later]) {
+    if (each.fights > (most.get(each.step)?.fights ?? 0)) most.set(each.step, each);
+  }
+  return most.size ? [...most.values()].sort((one, two) => one.step - two.step) : undefined;
+}
+
 /**
  * The story of both steps' fights; `null` when one of the two came without its
  * own, or the two do not count the same heroes and monsters.
@@ -473,5 +526,6 @@ export function mergeStories(a: Story | null, b: Story | null): Story | null {
     flows: a.flows && b.flows && addFlows(a.flows, b.flows),
     facts: a.facts && b.facts && addFacts(a.facts, b.facts),
     course: a.course && b.course && addEvents(a.course, b.course),
+    examples: addExamples(a, b),
   });
 }

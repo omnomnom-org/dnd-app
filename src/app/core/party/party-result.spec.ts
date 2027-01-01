@@ -163,6 +163,12 @@ describe('readAnswer', () => {
     expect(read({}).scores).toBeNull();
   });
 
+  it('reads the version of the simulator’s rules, and none where it is not told', () => {
+    expect(readAnswer({ ...answer, engine: { rulesVersion: 7 } })!.rules).toBe(7);
+    expect(readAnswer(answer)!.rules).toBeNull();
+    expect(readAnswer({ ...answer, engine: { rulesVersion: '7' } })!.rules).toBeNull();
+  });
+
   it('counts wins and leaves the monsters out of the members', () => {
     const result = readAnswer(answer)!;
     expect(result.wins).toBe(39);

@@ -2,7 +2,7 @@
 // them. A share is said by `shareSaid` and a mean by `decimal`; nothing else rounds.
 
 import { shareSaid } from '../core/party/party-result';
-import { Flows, Link, StoryNode } from '../core/party/party-story';
+import { Flows, Link, StoryNode, heroNode } from '../core/party/party-story';
 import type { Told } from './story-words';
 
 export { shareSaid };
@@ -18,7 +18,7 @@ export const listed = (words: readonly string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
 
 /** The simulator numbers the heroes by their place: see party-request.ts. */
-export const heroNode = (i: number) => (i ? `hero-${i + 1}` : 'hero');
+export { heroNode };
 
 export const inFights = (fights: number, runs: number) =>
   fights === runs ? 'every fight' : `${fights} of ${runs} fights`;

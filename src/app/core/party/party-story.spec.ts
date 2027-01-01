@@ -335,3 +335,70 @@ describe('mergeStories, who did what to whom', () => {
     }
   });
 });
+
+describe('the fights the answer names', () => {
+  /** A story of 50 fights with the fights named: step, seed, run, rounds. */
+  const named = (story: typeof CLOSE_50, ...list: number[][]) => ({
+    ...story,
+    examples: list.map(([step, seed, run, rounds]) => ({ step, seed, run, rounds })),
+  });
+  const usual = [0, 1, 7, 5];
+  const lost = [4, 1, 49, 6];
+  const one = (story: unknown, runs = 50, wins = 30) => readStory(story, runs, wins)!.examples;
+
+  it('numbers each among the fights of its answer, with the fights of its ending', () => {
+    const { ladder } = CLOSE_50;
+    expect(one(named(CLOSE_50, usual, lost))).toEqual([
+      { step: 0, seed: 1, run: 7, rounds: 5, number: 8, fights: ladder[0] },
+      { step: 4, seed: 1, run: 49, rounds: 6, number: 50, fights: ladder[4] },
+    ]);
+  });
+
+  it.each([
+    ['an ending that no fight had', [3, 1, 2, 5]],
+    ['a row the ladder has not', [6, 1, 2, 5]],
+    ['a fight beyond those counted', [0, 1, 50, 5]],
+    ['more rounds than the longest fight', [0, 1, 7, CLOSE_50.rounds.max + 1]],
+    ['fewer rounds than the shortest', [0, 1, 7, CLOSE_50.rounds.min - 1]],
+    ['a run that is not whole', [0, 1, 7.5, 5]],
+    ['a seed that is not a count', [0, -1, 7, 5]],
+    ['one ending named twice', [4, 1, 3, 5]],
+  ])('names none, and keeps the rest of the story, with %s', (_, wrong) => {
+    const story = read(named(CLOSE_50, lost, wrong))!;
+    expect(story).not.toHaveProperty('examples');
+    expect(story.ladder).toEqual(CLOSE_50.ladder);
+  });
+
+  it('names none where the answer names none', () => {
+    expect(read(CLOSE_50)).not.toHaveProperty('examples');
+    expect(read({ ...CLOSE_50, examples: [] })).not.toHaveProperty('examples');
+  });
+
+  it('takes of each ending the fight of the answer with most of it, numbered after the earlier', () => {
+    const first = read(named(CLOSE_50, usual, lost))!;
+    const later = named(CLOSE_150 as unknown as typeof CLOSE_50, [0, 2, 11, 6], [1, 2, 0, 7]);
+    const second = read(later, 150, 79)!;
+    const merged = mergeStories(first, second)!.examples!;
+    expect(merged.map(({ step, seed, number, fights }) => [step, seed, number, fights])).toEqual([
+      // The second answer had more of the first ending: its fight, after the 50 before.
+      [0, 2, 62, second.ladder[0]],
+      // Only the second names one here, and only the first one for the lost.
+      [1, 2, 51, second.ladder[1]],
+      [4, 1, 50, first.ladder[4]],
+    ]);
+  });
+
+  it('keeps the earlier of two answers with as many fights of an ending', () => {
+    const first = read(named(CLOSE_50, usual))!;
+    const merged = mergeStories(first, read(named(CLOSE_50, [0, 2, 1, 6]))!)!;
+    expect(merged.examples).toEqual(first.examples);
+  });
+
+  it('keeps those of the one answer that names any, and names none where none does', () => {
+    const plain = read(CLOSE_50)!;
+    const first = read(named(CLOSE_50, usual))!;
+    expect(mergeStories(first, plain)!.examples).toEqual(first.examples);
+    expect(mergeStories(plain, first)!.examples![0].number).toBe(58);
+    expect(mergeStories(plain, plain)).not.toHaveProperty('examples');
+  });
+});

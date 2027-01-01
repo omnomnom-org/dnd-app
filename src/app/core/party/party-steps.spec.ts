@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { buildRequest } from './party-request';
 import { PartyResult, readAnswer } from './party-result';
-import { STEPS, hasNextStep, laterEnemies, mergeResults } from './party-steps';
+import {
+  STEPS,
+  fightsRequest,
+  hasNextStep,
+  laterEnemies,
+  mergeResults,
+  wasCounted,
+} from './party-steps';
+import { Fight, Hero } from './party.model';
 
 function part(runs: number, wins: number, damage: number): PartyResult {
   return readAnswer({
@@ -50,6 +59,64 @@ describe('mergeResults', () => {
     const merged = mergeResults(first, part(150, 75, 1));
     expect(merged.fight.sameAsUnchanged).toBe(true);
     expect(merged.members[0].maxHp).toBe(52);
+  });
+});
+
+describe('the fights to look at', () => {
+  const heroes: Hero[] = [
+    { id: 7, name: 'Wren', classSlug: 'cleric', role: 'buffer', level: 5 },
+    { id: 9, name: '', classSlug: 'fighter', role: 'tank', level: 5 },
+  ];
+  const picked: Fight = {
+    kind: 'monsters',
+    picks: [{ slug: 'troll', name: 'Troll', cr: 5, count: 2 }],
+  };
+  const challenge: Fight = {
+    kind: 'difficulty',
+    difficulty: 'low',
+    percent: 0,
+    shape: 'mixed',
+  };
+  const picks = [
+    { seed: 2, run: 11 },
+    { seed: 3, run: 62 },
+  ];
+
+  it('are asked for in one request: one run, the first pick’s seed, and no story', () => {
+    expect(fightsRequest(heroes, picked, part(500, 1, 1), picks)).toEqual({
+      party: buildRequest(heroes, picked, STEPS[0]).party,
+      enemies: [{ monsterSlug: 'troll', count: 2 }],
+      runs: 1,
+      seed: 2,
+      story: false,
+      storyFights: picks,
+    });
+  });
+
+  it('are fought against the monsters that the first answer found for a challenge', () => {
+    const result = part(500, 1, 1);
+    result.fight.enemies = [{ slug: 'ogre', name: 'Ogre', cr: 2, count: 3 }];
+    const body = fightsRequest(heroes, challenge, result, picks);
+    expect(body.enemies).toEqual([{ monsterSlug: 'ogre', count: 3 }]);
+    expect(body).not.toHaveProperty('challenge');
+  });
+
+  it.each([
+    ['the first of the first step', { seed: 1, run: 0, number: 1 }, true],
+    ['the last of the first step', { seed: 1, run: 49, number: 50 }, true],
+    ['one of the second step', { seed: 2, run: 11, number: 62 }, true],
+    ['the last of all', { seed: 3, run: 299, number: 500 }, true],
+    ['beyond its step', { seed: 1, run: 50, number: 51 }, false],
+    ['numbered as another step’s', { seed: 3, run: 62, number: 63 }, false],
+    ['of a seed that no step has', { seed: 4, run: 0, number: 1 }, false],
+  ])('knows a counted fight: %s', (_, example, counted) => {
+    const whole = { ...example, step: 0, rounds: 5, fights: 1 };
+    expect(wasCounted(whole)).toBe(counted);
+  });
+
+  it('keep the rules’ version of the first answer', () => {
+    const first = { ...part(50, 25, 1), rules: 7 };
+    expect(mergeResults(first, { ...part(150, 75, 1), rules: 8 }).rules).toBe(7);
   });
 });
 

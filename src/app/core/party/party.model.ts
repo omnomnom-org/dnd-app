@@ -401,8 +401,8 @@ export type Challenge = { shape: Shape } & (
 );
 
 /**
- * The body of POST /api/party/simulate. The Function accepts these five fields
- * at the top and refuses every other one, a `level` too.
+ * The body of POST /api/party/simulate. The Function accepts these fields at
+ * the top and refuses every other one, a `level` too.
  */
 export type SimulateRequest = {
   party: Member[];
@@ -410,6 +410,8 @@ export type SimulateRequest = {
   seed: number;
   /** Asks for the counts behind the story of the fight. */
   story: boolean;
+  /** Asks for one to three of these fights round by round. */
+  storyFights?: { seed: number; run: number }[];
 } & ({ enemies: Enemy[]; challenge?: never } | { challenge: Challenge; enemies?: never });
 
 export function fightOf(settings: FightSettings): Fight {

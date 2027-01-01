@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { CourseView, EventLine } from './course-words';
+import { Fold } from './fold';
 
 /** Lines of one round: what, in how many fights, and a bar of that share. */
 @Component({
@@ -28,13 +29,13 @@ export class StoryLines {
 /** What happened most often, round by round. */
 @Component({
   selector: 'app-story-events',
-  imports: [StoryLines],
+  imports: [Fold, StoryLines],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h4>What happened most often</h4>
     <p class="hint">{{ view().intro }}</p>
     @for (round of view().rounds; track $index) {
-      <details class="round" [open]="round.open">
+      <details class="round" [open]="round.open" [appFold]="of()" [foldKey]="round.title">
         <summary>{{ round.title }}</summary>
         @if (round.first.length) {
           <app-story-lines [lines]="round.first" />
@@ -42,7 +43,7 @@ export class StoryLines {
           <p>No one thing happened in at least one fight in four.</p>
         }
         @if (round.more.length) {
-          <details>
+          <details [appFold]="of()" [foldKey]="'more ' + round.title">
             <summary>
               {{ round.more.length }} more that happened in at least one fight in four
             </summary>
@@ -59,4 +60,6 @@ export class StoryLines {
 })
 export class StoryEvents {
   readonly view = input.required<CourseView>();
+  /** The result told of: its rounds stay as somebody left them. */
+  readonly of = input.required<object>();
 }
