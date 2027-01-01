@@ -1,0 +1,115 @@
+@use 'story-marks';
+@use 'party-parts';
+@use 'story-table';
+
+@include story-marks.part;
+@include story-table.folded($narrow: 30rem);
+
+h5,
+ul {
+  margin: 0;
+}
+h5 {
+  font-size: var(--text-sm);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem var(--space-4);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  svg {
+    flex: none;
+  }
+}
+.panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+.one {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.chart {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+text {
+  fill: var(--text-muted);
+}
+.of {
+  text-anchor: end;
+}
+.round {
+  text-anchor: middle;
+}
+.end {
+  fill: var(--text);
+}
+.axis {
+  stroke: var(--border-strong);
+}
+.grid {
+  stroke: var(--border);
+}
+// Two lines told apart by colour, by dashes and by the shape of their points.
+.line {
+  fill: none;
+  stroke-width: 2;
+}
+.line--party {
+  stroke: var(--chart-party);
+}
+.line--monsters {
+  stroke: var(--chart-foe);
+  stroke-dasharray: 6 4;
+}
+.point {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.point--party {
+  fill: var(--chart-party);
+}
+.point--monsters {
+  fill: var(--chart-foe);
+}
+.line,
+.point {
+  print-color-adjust: exact;
+}
+@media (forced-colors: active) {
+  text {
+    fill: CanvasText;
+  }
+  .line {
+    stroke: CanvasText;
+  }
+  .point {
+    fill: CanvasText;
+    stroke: Canvas;
+  }
+}
+// Stacked, the head of the first column is gone from above the rounds.
+@container (width < 30rem) {
+  tbody tr:not(:first-child) th::before {
+    content: 'End of round ';
+  }
+}

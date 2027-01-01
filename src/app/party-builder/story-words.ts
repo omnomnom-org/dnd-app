@@ -33,6 +33,9 @@ export interface Told {
   monsters: Monster[];
 }
 
+/** The simulator numbers the heroes by their place: see party-request.ts. */
+export const heroNode = (i: number) => (i ? `hero-${i + 1}` : 'hero');
+
 /** `null` unless the story has counts for every hero and every kind of monster. */
 export function tellStory(
   story: Story,
@@ -44,11 +47,7 @@ export function tellStory(
   for (const { slug, name, count } of foes) {
     kinds.set(slug, { slug, name, count: count + (kinds.get(slug)?.count ?? 0) });
   }
-  // The simulator numbers the heroes by their place: see party-request.ts.
-  const heroes = Array.from(
-    { length: heroCount },
-    (_, i) => story.nodes[i ? `hero-${i + 1}` : 'hero'],
-  );
+  const heroes = Array.from({ length: heroCount }, (_, i) => story.nodes[heroNode(i)]);
   const monsters = [...kinds.values()].map((foe) => ({ ...foe, node: story.nodes[foe.slug] }));
   const whole = monsters.length && heroes.every(Boolean) && monsters.every(({ node }) => node);
   return whole ? { runs, ladder: story.ladder, rounds: story.rounds, heroes, monsters } : null;
@@ -79,7 +78,7 @@ function marks(ladder: readonly number[]) {
   const most = Math.max(...ladder);
   return {
     best: happened[0],
-    worst: happened[happened.length - 1],
+    worst: happened.at(-1)!,
     usual: happened.filter((i) => ladder[i] === most),
     most,
     wonNone: happened[0] >= LADDER_STEPS / 2,
@@ -246,11 +245,14 @@ export function monsterSaid({ count, node }: Monster, runs: number): string {
   return `${turns} ${broughtDown(count, node, runs)}`;
 }
 
+export const inFights = (fights: number, runs: number) =>
+  fights === runs ? 'every fight' : `${fights} of ${runs} fights`;
+
 // One monster is brought down in a number of fights; of several, a number are.
-function broughtDown(count: number, node: StoryNode, runs: number): string {
+export function broughtDown(count: number, node: StoryNode, runs: number): string {
   if (count === 1) {
     return node.wentDownFights
-      ? `It was brought down in ${node.wentDownFights} of ${runs} fights.`
+      ? `It was brought down in ${inFights(node.wentDownFights, runs)}.`
       : 'It was never brought down.';
   }
   if (!node.fallen) return `None of the ${count} was brought down in any fight.`;

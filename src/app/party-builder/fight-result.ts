@@ -31,6 +31,10 @@ import { StoryLadder } from './story-ladder';
 import { StoryMonsters } from './story-monsters';
 import { StoryTurns } from './story-turns';
 import { StoryTurnsKey } from './story-turns-key';
+import { StoryWho } from './story-who';
+import { StoryHp } from './story-hp';
+import { hpTiles } from './hp-words';
+import { castOf } from './flow-words';
 import { courseTiles, tellStory } from './story-words';
 import { XpBar } from './xp-bar';
 
@@ -66,10 +70,12 @@ function classLevel(hero?: Hero): string {
     PageLinks,
     RouterLink,
     StoryCourse,
+    StoryHp,
     StoryLadder,
     StoryMonsters,
     StoryTurns,
     StoryTurnsKey,
+    StoryWho,
     XpBar,
   ],
   templateUrl: './fight-result.html',
@@ -122,6 +128,7 @@ export class FightResult {
           { id: 'results-course', text: 'The usual course' },
         ]
       : []),
+    ...(this.who() ? [{ id: 'results-who', text: 'Who did what to whom' }] : []),
     { id: 'results-each', text: 'Each character' },
     { id: 'results-trust', text: 'Can I trust it?' },
   ]);
@@ -133,9 +140,10 @@ export class FightResult {
 
   /** The monsters that were fought: those the answer found, or those picked. */
   private readonly foes = computed(() => {
-    const fight = this.standing()?.played.fight;
     const found = this.result()?.fight.enemies ?? [];
-    return found.length ? found : fight?.kind === 'monsters' ? fight.picks : [];
+    if (found.length) return found;
+    const fight = this.standing()?.played.fight;
+    return fight?.kind === 'monsters' ? fight.picks : [];
   });
 
   protected readonly opponents = computed(() =>
@@ -154,7 +162,37 @@ export class FightResult {
 
   protected readonly tiles = computed(() => {
     const story = this.story();
-    return story ? courseTiles(story) : [];
+    if (!story) return [];
+    const flows = this.course()?.flows;
+    return [...courseTiles(story), ...(flows ? hpTiles(story, flows) : [])];
+  });
+
+  /** The Hit Points of each side, where the story tells them. */
+  protected readonly course = computed(() => {
+    const story = this.result()?.story;
+    const flows = story?.flows;
+    return this.story() && story && flows ? { flows, endedIn: story.endedIn } : null;
+  });
+
+  /**
+   * Who did what to whom; `null` where the story says nothing of it. The heroes are those of
+   * the fight that was counted, whoever is in the party now.
+   */
+  protected readonly who = computed(() => {
+    const told = this.story();
+    const result = this.result();
+    const flows = this.course()?.flows;
+    const heroes = this.standing()?.played.heroes ?? [];
+    if (!told || !flows || heroes.length !== result!.members.length) return null;
+    const fighters = result!.members.map((member, i) => ({
+      name: heroes[i].name.trim(),
+      className: classOf(heroes[i].classSlug).name,
+      level: heroes[i].level,
+      standing: member.standing,
+      alive: member.alive,
+    }));
+    const cast = castOf(told, fighters, flows);
+    return cast && { cast, told, flows };
   });
 
   /** Sentences about the size of the fight, as far as the answer says it. */
