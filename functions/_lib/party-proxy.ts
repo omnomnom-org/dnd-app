@@ -225,6 +225,12 @@ function listQuery(search: string): URLSearchParams | null {
   return new URLSearchParams(q ? { q, limit } : { limit });
 }
 
+/**
+ * How long a browser keeps a list, as the site's other lists. After a change of the
+ * simulator's rules an old list would show what is no longer played, so not for long.
+ */
+const LIST_AGE = 'public, max-age=300';
+
 /** GET /api/party/monsters */
 export async function monsters({ request, env }: Context): Promise<Response> {
   const refused = otherSite(request);
@@ -236,7 +242,7 @@ export async function monsters({ request, env }: Context): Promise<Response> {
 
   const headers = { 'X-Visitor-Key': visitor };
   const response = await forward(env, `/content/monsters?${query}`, { headers }, 'party/monsters');
-  if (response.status === 200) response.headers.set('Cache-Control', 'public, max-age=3600');
+  if (response.status === 200) response.headers.set('Cache-Control', LIST_AGE);
   return response;
 }
 
@@ -263,7 +269,7 @@ const classLevelList =
     const headers = { 'X-Visitor-Key': visitor };
     const path = `/content/${list}?${query}`;
     const response = await forward(env, path, { headers }, `party/${list}`);
-    if (response.status === 200) response.headers.set('Cache-Control', 'public, max-age=3600');
+    if (response.status === 200) response.headers.set('Cache-Control', LIST_AGE);
     return response;
   };
 
