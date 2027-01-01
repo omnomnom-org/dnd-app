@@ -294,6 +294,41 @@ describe('POST /api/party/simulate', () => {
     expect(sent(fetchStub).body).toMatchObject({ story: true });
   });
 
+  it('passes on the fights asked for round by round, and adds nothing without them', async () => {
+    const storyFights = [
+      { seed: 0, run: 0 },
+      { seed: 4_294_967_295, run: 1999 },
+      { seed: 3, run: 62 },
+    ];
+    const asked = await post({ ...FIGHT, storyFights });
+
+    expect(asked.res.status).toBe(200);
+    expect(sent(asked.fetchStub).body).toEqual({ ...FIGHT, storyFights, includeLog: false });
+
+    const plain = await post(FIGHT);
+    expect(sent(plain.fetchStub).body).not.toHaveProperty('storyFights');
+  });
+
+  it.each([
+    ['none', []],
+    ['four', [0, 1, 2, 3].map((run) => ({ seed: 1, run }))],
+    ['no list', { seed: 1, run: 0 }],
+    ['nothing', null],
+    ['a pick that is no object', [7]],
+    ['a pick without a run', [{ seed: 1 }]],
+    ['a pick without a seed', [{ run: 1 }]],
+    ['a pick with another field', [{ seed: 1, run: 0, log: true }]],
+    ['a run in words', [{ seed: 1, run: '0' }]],
+    ['a run that is not whole', [{ seed: 1, run: 0.5 }]],
+    ['a negative run', [{ seed: 1, run: -1 }]],
+    ['a run beyond the simulator’s', [{ seed: 1, run: 2000 }]],
+    ['a negative seed', [{ seed: -1, run: 0 }]],
+    ['a seed beyond the simulator’s', [{ seed: 4_294_967_296, run: 0 }]],
+  ])('refuses fights round by round that are %s', async (_, storyFights) => {
+    const answer = post({ ...FIGHT, storyFights });
+    await refusal(answer, 400, 'story-fights-out-of-range');
+  });
+
   it('refuses and names every other field at the top', async () => {
     for (const name of ['level', 'includeLog', '__proto__']) {
       const body = `{"runs":50,${JSON.stringify(name)}:1}`;
