@@ -1,4 +1,17 @@
-import { Directive, ElementRef, OnInit, inject, input } from '@angular/core';
+import { DestroyRef, Directive, ElementRef, OnInit, inject, input } from '@angular/core';
+
+/**
+ * Calls these before and after a print, for as long as who asks for it lives. Not as host
+ * listeners on the window: what Angular needs for those would be in what every page loads first.
+ */
+export function aroundPrint(before: () => void, after: () => void = () => undefined): void {
+  window.addEventListener('beforeprint', before);
+  window.addEventListener('afterprint', after);
+  inject(DestroyRef).onDestroy(() => {
+    window.removeEventListener('beforeprint', before);
+    window.removeEventListener('afterprint', after);
+  });
+}
 
 // How each fold of something was left; gone with what it belongs to.
 const LEFT = new WeakMap<object, Map<string, boolean>>();
@@ -9,11 +22,7 @@ const LEFT = new WeakMap<object, Map<string, boolean>>();
  */
 @Directive({
   selector: 'details[appFold]',
-  host: {
-    '(toggle)': 'keep()',
-    '(window:beforeprint)': 'unfold()',
-    '(window:afterprint)': 'refold()',
-  },
+  host: { '(toggle)': 'keep()' },
 })
 export class Fold implements OnInit {
   private readonly fold = inject<ElementRef<HTMLDetailsElement>>(ElementRef).nativeElement;
@@ -22,6 +31,13 @@ export class Fold implements OnInit {
   readonly foldKey = input.required<string>();
   /** Whether it stood open before the print; `null` while nothing is printed. */
   private was: boolean | null = null;
+
+  constructor() {
+    aroundPrint(
+      () => this.unfold(),
+      () => this.refold(),
+    );
+  }
 
   ngOnInit(): void {
     const left = LEFT.get(this.appFold())?.get(this.foldKey());
@@ -33,12 +49,12 @@ export class Fold implements OnInit {
     LEFT.set(this.appFold(), of.set(this.foldKey(), this.fold.open));
   }
 
-  protected unfold(): void {
+  private unfold(): void {
     this.was ??= this.fold.open;
     this.fold.open = true;
   }
 
-  protected refold(): void {
+  private refold(): void {
     this.fold.open = this.was ?? this.fold.open;
     this.was = null;
   }

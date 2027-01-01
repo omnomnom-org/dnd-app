@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import type { Retelling } from '../core/party/party-retell';
 import type { PartyResult } from '../core/party/party-result';
+import { aroundPrint } from './fold';
 import type { StoryFights } from './story-fights';
 import type { Card } from './story-say';
 
@@ -43,13 +44,12 @@ export interface FightsView {
         <button type="button" class="btn" (click)="again()">Try again</button>
       }
     }
-    <ng-container #panel />
+    <ng-template #panel />
   `,
   styleUrl: './fights-place.scss',
   host: {
     tabindex: '-1',
     '[style.min-height.px]': 'shown() ? null : view().height',
-    '(window:beforeprint)': 'load()',
   },
 })
 export class FightsPlace {
@@ -66,6 +66,7 @@ export class FightsPlace {
   private asked = false;
 
   constructor() {
+    aroundPrint(() => void this.load());
     afterNextRender(() => {
       // Where nothing can say what is in view, the panel is loaded at once.
       if (!('IntersectionObserver' in window)) {

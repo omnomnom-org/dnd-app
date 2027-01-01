@@ -82,4 +82,13 @@ describe('a fold that is kept', () => {
     show(first);
     expect(open()).toEqual([true, false]);
   });
+
+  it('stops listening for prints once it is gone', () => {
+    const [fold] = folds();
+
+    show(null);
+    window.dispatchEvent(new Event('beforeprint'));
+
+    expect(fold.open).toBe(false);
+  });
 });
