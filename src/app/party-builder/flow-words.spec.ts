@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BIG_500, CLOSE_500 } from '../core/party/party-flows.fixture';
 import { Deed, Flows, Link, StoryNode, readStory } from '../core/party/party-story';
-import {
-  Cast,
-  Fighter,
-  REST,
-  ROUNDED,
-  bandsOf,
-  cardStory,
-  castOf,
-  leftOut,
-  overview,
-  tableRows,
-} from './flow-words';
+import { ROUNDED, bandsOf, cardStory, leftOut, overview, tableRows } from './flow-words';
+import { Cast, Fighter, REST, castOf } from './story-say';
 import { Told, tellStory } from './story-words';
 
 const hero = (name: string, className = 'Fighter', counts: Partial<Fighter> = {}): Fighter => ({

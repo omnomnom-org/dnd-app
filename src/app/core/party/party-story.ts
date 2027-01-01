@@ -39,6 +39,11 @@ const DEED_FIELDS = ['uses', 'damage'] as const;
 /** The start of a fight and the ends of its first twelve rounds. */
 const COURSE_LENGTH = 13;
 
+/** What was seen in a fight: see the simulator's `facts`. */
+const FACT_KINDS = ['before', 'open', 'landed', 'caught2'] as const;
+/** The simulator's list holds this many; in a full one, what is missing may have held. */
+const FACTS_MOST = 400;
+
 /** A hero's counts over all fights, or those of all monsters of one kind together. */
 export type StoryNode = Record<(typeof NODE_FIELDS)[number], number>;
 
@@ -69,6 +74,31 @@ export interface Flows {
   hpLost: Record<string, number>;
 }
 
+/** A fact about one node, and in how many fights of each row of the ladder it held. */
+export interface Fact {
+  kind: (typeof FACT_KINDS)[number];
+  a: string;
+  /** The other kind of monster for `before`, the name of a deed for the rest. */
+  b: string;
+  n: number[];
+}
+
+export interface Facts {
+  list: Fact[];
+  /** A list had no room for more: a fact that is not in it is unknown, not 0. */
+  full: boolean;
+}
+
+/** What happened in one round, and in how many fights. */
+export interface RoundEvent {
+  what: string;
+  /** The node, or empty where the row has none; so is `deed`. */
+  who: string;
+  deed: string;
+  round: number;
+  fights: number;
+}
+
 export interface Story {
   /** Fights by how they ended, best first. */
   ladder: number[];
@@ -76,8 +106,10 @@ export interface Story {
   endedIn: Record<(typeof ENDINGS)[number], ByRound>;
   /** By the hero's id in the answer, or the monster's slug. */
   nodes: Record<string, StoryNode>;
-  /** Missing where the answer has none, or one that does not agree with the rest. */
+  /** Each of these is missing where the answer has none, or one at odds with the rest. */
   flows?: Flows;
+  facts?: Facts;
+  course?: RoundEvent[];
 }
 
 const count = (value: unknown): value is number =>
@@ -135,7 +167,7 @@ function hpOf(value: unknown, ladder: number[], max: Flows['hpMax']): Flows['hp'
     const fights = ladder.slice(...ENDING_ROWS[ending]).reduce((total, n) => total + n, 0);
     const party = courseOf(raw['party'], fights, max.party);
     const monsters = courseOf(raw['monsters'], fights, max.monsters);
-    return raw['fights'] === fights && party && monsters && party.length === monsters.length
+    return raw['fights'] === fights && party && party.length === monsters?.length
       ? { fights, party, monsters }
       : null;
   });
@@ -187,6 +219,93 @@ function flowsOf(raw: Json, ladder: number[], nodes: Story['nodes']): Flows | nu
   return hp && agree(links, deeds, hpLost, nodes) ? { links, deeds, hp, hpMax, hpLost } : null;
 }
 
+/** Fights of each row of the ladder, none above those there are. */
+function perRow(value: unknown, most: readonly number[]): number[] | null {
+  const list = arr(value);
+  const whole = list.length === most.length && list.every((n, i) => count(n) && n <= most[i]);
+  return whole ? (list as number[]) : null;
+}
+
+const factKey = (kind: string, a: string, b: string) => JSON.stringify([kind, a, b]);
+
+/** One row of `facts` as it stands, or `null` where it is not whole or names nobody here. */
+function factOf(value: unknown, ladder: number[], nodes: Story['nodes']): Fact | null {
+  const raw = obj(value);
+  const [kind, a, b] = [str(raw['kind']), str(raw['a']), str(raw['b'])];
+  const n = perRow(raw['n'], ladder);
+  const known = a in nodes && (kind !== 'before' || b in nodes);
+  return n && b && known ? { kind: kind as Fact['kind'], a, b, n } : null;
+}
+
+// Each kind of fact is a share of something else: `before` of all fights, an
+// opening of those in which the node had a turn, what the opening did of those
+// with that opening. `undefined` is a contradiction, `null` a fact to leave out.
+function checked(
+  fact: Fact,
+  opens: Map<string, Fact>,
+  firstTurn: Record<string, number[]>,
+  full: boolean,
+): Fact | null | undefined {
+  if (fact.kind === 'before') return fact;
+  if (fact.kind === 'open') {
+    return fact.n.every((n, i) => n <= firstTurn[fact.a][i]) ? fact : undefined;
+  }
+  const open = opens.get(factKey('open', fact.a, fact.b));
+  // A full list may have had no room for the opening this is part of.
+  if (!open) return full ? null : undefined;
+  return fact.n.every((n, i) => n <= open.n[i]) ? fact : undefined;
+}
+
+function factsOf(raw: Json, ladder: number[], nodes: Story['nodes']): Facts | null {
+  const rawList = raw['facts'];
+  const turns = Object.keys(nodes).map(
+    (id) => [id, perRow(obj(obj(raw['nodes'])[id])['firstTurn'], ladder)] as const,
+  );
+  if (!Array.isArray(rawList) || !turns.every(([, n]) => n)) return null;
+  const firstTurn = Object.fromEntries(turns) as Record<string, number[]>;
+  // A kind of fact that this page does not know says nothing about the others.
+  const known: readonly string[] = FACT_KINDS;
+  const read = rawList
+    .filter((item) => known.includes(str(obj(item)['kind'])))
+    .map((item) => factOf(item, ladder, nodes));
+  if (!read.every((fact) => fact !== null)) return null;
+  const byKey = new Map(read.map((fact) => [factKey(fact.kind, fact.a, fact.b), fact]));
+  const full = rawList.length >= FACTS_MOST;
+  const list = read.map((fact) => checked(fact, byKey, firstTurn, full));
+  if (byKey.size !== read.length || list.includes(undefined)) return null;
+  return { list: list.filter((fact) => !!fact), full };
+}
+
+/** The fights that were still going when each round began. */
+export function reached(endedIn: Story['endedIn'], runs: number, round: number): number {
+  const over = ENDINGS.flatMap((ending) => Object.entries(endedIn[ending]))
+    .filter(([ended]) => Number(ended) < round)
+    .reduce((total, [, fights]) => total + fights, 0);
+  return runs - over;
+}
+
+function eventOf(value: unknown, story: Story, runs: number): RoundEvent | null {
+  const raw = obj(value);
+  const [who, deed] = [raw['who'], raw['deed']].map((name) => (name === null ? '' : str(name)));
+  const { round, fights } = raw;
+  const whole =
+    str(raw['what']) &&
+    [raw['who'], raw['deed']].every((name) => name === null || str(name)) &&
+    (!who || who in story.nodes) &&
+    count(round) &&
+    round > 0 &&
+    count(fights) &&
+    // No row can be true of more fights than got that far.
+    fights <= reached(story.endedIn, runs, round);
+  return whole ? { what: str(raw['what']), who, deed, round, fights } : null;
+}
+
+function eventsOf(value: unknown, story: Story, runs: number): RoundEvent[] | null {
+  if (!Array.isArray(value)) return null;
+  const read = value.map((item) => eventOf(item, story, runs));
+  return read.every((row) => row !== null) ? read : null;
+}
+
 /** `null` where the answer has no story, or one at odds with its `runs` fights and `wins`. */
 export function readStory(value: unknown, runs: number, wins: number): Story | null {
   const raw = obj(value);
@@ -215,8 +334,20 @@ export function readStory(value: unknown, runs: number, wins: number): Story | n
     endedIn: Object.fromEntries(ENDINGS.map((ending, i) => [ending, ended[i]])) as Story['endedIn'],
     nodes: Object.fromEntries(nodes) as Story['nodes'],
   };
-  const flows = flowsOf(raw, story.ladder, story.nodes);
-  return flows ? { ...story, flows } : story;
+  return withParts(story, {
+    flows: flowsOf(raw, story.ladder, story.nodes),
+    facts: factsOf(raw, story.ladder, story.nodes),
+    course: eventsOf(raw['course'], story, runs),
+  });
+}
+
+/** The story with those of its later parts that are whole. */
+function withParts(
+  story: Story,
+  parts: { [K in 'flows' | 'facts' | 'course']: Story[K] | null | undefined },
+): Story {
+  const whole = Object.entries(parts).filter(([, part]) => part);
+  return { ...story, ...Object.fromEntries(whole) };
 }
 
 function addByRound(a: ByRound, b: ByRound): ByRound {
@@ -292,13 +423,38 @@ function addFlows(a: Flows, b: Flows): Flows | null {
   };
 }
 
+// A fact that one list has and the other has not held in none of the other's
+// fights, unless the other had no room left: then nobody knows, and it goes.
+function addFacts(a: Facts, b: Facts): Facts {
+  const keyed = (facts: Facts) =>
+    new Map(facts.list.map((fact) => [factKey(fact.kind, fact.a, fact.b), fact]));
+  const [first, second] = [keyed(a), keyed(b)];
+  const list = [...new Set([...first.keys(), ...second.keys()])].flatMap((key) => {
+    const [one, two] = [first.get(key), second.get(key)];
+    if (one && two) return [{ ...one, n: one.n.map((n, i) => n + two.n[i]) }];
+    const missing = one ? b : a;
+    return missing.full ? [] : [(one ?? two)!];
+  });
+  return { list, full: a.full || b.full };
+}
+
+// An answer leaves out what was so in few of its fights: a row that one of them
+// lacks is not 0 there, so only a row that both have is counted.
+function addEvents(a: RoundEvent[], b: RoundEvent[]): RoundEvent[] {
+  const key = ({ what, who, deed, round }: RoundEvent) => JSON.stringify([what, who, deed, round]);
+  const second = new Map(b.map((row) => [key(row), row.fights]));
+  return a.flatMap((row) => {
+    const more = second.get(key(row));
+    return more === undefined ? [] : [{ ...row, fights: row.fights + more }];
+  });
+}
+
 /**
  * The story of both steps' fights; `null` when one of the two came without its
  * own, or the two do not count the same heroes and monsters.
  */
 export function mergeStories(a: Story | null, b: Story | null): Story | null {
   if (!a || !b || !sameIds(a.nodes, b.nodes)) return null;
-  const flows = a.flows && b.flows && addFlows(a.flows, b.flows);
   const story: Story = {
     ladder: a.ladder.map((fights, i) => fights + b.ladder[i]),
     rounds: {
@@ -313,5 +469,9 @@ export function mergeStories(a: Story | null, b: Story | null): Story | null {
     },
     nodes: addNodes(a.nodes, b.nodes),
   };
-  return flows ? { ...story, flows } : story;
+  return withParts(story, {
+    flows: a.flows && b.flows && addFlows(a.flows, b.flows),
+    facts: a.facts && b.facts && addFacts(a.facts, b.facts),
+    course: a.course && b.course && addEvents(a.course, b.course),
+  });
 }

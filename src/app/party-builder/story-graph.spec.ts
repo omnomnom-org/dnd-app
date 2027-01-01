@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Band, Card, Cast } from './flow-words';
+import { Band } from './flow-words';
+import { Card, Cast } from './story-say';
 import { StoryGraph } from './story-graph';
 
 const card = (id: string, hero: boolean, title: string): Card => ({
@@ -9,6 +10,7 @@ const card = (id: string, hero: boolean, title: string): Card => ({
   ids: [id],
   count: 1,
   title,
+  name: title,
   sub: hero ? 'Fighter 5' : '1.0 of 1 brought down',
   who: title,
   ends: [{ mark: 'up', share: 1 }],

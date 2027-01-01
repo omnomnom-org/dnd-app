@@ -1,0 +1,43 @@
+@use 'story-marks';
+
+@include story-marks.mark;
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  break-inside: avoid;
+}
+.count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.track {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 0.5rem;
+}
+.mark {
+  @include story-marks.solid(--chart-neutral);
+}
+// With large text the count goes below its line.
+@container (width < 18rem) {
+  li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .count {
+    white-space: normal;
+  }
+}

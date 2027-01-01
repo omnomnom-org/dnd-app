@@ -1,7 +1,7 @@
-import { shareSaid } from '../core/party/party-result';
 import { ENDINGS as GROUPS } from '../core/party/party-story';
 import type { Flows, HpGroup, Story } from '../core/party/party-story';
-import { Tile, Told, decimal, heroNode } from './story-words';
+import { decimal, heroNode, shareSaid } from './story-say';
+import { Tile, Told } from './story-words';
 
 type Ending = (typeof GROUPS)[number];
 export type Side = 'party' | 'monsters';

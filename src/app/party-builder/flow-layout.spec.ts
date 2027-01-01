@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BIG_500 } from '../core/party/party-flows.fixture';
 import { readStory } from '../core/party/party-story';
 import { CardBox, Drawing, LEAST, Room, columns, drawFlows } from './flow-layout';
-import { Band, KINDS_DRAWN, Show, bandsOf, castOf } from './flow-words';
-import { decimal, tellStory } from './story-words';
+import { Band, Show, bandsOf } from './flow-words';
+import { KINDS_DRAWN, castOf, decimal } from './story-say';
+import { tellStory } from './story-words';
 
 /** The same numbers on every run. */
 function random(seed: number) {

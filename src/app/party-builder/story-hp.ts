@@ -46,11 +46,9 @@ export class StoryHp {
         const end = `${NAMES[side]} ${shares[panel.rounds].said}`;
         return { at: shares.map((share) => share.at), end, shares };
       });
+      const when = (round: number) => (round ? `end of round ${round}` : 'start');
       const tips = lines.map((line, i) =>
-        line.shares.map(
-          ({ said }, round) =>
-            `${NAMES[SIDES[i]]}, ${round ? `end of round ${round}` : 'start'}: ${said} left.`,
-        ),
+        line.shares.map(({ said }, round) => `${NAMES[SIDES[i]]}, ${when(round)}: ${said} left.`),
       );
       const chart = chartOf([lines[0], lines[1]], width, zoom);
       return { ...panel, chart, tips, last: lines.map((line) => line.end) };

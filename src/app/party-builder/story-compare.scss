@@ -1,0 +1,23 @@
+@use 'story-marks';
+@use 'party-parts';
+
+@include story-marks.part;
+
+// Side by side where there is room for two, and each half as wide when there is one.
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+}
+
+h5 {
+  margin: 0;
+  font-size: var(--text-sm);
+}

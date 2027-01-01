@@ -6,6 +6,12 @@ import { Fight, Hero, Shape } from '../core/party/party.model';
 import { PlayState } from '../core/party/party.service';
 import { FightResult, announced } from './fight-result';
 import { CLOSE_50 } from '../core/party/party-story.fixture';
+import {
+  CLOSE_SIDES,
+  CLOSE_STEPS,
+  LOST_SIDES,
+  LOST_STEPS,
+} from '../core/party/party-facts.fixture';
 import { CLOSE_500 } from '../core/party/party-flows.fixture';
 import { FEAT_HERO } from '../../dev/party.fixture';
 import { ITEM_HEROES } from '../../dev/party-items.fixture';
@@ -837,6 +843,158 @@ describe('FightResult', () => {
         expect(page.querySelector('app-story-who, app-story-hp')).toBeNull();
         expect(all('.tile dt')).toHaveLength(4);
         expect(links().join()).not.toContain('Who did what');
+      });
+    });
+
+    describe('the better and the worse fights, and what happened most often', () => {
+      const party = (sides: typeof CLOSE_SIDES): Hero[] =>
+        sides.party.map(([name, classSlug, level], i) => ({
+          id: i + 1,
+          name: String(name),
+          classSlug: String(classSlug),
+          role: 'burst',
+          level: Number(level),
+        }));
+      const names: Record<string, string> = {
+        'young-black-dragon': 'Young Black Dragon',
+        wyvern: 'Wyvern',
+        'ancient-gold-dragon': 'Ancient Gold Dragon',
+        balor: 'Balor',
+      };
+      const answered = (
+        story: object = CLOSE_STEPS[2],
+        sides: typeof CLOSE_SIDES = CLOSE_SIDES,
+      ) => {
+        const [won, down, killed] = (story as (typeof CLOSE_STEPS)[number]).ladder;
+        const read = readAnswer({
+          runs: 300,
+          winRate: { point: (won + down + killed) / 300 },
+          members: sides.party.map(() => member()),
+          story,
+        })!;
+        const enemies = sides.enemies.map(([slug, count]) => ({
+          slug: String(slug),
+          name: names[slug],
+          count: Number(count),
+          cr: 7,
+        }));
+        return { ...read, fight: { ...read.fight, enemies } };
+      };
+      const see = (story?: object, sides = CLOSE_SIDES, heroes = party(sides)) =>
+        show({ result: answered(story, sides) }, byDifficulty(0), heroes);
+      const compared = () => page.querySelector('app-story-compare');
+      const events = () => page.querySelector('app-story-events');
+
+      it('puts the comparison in a panel of its own, and the events into the usual course', () => {
+        see();
+        expect(headings().slice(3, 6)).toEqual([
+          'How the 300 fights ended',
+          'Better and worse fights compared',
+          'Who acted first',
+        ]);
+        expect(compared()!.closest('.panel')!.children).toHaveLength(1);
+        expect(events()!.closest('app-story-course')).not.toBeNull();
+        expect(page.querySelector('#results-compared')!.getAttribute('tabindex')).toBe('-1');
+        expect(links().map((link) => link!.trim())).toContain('Better and worse fights');
+        const order = links().map((link) => link!.trim());
+        expect(order.indexOf('Better and worse fights')).toBe(order.indexOf('How they ended') + 1);
+      });
+
+      it('names the two groups, and gives each sentence two bars with their counts', () => {
+        see();
+        expect(compared()!.textContent).toContain(
+          'The 164 fights the party won, set against the 136 fights it lost.',
+        );
+        const line = compared()!.querySelector('li')!;
+        expect(line.querySelector('p')!.textContent).toMatch(
+          / was ahead of the Young Black Dragon in the turn order\.$/,
+        );
+        expect(line.querySelectorAll('.pair')).toHaveLength(2);
+        const pairs = all('app-story-compare li:first-child .pair').slice(0, 2);
+        expect(pairs[0]).toMatch(/^Fights won \d+% · \d+ of 164$/);
+        expect(pairs[1]).toMatch(/^Fights lost \d+% · \d+ of 136$/);
+        const marks = [...line.querySelectorAll('.pair')].map((pair) =>
+          pair.querySelector('.mark')!.classList.contains('mark--better'),
+        );
+        expect(marks).toEqual([true, false]);
+        // Each bar is as long as the share its count makes.
+        const bars = [...line.querySelectorAll('.pair')];
+        expect(bars).toHaveLength(2);
+        for (const pair of bars) {
+          const [, n, of] = /(\d+) of (\d+)$/.exec(pair.textContent!.trim())!;
+          const mark = pair.querySelector<HTMLElement>('.mark')!;
+          expect(parseFloat(mark.style.width)).toBeCloseTo((100 * Number(n)) / Number(of), 3);
+          expect(mark.closest('[aria-hidden="true"]')).not.toBeNull();
+        }
+      });
+
+      it('says in view that of an opening only whether it worked is compared, and why', () => {
+        see();
+        const why =
+          'An opening is the first thing somebody aimed at the other side, in the first turn they could act in. What they pick depends on how the fight stands, so only whether it worked is compared. It does not say that another opening would do worse.';
+        const parts = all('app-story-compare h4, app-story-compare h4 + p');
+        expect(parts[parts.indexOf('Whether their opening worked') + 1]).toBe(why);
+        expect(compared()!.querySelector('details')).toBeNull();
+        // Nowhere is it said how often somebody chose to open with anything.
+        const openings = all('app-story-compare li p').filter((line) => line!.includes('opened'));
+        expect(openings.length).toBeGreaterThan(0);
+        for (const line of openings) expect(line).toMatch(/^When .+ opened with .+, it /);
+        const text = compared()!.textContent!;
+        expect(text).toContain('counting cannot say why.');
+        // What is left out is said, with the reason.
+        expect(text.replace(/\s+/g, ' ')).toContain(
+          'Openings that worked more often when their own side did worse are left out: that says more about how the fight stood than about the opening.',
+        );
+        expect(text).not.toMatch(/should|better to|advice|recommend|mistake/i);
+      });
+
+      it('unfolds the first round and folds the later ones', () => {
+        see();
+        const rounds = [...events()!.querySelectorAll<HTMLDetailsElement>('details.round')];
+        expect(rounds[0].querySelector('summary')!.textContent).toBe('At the start');
+        expect(rounds.map((round) => round.open).slice(0, 3)).toEqual([true, true, false]);
+        expect(all('app-story-events li')[0]).toMatch(/ took the first turn\. \d+ of 300$/);
+      });
+
+      it('says for a lost cause that there is nothing to set against each other', () => {
+        see(LOST_STEPS[2], LOST_SIDES as unknown as typeof CLOSE_SIDES);
+        expect(compared()!.textContent).toContain('What happened most often is told below.');
+        expect(compared()!.querySelector('h4, li')).toBeNull();
+        expect(events()!.textContent).toContain('went down to 0 Hit Points.');
+        const folded = [...events()!.querySelectorAll('details.round details')];
+        expect(folded.length).toBeGreaterThan(0);
+        for (const more of folded) {
+          expect(more.querySelector('summary')!.textContent).toMatch(
+            /\d+ more that happened in at least one fight/,
+          );
+          const said = parseInt(more.querySelector('summary')!.textContent!, 10);
+          expect(said).toBe(more.querySelectorAll('li').length);
+        }
+        see({ ...LOST_STEPS[2], course: undefined }, LOST_SIDES as unknown as typeof CLOSE_SIDES);
+        expect(compared()!.textContent).toContain(
+          'fights ended the same way, and a comparison needs at least 30 fights on each side.',
+        );
+        expect(compared()!.textContent).not.toContain('told below');
+      });
+
+      it('leaves each part out where the story has nothing for it', () => {
+        see({ ...CLOSE_STEPS[2], facts: undefined });
+        expect([compared(), events() !== null]).toEqual([null, true]);
+        expect(links().join()).not.toContain('Better and worse');
+        see({ ...CLOSE_STEPS[2], course: undefined });
+        expect([compared() !== null, events()]).toEqual([true, null]);
+      });
+
+      it('leaves both out where the story counts a creature that was not among those fought', () => {
+        see(CLOSE_STEPS[2], { ...CLOSE_SIDES, enemies: CLOSE_SIDES.enemies.slice(0, 1) });
+        expect([compared(), events()]).toEqual([null, null]);
+        expect(links().join()).not.toContain('Better and worse');
+      });
+
+      it('leaves both out where the heroes are not those of the answer', () => {
+        see(undefined, CLOSE_SIDES, party(CLOSE_SIDES).slice(1));
+        expect([compared(), events()]).toEqual([null, null]);
+        expect(links().join()).not.toContain('Better and worse');
       });
     });
 

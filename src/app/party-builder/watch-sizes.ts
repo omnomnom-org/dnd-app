@@ -2,7 +2,7 @@ import { DestroyRef, afterRenderEffect, inject } from '@angular/core';
 
 /** How much larger than usual the page's text is. */
 export const textZoom = () =>
-  parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+  Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 
 /**
  * Calls `measure` when the size of one of the elements changes. `targets` is read again whenever

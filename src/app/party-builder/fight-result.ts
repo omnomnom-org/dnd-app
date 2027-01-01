@@ -34,7 +34,11 @@ import { StoryTurnsKey } from './story-turns-key';
 import { StoryWho } from './story-who';
 import { StoryHp } from './story-hp';
 import { hpTiles } from './hp-words';
-import { castOf } from './flow-words';
+import { cardsOf, castOf } from './story-say';
+import { compareView } from './compare-words';
+import { courseView } from './course-words';
+import { StoryCompare } from './story-compare';
+import { StoryEvents } from './story-events';
 import { courseTiles, tellStory } from './story-words';
 import { XpBar } from './xp-bar';
 
@@ -69,7 +73,9 @@ function classLevel(hero?: Hero): string {
     LoadError,
     PageLinks,
     RouterLink,
+    StoryCompare,
     StoryCourse,
+    StoryEvents,
     StoryHp,
     StoryLadder,
     StoryMonsters,
@@ -125,6 +131,7 @@ export class FightResult {
     ...(this.story()
       ? [
           { id: 'results-ended', text: 'How they ended' },
+          ...(this.compared() ? [{ id: 'results-compared', text: 'Better and worse fights' }] : []),
           { id: 'results-course', text: 'The usual course' },
         ]
       : []),
@@ -175,24 +182,58 @@ export class FightResult {
   });
 
   /**
-   * Who did what to whom; `null` where the story says nothing of it. The heroes are those of
-   * the fight that was counted, whoever is in the party now.
+   * The heroes of the fight that was counted, whoever is in the party now; `null` where they
+   * and those of the answer do not match.
    */
-  protected readonly who = computed(() => {
-    const told = this.story();
-    const result = this.result();
-    const flows = this.course()?.flows;
+  private readonly fighters = computed(() => {
+    const members = this.result()?.members ?? [];
     const heroes = this.standing()?.played.heroes ?? [];
-    if (!told || !flows || heroes.length !== result!.members.length) return null;
-    const fighters = result!.members.map((member, i) => ({
+    if (heroes.length !== members.length) return null;
+    return members.map((member, i) => ({
       name: heroes[i].name.trim(),
       className: classOf(heroes[i].classSlug).name,
       level: heroes[i].level,
       standing: member.standing,
       alive: member.alive,
     }));
+  });
+
+  /** Who did what to whom; `null` where the story says nothing of it. */
+  protected readonly who = computed(() => {
+    const told = this.story();
+    const flows = this.course()?.flows;
+    const fighters = this.fighters();
+    if (!told || !flows || !fighters) return null;
     const cast = castOf(told, fighters, flows);
     return cast && { cast, told, flows };
+  });
+
+  /** Everybody a sentence may speak of; `null` where the story counts somebody else too. */
+  private readonly cards = computed(() => {
+    const told = this.story();
+    const fighters = this.fighters();
+    if (!told || !fighters) return null;
+    const cards = cardsOf(told, fighters);
+    const ids = new Set(cards.map((card) => card.id));
+    return Object.keys(this.result()!.story!.nodes).every((id) => ids.has(id)) ? cards : null;
+  });
+
+  /** What happened most often; `null` where the story does not tell it. */
+  protected readonly events = computed(() => {
+    const story = this.result()?.story;
+    const cards = this.cards();
+    return story?.course && cards
+      ? courseView(story.course, story, this.result()!.runs, cards)
+      : null;
+  });
+
+  /** The better fights against the worse; `null` where the story has no facts. */
+  protected readonly compared = computed(() => {
+    const story = this.result()?.story;
+    const cards = this.cards();
+    return story?.facts && cards
+      ? compareView(story.facts, story.ladder, cards, !!this.events())
+      : null;
   });
 
   /** Sentences about the size of the fight, as far as the answer says it. */

@@ -2,7 +2,7 @@
 // the order of the cards, their sums and the room there is: never from chance.
 
 import { Band, Show, shown } from './flow-words';
-import { decimal } from './story-words';
+import { decimal } from './story-say';
 
 export interface CardBox {
   id: string;

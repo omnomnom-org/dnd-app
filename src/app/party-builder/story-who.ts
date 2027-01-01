@@ -7,16 +7,8 @@ import {
   signal,
 } from '@angular/core';
 import { Flows } from '../core/party/party-story';
-import {
-  COLUMNS,
-  Cast,
-  Show,
-  bandsOf,
-  cardStory,
-  leftOut,
-  overview,
-  tableRows,
-} from './flow-words';
+import { COLUMNS, Show, bandsOf, cardStory, leftOut, overview, tableRows } from './flow-words';
+import { Cast } from './story-say';
 import { StoryGraph } from './story-graph';
 import { Told } from './story-words';
 
