@@ -386,7 +386,7 @@ describe('GET /api/party/monsters', () => {
       const { res, fetchStub } = await list(query, { headers: { Cookie: 'a=b' } });
 
       expect(res.status).toBe(200);
-      expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
       expect(sent(fetchStub)).toEqual({
         url: `https://dnd-app-sim/api/v1/content/monsters${sentOn}`,
         method: 'GET',
@@ -449,7 +449,7 @@ describe('GET /api/party/spells', () => {
       const { res, fetchStub } = await spellList(query, { headers: { Cookie: 'a=b' } });
 
       expect(res.status).toBe(200);
-      expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+      expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
       expect(sent(fetchStub)).toEqual({
         url: `https://dnd-app-sim/api/v1/content/spells${sentOn}`,
         method: 'GET',
@@ -516,7 +516,7 @@ describe('GET /api/party/feats', () => {
     const { res, fetchStub } = await featList('?level=20&class=fighter', { headers });
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(sent(fetchStub)).toEqual({
       url: 'https://dnd-app-sim/api/v1/content/feats?class=fighter&level=20',
       method: 'GET',
@@ -556,7 +556,7 @@ describe('GET /api/party/items', () => {
     const { res, fetchStub } = await itemList('?level=5&class=monk', { headers });
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(sent(fetchStub)).toEqual({
       url: 'https://dnd-app-sim/api/v1/content/items?class=monk&level=5',
       method: 'GET',
@@ -588,7 +588,7 @@ describe('GET /api/party/species', () => {
     const { res, fetchStub } = await speciesList('?level=5&class=druid', { headers });
 
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toBe('public, max-age=3600');
+    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
     expect(sent(fetchStub)).toEqual({
       url: 'https://dnd-app-sim/api/v1/content/species?class=druid&level=5',
       method: 'GET',
