@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Example } from '../core/party/party-story';
 import { cardsFor, readTold } from '../../dev/fight.harness';
 import { picksFor } from './fight-picks';
-import { aboutSaid, mapOf, tabName } from './fight-words';
+import { aboutSaid, mapOf, namesOf, tabName } from './fight-words';
 
 const pick = (step: number, run = 0, fights = 1): Example => ({
   step,
@@ -126,7 +126,7 @@ end enemy-2 0 dead
   });
 
   it('shows how the round ended for one who no longer stood', () => {
-    expect(row('Wren').cells[1]).toMatchObject({ sign: 'down', end: '', left: 0 });
+    expect(row('Wren').cells[1]).toMatchObject({ sign: 'down', end: 'down', left: 0 });
     expect(row('Troll').cells[2]).toEqual({
       sign: '',
       end: 'dead',
@@ -146,6 +146,41 @@ end enemy-2 0 dead
     );
     expect(cells[2]).toMatchObject({ sign: 'down', end: 'dead' });
     expect(cells[2].said).toContain('dead at the end of the round');
+  });
+
+  it('has one sign for one who was dead on their turn', () => {
+    const [went] = mapped('R1\nhero dead\nend hero 0 dead\n');
+
+    expect(went.rows[0].cells[1]).toMatchObject({ sign: 'dead', end: '' });
+  });
+
+  it('tells one who was down on their turn and stood again by the end of the round', () => {
+    const [went] = mapped('R1\nhero down\nend hero 5 up\n');
+    const cell = went.rows[0].cells[1];
+
+    expect(cell).toMatchObject({ sign: 'down', end: '' });
+    expect(cell.said).toBe(
+      'was down at 0 Hit Points; up again at the end of the round; 5 of 30 Hit Points',
+    );
+  });
+
+  it('numbers those of a kind by their place, not by how the number is spelt', () => {
+    const fight = readTold(`
+hero      Wren  hero  30
+enemy-10  Ogre  ogre  50
+enemy-9   Ogre  ogre  50
+R1
+enemy-10 other
+enemy-9 attacked
+`);
+    const names = namesOf(fight.creatures, cardsFor(fight));
+    const [table] = mapOf(fight, cardsFor(fight));
+
+    expect(names.get('enemy-9')!.who).toBe('the first Ogre');
+    expect(names.get('enemy-10')!.who).toBe('the second Ogre');
+    expect(table.rows[1].cells[1].said).toMatch(
+      /^the first Ogre attacked; the second Ogre did something else;/,
+    );
   });
 
   it('calls a monster that was no longer up on its turn brought down', () => {

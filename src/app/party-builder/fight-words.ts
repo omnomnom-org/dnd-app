@@ -175,9 +175,13 @@ export interface MapTable {
   rows: { name: string; hero: boolean; cells: Cell[] }[];
 }
 
-// How the round ended for one creature, where that is not what its turn shows already.
+// How the round ended for one creature, where its turn does not tell. The down have the sign
+// after a turn spent down too, so that "down" alone means they stood again; the dead have one.
 function endOf(state: string, sign: Sign | '', hero: boolean) {
-  if (state === 'up' || state === sign) return null;
+  if (state === 'up') {
+    return sign === 'down' ? { end: '' as const, said: 'up again at the end of the round' } : null;
+  }
+  if (sign === 'dead') return null;
   if (!hero) return { end: 'dead' as const, said: 'brought down' };
   return state === 'down'
     ? { end: 'down' as const, said: 'down at 0 Hit Points at the end of the round' }

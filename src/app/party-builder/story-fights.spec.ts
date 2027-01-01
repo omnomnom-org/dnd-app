@@ -386,7 +386,8 @@ describe('Fights to look at', () => {
     expect(counts.filter((each) => !each.closest('[aria-hidden="true"]'))).toEqual([]);
     expect(all('.key li')).toContain('3how many of a kind still stand');
     expect(all('app-story-fight .hint')[0]).toContain(
-      'In a row of several, the sign is the first of this list that goes for any of them.',
+      'In a row of several, the sign is the first of this list that goes for any of them, and a ' +
+        'count stands in place of the second.',
     );
   });
 
