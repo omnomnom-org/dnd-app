@@ -1,11 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   ElementRef,
-  afterRenderEffect,
   computed,
-  inject,
   input,
   output,
   signal,
@@ -13,6 +10,7 @@ import {
 } from '@angular/core';
 import { Room, TURNS_DRAWN, drawFlows } from './flow-layout';
 import { Band, Cast, Show } from './flow-words';
+import { textZoom, watchSizes } from './watch-sizes';
 
 /** What a card's words take before they are measured, and where nothing is laid out. */
 const CONTENT = 52;
@@ -65,26 +63,22 @@ export class StoryGraph {
   );
 
   constructor() {
-    // Not there where nothing is laid out; the picture then keeps the sizes it assumes.
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => this.measure());
-    inject(DestroyRef).onDestroy(() => observer.disconnect());
-    afterRenderEffect(() => {
-      // Other cards, other words to measure.
-      this.cast();
-      const graph = this.graph().nativeElement;
-      observer.disconnect();
-      for (const element of [graph, ...graph.querySelectorAll('.card__inner')]) {
-        observer.observe(element);
-      }
-    });
+    watchSizes(
+      () => {
+        // Other cards, other words to measure.
+        this.cast();
+        const graph = this.graph().nativeElement;
+        return [graph, ...graph.querySelectorAll('.card__inner')];
+      },
+      () => this.measure(),
+    );
   }
 
   private measure(): void {
     const graph = this.graph().nativeElement;
     // Nothing to measure while it is not shown.
     if (!graph.clientWidth) return;
-    const zoom = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
+    const zoom = textZoom();
     this.room.set({ width: graph.clientWidth, zoom });
     const words = [...graph.querySelectorAll<HTMLElement>('.card__inner')];
     // The card's own padding and border come on top of its words.
