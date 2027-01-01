@@ -35,7 +35,7 @@ describe('the facts of the story', () => {
         const story = read(raw, i)!;
         expect(story.facts!.list).toEqual(raw.facts);
         expect(story.facts!.full).toBe(false);
-        expect(story.course!.length).toBe(raw.course.length);
+        expect(story.course).toHaveLength(raw.course.length);
       });
     }
   });
@@ -100,7 +100,7 @@ describe('the facts of the story', () => {
   ] as [string, (story: Step) => unknown][])('are none with %s', (_, change) => {
     const story = changed(change);
     expect('facts' in story).toBe(false);
-    expect(story.course!.length).toBe(CLOSE_STEPS[0].course.length);
+    expect(story.course).toHaveLength(CLOSE_STEPS[0].course.length);
   });
 
   it('leaves out, of a full list, an effect whose opening had no room', () => {

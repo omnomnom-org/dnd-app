@@ -22,7 +22,7 @@ const MOST_OPENINGS = 2;
 
 const logs = [0];
 function logFactorial(n: number): number {
-  while (logs.length <= n) logs.push(logs[logs.length - 1] + Math.log(logs.length));
+  while (logs.length <= n) logs.push(logs.at(-1)! + Math.log(logs.length));
   return logs[n];
 }
 const logChoose = (n: number, k: number) => logFactorial(n) - logFactorial(k) - logFactorial(n - k);
@@ -61,7 +61,7 @@ export function cutOf(ladder: readonly number[]): number | null {
   const smaller = (cut: number) => Math.min(total(ladder.slice(0, cut)), total(ladder.slice(cut)));
   if (smaller(NOT_WON) >= LEAST) return NOT_WON;
   const cuts = Array.from({ length: LADDER_STEPS - 1 }, (_, i) => i + 1);
-  const best = cuts.reduce((a, b) => (smaller(b) > smaller(a) ? b : a));
+  const best = cuts.reduce((a, b) => (smaller(b) > smaller(a) ? b : a), 1);
   return smaller(best) >= LEAST ? best : null;
 }
 

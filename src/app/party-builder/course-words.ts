@@ -62,10 +62,10 @@ const SAID: Record<string, (who: Who, deed: string) => string | null> = {
   oneBroughtDown: (who) => (who.one ? null : `One ${who.name} was brought down.`),
   lastBroughtDown: (who) => `The ${who.one ? '' : 'last '}${who.name} was brought down.`,
   bigDeed: (who, deed) => (deed ? `${who.subject} used ${deed}.` : null),
-  hurtAllStanding: (who, deed) =>
-    deed
-      ? `${deed} of ${who.one ? 'the' : 'one'} ${who.name} hurt every hero still standing.`
-      : null,
+  hurtAllStanding: (who, deed) => {
+    const whose = who.one ? 'the' : 'one';
+    return deed ? `${deed} of ${whose} ${who.name} hurt every hero still standing.` : null;
+  },
 };
 
 /** What was so before a hero could do anything about it: told at the start. */
