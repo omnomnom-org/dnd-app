@@ -2,8 +2,9 @@
 // The whole scheme stands in this file.
 
 import { MemberResult, PartyResult } from './party-result';
-import { mergeStories } from './party-story';
-import { Enemy, Fight } from './party.model';
+import { buildRequest } from './party-request';
+import { Example, mergeStories } from './party-story';
+import { Enemy, Fight, Hero, SimulateRequest } from './party.model';
 
 // Fixed sizes and seeds: the same party gives the same numbers for the same
 // number of fights, and a changed party meets the same dice.
@@ -33,6 +34,34 @@ export function laterEnemies(fight: Fight, first: PartyResult): Enemy[] | null {
   return enemies.length ? enemies : null;
 }
 
+/** Whether the fight an answer names is one of those counted: a step's seed, in that step's place. */
+export function wasCounted({ seed, run, number }: Example): boolean {
+  let before = 0;
+  for (const step of STEPS) {
+    if (step.seed === seed) return run < step.runs && number === before + run + 1;
+    before += step.runs;
+  }
+  return false;
+}
+
+/**
+ * The one request that plays fights again, round by round, with what was played then.
+ * Each fight is played under its own seed, which stands for the request's.
+ */
+export function fightsRequest(
+  heroes: readonly Hero[],
+  fight: Fight,
+  result: PartyResult,
+  picks: readonly Pick<Example, 'seed' | 'run'>[],
+): SimulateRequest {
+  const step = { runs: 1, seed: picks[0].seed };
+  return {
+    ...buildRequest(heroes, fight, step, laterEnemies(fight, result)),
+    story: false,
+    storyFights: picks.map(({ seed, run }) => ({ seed, run })),
+  };
+}
+
 /**
  * Wins add up, means are weighted by the number of fights. What does not come
  * from counting (the fight, the heroes' gear and notes) is the first answer's.
@@ -44,6 +73,7 @@ export function mergeResults(first: PartyResult, next: PartyResult): PartyResult
     runs,
     wins: first.wins + next.wins,
     fight: first.fight,
+    rules: first.rules,
     story: mergeStories(first.story, next.story),
     members: first.members.map((member, i): MemberResult => {
       const other = next.members[i] ?? member;
