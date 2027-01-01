@@ -239,6 +239,10 @@ describe('drawFlows, for a fight of six against thirteen', () => {
     for (const shape of widest) {
       expect(all.labels.map((label) => label.text)).toContain(decimal(shape.value));
     }
+    const turns = all.shapes.filter((shape) => shape.kind === 'turns').map((shape) => shape.value);
+    expect(all.labels.map((label) => label.text)).toContain(
+      `${decimal(Math.max(...turns))} turns lost`,
+    );
     const chosen = draw('all', 'worg', 1150);
     const mine = chosen.shapes.filter((shape) => [shape.from, shape.to].includes('worg'));
     expect(chosen.labels.length).toBeGreaterThan(widest.length);

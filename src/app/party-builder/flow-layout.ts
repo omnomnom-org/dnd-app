@@ -265,7 +265,7 @@ function place(candidates: readonly Drawn[], edges: Edges, height: number, zoom:
   const taken: Box[] = [];
   return candidates.flatMap(({ shape, places }) => {
     const said = decimal(shape.value);
-    const text = shape.kind === 'turns' ? `took ${said} turns` : said;
+    const text = shape.kind === 'turns' ? `${said} turns lost` : said;
     const size = { width: (text.length * 6.6 + 10) * zoom, height: 20 * zoom };
     const [from, to] =
       shape.kind === 'heal' ? [0, edges.gutter] : [edges.heroes + 2, edges.monsters - 2];
