@@ -12,7 +12,7 @@ function lostTile(label: string, lost: number, max: number, runs: number, owner:
   const value = decimal(lost / runs);
   const most = max * runs;
   // A rounded number can read as the maximum it is more than.
-  const over = value === String(max) ? 'a little more than' : 'more than';
+  const over = Number(value) === max ? 'a little more than' : 'more than';
   const note =
     lost > most
       ? `${over} the ${max} ${owner}, because some were healed and lost again`
@@ -83,6 +83,13 @@ function lastDrawn(endedIn: Story['endedIn'][Ending], fights: number, length: nu
   return longest;
 }
 
+/** How many of the fights were over, once half of them or more were. */
+function overSaid(over: number, fights: number): string {
+  if (fights === 1) return 'This one fight was';
+  if (over === fights) return 'All of these fights were';
+  return `${2 * over === fights ? 'Half' : 'More than half'} of these fights were`;
+}
+
 function halfSaid(key: Ending, endedIn: Story['endedIn'][Ending], fights: number): string {
   if (key === 'undecided') {
     const these = fights === 1 ? 'This one fight was' : 'These fights were';
@@ -93,8 +100,7 @@ function halfSaid(key: Ending, endedIn: Story['endedIn'][Ending], fights: number
   for (const round of rounds.sort((a, b) => a - b)) {
     over += endedIn[round];
     if (2 * over >= fights) {
-      const these = fights === 1 ? 'This one fight was' : 'Half of these fights were';
-      return `${these} over by the end of round ${round}.`;
+      return `${overSaid(over, fights)} over by the end of round ${round}.`;
     }
   }
   return '';

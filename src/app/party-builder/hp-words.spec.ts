@@ -28,10 +28,10 @@ describe('hpTiles', () => {
     ]);
   });
 
-  const alone = (hero: number, beast: number, max = { party: 30, monsters: 59 }) => {
+  const alone = (hero: number, beast: number, max = { party: 30, monsters: 59 }, runs = 10) => {
     const one: Told = {
       ...told,
-      runs: 10,
+      runs,
       heroes: told.heroes.slice(0, 1),
       monsters: [{ ...told.monsters[0], count: 1 }],
     };
@@ -59,6 +59,15 @@ describe('hpTiles', () => {
     expect([party.value, party.note]).toEqual([
       '200',
       'a little more than the 200 they have, because some were healed and lost again',
+    ]);
+  });
+
+  it('does not call a maximum below a hundred more than itself, written with its decimal', () => {
+    // 10 510 in 500 fights is 21.02 each.
+    const [party] = alone(10510, 0, { party: 21, monsters: 59 }, 500);
+    expect([party.value, party.note]).toEqual([
+      '21.0',
+      'a little more than the 21 they have, because some were healed and lost again',
     ]);
   });
 
@@ -118,11 +127,23 @@ describe('hpPanels', () => {
 
   it('says by which round half of the fights were over', () => {
     expect(panels.map((panel) => panel.half)).toEqual([
-      'Half of these fights were over by the end of round 7.',
-      'Half of these fights were over by the end of round 5.',
+      'More than half of these fights were over by the end of round 7.',
+      'More than half of these fights were over by the end of round 5.',
     ]);
     const even = { ...close.endedIn, won: { 10: 137, 9: 136 } };
     expect(hpPanels(flows, even)[0].half).toContain('round 10.');
+  });
+
+  it.each([
+    ['half', { 3: 2, 7: 2 }, 'Half of these fights were over by the end of round 3.'],
+    ['more', { 3: 3, 7: 1 }, 'More than half of these fights were over by the end of round 3.'],
+    ['all', { 3: 1, 4: 3 }, 'All of these fights were over by the end of round 4.'],
+  ])('says %s only where that many were over by then', (_, won, half) => {
+    const four: Flows = {
+      ...flows,
+      hp: { ...flows.hp, won: { fights: 4, party: [608, 600], monsters: [1016, 0] }, lost: none },
+    };
+    expect(hpPanels(four, { ...close.endedIn, won })[0].half).toBe(half);
   });
 
   it('has a third picture only where fights were stopped undecided', () => {

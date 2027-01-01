@@ -51,8 +51,8 @@ describe('StoryHp', () => {
       'Fights lost (227)',
     ]);
     expect(all('.one .hint')).toEqual([
-      'Half of these fights were over by the end of round 7.',
-      'Half of these fights were over by the end of round 5.',
+      'More than half of these fights were over by the end of round 7.',
+      'More than half of these fights were over by the end of round 5.',
     ]);
     expect(all('.chart .end')).toEqual(['Party 61%', 'Monsters 1%', 'Party 1%', 'Monsters 38%']);
     expect(page.querySelectorAll('.one rect.point--monsters')).toHaveLength(18);

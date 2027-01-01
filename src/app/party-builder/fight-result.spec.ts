@@ -693,6 +693,35 @@ describe('FightResult', () => {
         ]);
       });
 
+      const beyond = 'Damage here also counts what went beyond the Hit Points a target had left;';
+
+      it('says above the list why its damage is more, only where the graph stands', () => {
+        show({ result: flowing() }, byDifficulty(0), four);
+        expect(text().split(beyond)).toHaveLength(2);
+        expect(text().indexOf(beyond)).toBeLessThan(text().indexOf(row(0)));
+        show({ result: flowing({ ...CLOSE_500, links: undefined }) }, byDifficulty(0), four);
+        expect(page.querySelector('app-story-who')).toBeNull();
+        expect(text()).not.toContain(beyond);
+      });
+
+      it('says of a card who died from who did not live, not from who did not stand', () => {
+        const result = flowing();
+        const members = result.members.map((each) => ({ ...each, standing: 0.5, alive: 0.9 }));
+        show({ result: { ...result, members } }, byDifficulty(0), four);
+        expect(cards()[0].getAttribute('aria-label')).toBe(
+          'Ash, Fighter 5. At the end standing in 50% of fights, down at 0 Hit Points in 40%, killed in 10%.',
+        );
+      });
+
+      it.each([
+        ['fewer', four.slice(0, 3)],
+        ['more', [...four, { ...four[0], id: 5, name: 'Ed' }]],
+      ])('draws no graph where the fight had %s heroes than were answered', (_, party) => {
+        show({ result: flowing() }, byDifficulty(0), party);
+        expect(page.querySelector('app-story-who')).toBeNull();
+        expect(page.querySelectorAll('.members li')).toHaveLength(4);
+      });
+
       it('hides the drawing from a screen reader, and leaves the cards to be pressed', () => {
         show({ result: flowing() }, byDifficulty(0), four);
         expect(page.querySelector('app-story-graph svg')!.getAttribute('aria-hidden')).toBe('true');
