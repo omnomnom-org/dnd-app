@@ -449,7 +449,7 @@ describe('cardStory', () => {
     });
     const cast = castFor(story);
     const told = cardStory(cast, cast.cards[0], story.told, story.flows);
-    expect(told.deedsHeading).toBe('What they used most, per fight');
+    expect(told.deedsHeading).toBe('What did the most damage, per fight');
     expect(told.deeds).toEqual([
       { name: 'Fireball', used: 'used 0.5 times', damage: '20.0 damage', width: 100 },
       { name: 'Fire Bolt', used: 'used 2.0 times', damage: '10.0 damage', width: 50 },
@@ -457,6 +457,18 @@ describe('cardStory', () => {
       { name: 'Opportunity', used: '', damage: '0.7 damage', width: 3.5 },
       { name: 'Shield', used: 'used 3.0 times', damage: 'no damage', width: 0 },
     ]);
+  });
+
+  it('says what was used most where nothing did any damage', () => {
+    const deed = (name: string, uses: number, by: string): Deed => ({ by, name, uses, damage: 0 });
+    const story = made([], {
+      deeds: [deed('Dodge', 2, 'hero'), deed('Dash', 9, 'hero'), deed('Dash', 4, 'ogre')],
+    });
+    const cast = castFor(story);
+    const told = (card: number) => cardStory(cast, cast.cards[card], story.told, story.flows);
+    expect(told(0).deedsHeading).toBe('What they used most, per fight');
+    expect(told(0).deeds.map((each) => each.name)).toEqual(['Dash', 'Dodge']);
+    expect(told(2).deedsHeading).toBe('What it used most, per fight');
   });
 });
 

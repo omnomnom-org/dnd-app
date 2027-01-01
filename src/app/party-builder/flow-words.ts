@@ -481,11 +481,18 @@ function deedRows(cast: Cast, card: Card, deeds: readonly Deed[]): DeedRow[] {
   }));
 }
 
+/** True of the rows as `deedRows` sorts them; the simulator counts no healing by the deed. */
+function deedsHeading(deeds: readonly DeedRow[], card: Card): string {
+  const alone = card.hero || card.count > 1 ? 'they' : 'it';
+  if (!deeds.length) return `${capital(alone)} used nothing in any fight.`;
+  if (deeds.some((deed) => deed.width)) return 'What did the most damage, per fight';
+  return `What ${alone} used most, per fight`;
+}
+
 export function cardStory(cast: Cast, card: Card, told: Told, flows: Flows): CardStory {
   const said = teller(cast, card);
   const rest = card.id === REST;
   const deeds = deedRows(cast, card, flows.deeds);
-  const who = card.hero || card.count > 1 ? 'they' : 'it';
   const members = card.ids.map((id) => said.nodeOf(id).who.replace(/^the /, ''));
   const [damage, rounded] = damageLines(cast, card, flows.links);
   return {
@@ -498,9 +505,7 @@ export function cardStory(cast: Cast, card: Card, told: Told, flows: Flows): Car
       fateLine(cast, card, told),
       ...(rounded ? [ROUNDED] : []),
     ],
-    deedsHeading: deeds.length
-      ? `What ${who} used most, per fight`
-      : `${said.They} used nothing in any fight.`,
+    deedsHeading: deedsHeading(deeds, card),
     deeds,
   };
 }

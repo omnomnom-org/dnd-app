@@ -746,7 +746,7 @@ describe('FightResult', () => {
           'false',
         ]);
         expect(all('.detail .lines li')[0]).toMatch(/^Bo dealt [\d.]+ damage per fight/);
-        expect(all('.detail h5')).toEqual(['What they used most, per fight']);
+        expect(all('.detail h5')).toEqual(['What did the most damage, per fight']);
         expect(page.querySelectorAll('.deeds li').length).toBeGreaterThan(0);
         const chosen = [...page.querySelectorAll('app-story-graph .flow--on')];
         expect(chosen.length).toBeGreaterThan(0);
